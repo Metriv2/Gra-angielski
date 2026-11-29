@@ -1,9 +1,9 @@
 /* ============================================================================
    PLIK: js/01-config.js
-   CENTRALNA KONFIGURACJA WERSJI (15.0) ORAZ WŁASNE GRAFIKI SVG (PANKEJKI I CIAŁO)
+   CENTRALNA KONFIGURACJA WERSJI (15.1) ORAZ WŁASNE GRAFIKI SVG (PANKEJKI I CIAŁO)
    ============================================================================ */
 
-const CURRENT_GAME_VERSION = "15.0";
+const CURRENT_GAME_VERSION = "15.1";
 
 const APP_CONFIG = {
   version: CURRENT_GAME_VERSION,
@@ -12,19 +12,14 @@ const APP_CONFIG = {
   gasApiUrl: "https://script.google.com/macros/s/AKfycbxgisF3IoghEU0dYhrnWX2w0uXOIqYMqo4XFYQZ6S3T48zZdHePRCOzrjejcYpIQ_bC/exec",
   whatsNewItems: [
     {
+      icon: "🛒🎁",
+      title: "Nowe miejsce: osobny Sklepik ze Skrzyniami!",
+      desc: "Przenieśliśmy kupowanie skrzyń za gwiazdki i przycisk „Ile mam ⭐ i na co wystarczy?” do osobnego złotego przycisku 🛒 Sklepik na samej górze (oraz w menu lekcji). Teraz wszystko widać od razu bez przewijania!"
+    },
+    {
       icon: "🎲⚡",
-      title: "Nowe przyciski w Garderobie: Wylosuj strój i Załóż cały zestaw!",
-      desc: "Kliknij u góry przycisk 👑 Awatar, a potem zaraz pod swoim bohaterem kliknij zielony przycisk 🎲 Wylosuj strój albo fioletowy przycisk ⚡ Załóż cały zestaw (np. całego Strażaka lub Batmana jednym kliknięciem)!"
-    },
-    {
-      icon: "🔥⭐",
-      title: "Seria bez błędu (Combo) daje dodatkowe Gwiazdki!",
-      desc: "Słuchaj uważnie i odpowiadaj dobrze kilka razy z rzędu! Za 3 trafienia pod rząd dostaniesz +2 ⭐, za 5 trafień +5 ⭐, a za 8 trafień aż +10 dodatkowych gwiazdek!"
-    },
-    {
-      icon: "🦉🎯",
-      title: "Szybka dogrywka na koniec rundy!",
-      desc: "Jeśli w trakcie lekcji zdarzy się mała pomyłka, na końcu rundy Sówka zapyta Cię jeszcze raz tylko o te pomylone słówka, żebyś mógł je od razu poprawić!"
+      title: "Przyciski w Garderobie: Wylosuj strój i Załóż cały zestaw!",
+      desc: "W 👑 Awatarze pod swoim bohaterem kliknij zielony przycisk 🎲 Wylosuj strój albo fioletowy ⚡ Cały zestaw, żeby ubrać cały komplet jednym kliknięciem!"
     }
   ]
 };

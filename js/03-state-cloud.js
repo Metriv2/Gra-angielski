@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/03-state-cloud.js
-   STAN GRY (V15.0), AUTO-BACKUP 14 DNI, DZIENNIK 7 DNI, NORMALIZACJA IKON SVG
+   STAN GRY (V15.1), AUTO-BACKUP 14 DNI, DZIENNIK 7 DNI, PEŁNA NORMALIZACJA SŁÓWEK
    ============================================================================ */
 
 const PROFILE_META = {
@@ -196,22 +196,145 @@ let activeSpeechToken = 0;
 let pendingAdvanceTimer = null;
 let cloudSyncReady = false;
 
+// ------------------------------------------------------------------------
+// SPÓJNA NORMALIZACJA IKON I TRYBÓW (DNI TYGODNIA, PRZYIMKI, KOLORY, CIAŁO, PANKEJKI)
+// ------------------------------------------------------------------------
+const DAYS_OF_WEEK_WORDS_SET = new Set([
+  "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+  "weekend", "today", "tomorrow", "yesterday"
+]);
+
+const PREP_CONTAINER_ICONS = {
+  box: "📦", bag: "🎒", table: "🪑", chair: "🪑", basket: "🧺", bed: "🛏️", tree: "🌳"
+};
+
+const PREP_CONTAINER_PL = {
+  box:    { in: "w pudełku", on: "na pudełku", under: "pod pudełkiem" },
+  bag:    { in: "w plecaku", on: "na plecaku", under: "pod plecakiem" },
+  table:  { in: "w stole",   on: "na stole",   under: "pod stołem" },
+  chair:  { in: "w krześle", on: "na krześle", under: "pod krzesłem" },
+  basket: { in: "w koszyku", on: "na koszyku", under: "pod koszykiem" },
+  bed:    { in: "w łóżku",   on: "na łóżku",   under: "pod łóżkiem" },
+  tree:   { in: "w drzewie", on: "na drzewie", under: "pod drzewem" }
+};
+
+const NORM_COLOR_MIX_COLORS = {
+  red:    { en: "Red",    dot: "🔴", bg: "#fee2e2", border: "#ef4444" },
+  blue:   { en: "Blue",   dot: "🔵", bg: "#dbeafe", border: "#3b82f6" },
+  green:  { en: "Green",  dot: "🟢", bg: "#dcfce7", border: "#22c55e" },
+  yellow: { en: "Yellow", dot: "🟡", bg: "#fef9c3", border: "#eab308" },
+  orange: { en: "Orange", dot: "🟠", bg: "#ffedd5", border: "#f97316" },
+  purple: { en: "Purple", dot: "🟣", bg: "#f3e8ff", border: "#a855f7" },
+  pink:   { en: "Pink",   dot: "🌸", bg: "#fce7f3", border: "#ec4899" },
+  brown:  { en: "Brown",  dot: "🟤", bg: "#f5ebe6", border: "#78350f" },
+  black:  { en: "Black",  dot: "⚫", bg: "#e2e8f0", border: "#1e293b" },
+  white:  { en: "White",  dot: "⚪", bg: "#f8fafc", border: "#94a3b8" }
+};
+
+const NORM_COLOR_MIX_OBJECTS = {
+  carrot: "🥕", apple: "🍎", banana: "🍌", strawberry: "🍓", broccoli: "🥦",
+  tomato: "🍅", cucumber: "🥒", pear: "🍐", watermelon: "🍉", grapes: "🍇",
+  frog: "🐸", bear: "🐻", pig: "🐷", whale: "🐳"
+};
+
+function isDaysOfWeekWord(itemOrEn) {
+  const en = typeof itemOrEn === "string" ? itemOrEn : (itemOrEn && itemOrEn.en);
+  return Boolean(en && DAYS_OF_WEEK_WORDS_SET.has(String(en).trim().toLowerCase()));
+}
+
 function normalizeCustomIconForWord(item, inlineEm = false) {
   if (!item || !item.en) return item;
   const k = String(item.en).trim().toLowerCase();
+
+  // 1. Dni tygodnia – ZAWSZE tylko do słuchania (ikona głośnika + flaga audioOnly)
+  if (DAYS_OF_WEEK_WORDS_SET.has(k)) {
+    item.icon = "🔊";
+    item.audioOnly = true;
+    return item;
+  }
+
+  // 2. Własne rysunki SVG: części ciała i składniki pankejków
   if (k === "neck" && typeof getCustomBodySvg === "function") {
     item.icon = getCustomBodySvg("neck", "1em");
-  } else if ((k === "tummy" || k === "stomach") && typeof getCustomBodySvg === "function") {
-    item.icon = getCustomBodySvg("tummy", "1em");
-  } else if (k === "knee" && typeof getCustomBodySvg === "function") {
-    item.icon = getCustomBodySvg("knee", "1em");
-  } else if (k === "flour" && typeof getCustomPancakeSvg === "function") {
-    item.icon = getCustomPancakeSvg("flour", inlineEm ? "1em" : 64);
-  } else if ((k === "yoghurt" || k === "yogurt") && typeof getCustomPancakeSvg === "function") {
-    item.icon = getCustomPancakeSvg("yoghurt", inlineEm ? "1em" : 64);
-  } else if (k === "oil" && typeof getCustomPancakeSvg === "function") {
-    item.icon = getCustomPancakeSvg("oil", inlineEm ? "1em" : 64);
+    return item;
   }
+  if ((k === "tummy" || k === "stomach") && typeof getCustomBodySvg === "function") {
+    item.icon = getCustomBodySvg("tummy", "1em");
+    return item;
+  }
+  if (k === "knee" && typeof getCustomBodySvg === "function") {
+    item.icon = getCustomBodySvg("knee", "1em");
+    return item;
+  }
+  if (k === "flour" && typeof getCustomPancakeSvg === "function") {
+    item.icon = getCustomPancakeSvg("flour", "1em");
+    return item;
+  }
+  if ((k === "yoghurt" || k === "yogurt") && typeof getCustomPancakeSvg === "function") {
+    item.icon = getCustomPancakeSvg("yoghurt", "1em");
+    return item;
+  }
+  if (k === "oil" && typeof getCustomPancakeSvg === "function") {
+    item.icon = getCustomPancakeSvg("oil", "1em");
+    return item;
+  }
+
+  // 3. Przyimki (In / On / Under) – odbudowa pełnych metadanych z bazy lekcji
+  const prepMatch = k.match(/^(in|on|under)\s+the\s+([a-z]+)$/);
+  if (prepMatch) {
+    const prepCap = prepMatch[1] === "in" ? "In" : (prepMatch[1] === "on" ? "On" : "Under");
+    const containerKey = prepMatch[2];
+    const basePrepLesson = (typeof FULL_LESSONS_DATABASE !== "undefined")
+      ? FULL_LESSONS_DATABASE.find(l => l.id === "prepositions")
+      : null;
+    const baseEntry = basePrepLesson && Array.isArray(basePrepLesson.items)
+      ? basePrepLesson.items.find(x => String(x.en || "").toLowerCase() === k)
+      : null;
+
+    if (!item.prep) item.prep = (baseEntry && baseEntry.prep) || prepCap;
+    if (!item.container) item.container = (baseEntry && baseEntry.container) || (PREP_CONTAINER_ICONS[containerKey] ? containerKey : "box");
+    if (!item.animal) {
+      const cleanOldIcon = String(item.icon || "").trim();
+      const isSimpleEmoji = cleanOldIcon && !cleanOldIcon.includes("<svg") && cleanOldIcon.length <= 4 && !Object.values(PREP_CONTAINER_ICONS).includes(cleanOldIcon);
+      item.animal = isSimpleEmoji ? cleanOldIcon : ((baseEntry && baseEntry.animal) || "🐱");
+    }
+    const cIcon = PREP_CONTAINER_ICONS[item.container] || "📦";
+    if (!item.fullEn) {
+      if (baseEntry && baseEntry.fullEn && baseEntry.animal === item.animal) {
+        item.fullEn = baseEntry.fullEn;
+      } else {
+        const subjectEn = item.animal === "⚽" ? "The ball" : (item.animal === "🧸" ? "The bear" : (item.animal === "🐶" ? "The dog" : (item.animal === "🐸" ? "The frog" : (item.animal === "🐰" ? "The rabbit" : (item.animal === "🦊" ? "The fox" : "The cat")))));
+        item.fullEn = `${subjectEn} is ${item.prep.toLowerCase()} the ${item.container}.`;
+      }
+    }
+    if (!item.plDesc) {
+      if (baseEntry && baseEntry.plDesc && baseEntry.animal === item.animal) {
+        item.plDesc = baseEntry.plDesc;
+      } else {
+        const subjectPl = item.animal === "⚽" ? "Piłka" : (item.animal === "🧸" ? "Miś" : (item.animal === "🐶" ? "Piesek" : (item.animal === "🐸" ? "Żaba" : (item.animal === "🐰" ? "Królik" : (item.animal === "🦊" ? "Lis" : "Kotek")))));
+        const locPl = (PREP_CONTAINER_PL[item.container] && PREP_CONTAINER_PL[item.container][item.prep.toLowerCase()]) || (item.pl || "").toLowerCase();
+        item.plDesc = `${subjectPl} jest ${locPl}`;
+      }
+    }
+    item.icon = item.prep === "Under" ? `${cIcon}⬇️${item.animal}` : `${item.animal}${cIcon}`;
+    return item;
+  }
+
+  // 4. Kolorowe przedmioty (np. "Orange carrot", "Brown whale") – odbudowa kolorowego koła
+  const cmMatch = k.match(/^([a-z]+)\s+([a-z]+)$/);
+  if (cmMatch && NORM_COLOR_MIX_COLORS[cmMatch[1]] && NORM_COLOR_MIX_OBJECTS[cmMatch[2]]) {
+    const col = NORM_COLOR_MIX_COLORS[cmMatch[1]];
+    const objIcon = NORM_COLOR_MIX_OBJECTS[cmMatch[2]];
+    item.colorEn = col.en;
+    item.objEn = cmMatch[2];
+    item.colorBg = col.bg;
+    item.colorBorder = col.border;
+    item.colorDot = col.dot;
+    item.objIcon = objIcon;
+    item.icon = `${col.dot}${objIcon}`;
+    return item;
+  }
+
   return item;
 }
 
@@ -485,7 +608,7 @@ function getLocalDailyBackups() {
 function recordDailyLocalBackup() {
   try {
     const today = new Date().toISOString().slice(0, 10);
-    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
     let list = getLocalDailyBackups();
     const snapshot = {
       date: today,
@@ -755,7 +878,7 @@ function saveCloudData() {
   const payload = {
     action: "save",
     dailyBackupDate: new Date().toISOString().slice(0, 10),
-    version: typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0",
+    version: typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1",
     data: {
       stats: state.stats,
       calibration: state.calibration,

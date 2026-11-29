@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/04-audio-tour.js
-   DŹWIĘKI (EFEKTY SMOKA), LEKTOR TTS, "CO NOWEGO?" (V15.0 TYLKO DLA CHŁOPCÓW)
+   DŹWIĘKI (EFEKTY SMOKA), LEKTOR TTS, "CO NOWEGO?" (V15.1: SKLEPIK + GARDEROBA)
    ============================================================================ */
 
 function playEffect(type) {
@@ -199,7 +199,7 @@ function shouldGlowWhatsNew() {
   if (!state.profile || state.profile === "duel") return false;
   const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   const p = state.stats[profKey];
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
   return !p || p.seenVersion !== ver;
 }
 
@@ -218,7 +218,7 @@ function updateWhatsNewButtonGlow() {
 function checkAutoShowWhatsNewOnVersionChange(profKey) {
   if (!PROFILE_META[profKey]) return false;
   const p = ensurePlayerStructure(state.stats[profKey]);
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
   if (p.seenVersion === ver) return false;
   setTimeout(() => {
     openWhatsNewModal(false);
@@ -264,12 +264,13 @@ function stopWhatsNewLiveTour() {
   cancelAllSpeechAndTimers();
   setOwlFloatingGuide(false);
   hideModalSilently("avatarModal");
+  hideModalSilently("chestShopModal");
   if (state.profile && typeof showLessonMenu === "function") showLessonMenu();
 }
 
 function openWhatsNewModal(startTourAfter = false) {
   cancelAllSpeechAndTimers();
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
   if (state.profile && state.profile !== "duel") {
     const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
     state.stats[profKey] = ensurePlayerStructure(state.stats[profKey]);
@@ -285,10 +286,15 @@ function openWhatsNewModal(startTourAfter = false) {
   const itemsList = (typeof APP_CONFIG !== "undefined" && Array.isArray(APP_CONFIG.whatsNewItems)) ? APP_CONFIG.whatsNewItems : [];
   const box = document.getElementById("whatsNewContentBox");
   if (box) {
-    const wardrobeTourBtnHtml = state.profile && state.profile !== "duel"
-      ? `<button onclick="runWardrobeNewButtonsTour()" class="kid-card w-full mt-2 py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-purple-600 hover:opacity-95 text-white font-extrabold text-sm shadow-lg border-2 border-white/60 flex items-center justify-center gap-2">
-           <span>🦉👉</span> Pokaż mi dokładnie, gdzie kliknąć w Garderobie!
-         </button>`
+    const quickToursHtml = state.profile && state.profile !== "duel"
+      ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+           <button onclick="runChestShopNewPlaceTour()" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:opacity-95 text-amber-950 font-extrabold text-xs md:text-sm shadow-lg border-2 border-amber-600 flex items-center justify-center gap-1.5">
+             <span>🛒👉</span> Pokaż nowy Sklepik ze Skrzyniami!
+           </button>
+           <button onclick="runWardrobeNewButtonsTour()" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-purple-600 hover:opacity-95 text-white font-extrabold text-xs md:text-sm shadow-lg border-2 border-white/60 flex items-center justify-center gap-1.5">
+             <span>🎲👉</span> Pokaż przyciski w Garderobie!
+           </button>
+         </div>`
       : "";
 
     box.innerHTML = itemsList.map(item => `
@@ -299,7 +305,7 @@ function openWhatsNewModal(startTourAfter = false) {
           <div class="text-xs md:text-sm font-bold text-slate-700 mt-0.5">${item.desc}</div>
         </div>
       </div>
-    `).join("") + wardrobeTourBtnHtml;
+    `).join("") + quickToursHtml;
   }
 
   const m = document.getElementById("whatsNewModal");
@@ -330,11 +336,12 @@ function closeWhatsNewModal() {
 function speakWhatsNewTour(onlyStep = 0) {
   hideModalSilently("whatsNewModal");
   hideModalSilently("avatarModal");
+  hideModalSilently("chestShopModal");
   hideModalSilently("badgesModal");
   hideModalSilently("stickersModal");
   if (typeof showLessonMenu === "function") showLessonMenu();
 
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
   const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : "Tato";
   const hl = (elOrId, on) => {
     const el = typeof elOrId === "string" ? document.getElementById(elOrId) : elOrId;
@@ -347,43 +354,48 @@ function speakWhatsNewTour(onlyStep = 0) {
   const allSteps = [
     {
       stepId: 1, lang: "pl",
-      text: `Cześć ${kidName}! Już pokazuję nowości w wersji ${ver}! Pierwsza nowość jest w Twojej Garderobie! Żeby tam wejść, zawsze klikaj tutaj na górze przycisk Awatar z koroną! Zaraz tam zajrzymy!`,
+      text: `Cześć ${kidName}! Już pokazuję nowości w wersji ${ver}! Po pierwsze: kupowanie skrzyń za gwiazdki ma teraz swoje własne, super wygodne miejsce! Zobacz u góry na złoty przycisk Sklepik z wózkiem! Zaraz tam wejdziemy!`,
       onStart: () => {
-        setOwlFloatingGuide(true, "👑 Krok 1 z 4: Wejście do Garderoby", "Klikaj u góry przycisk „👑 Awatar”, żeby otworzyć swoją Garderobę!");
-        hl("navAvatarBtn", true);
+        setOwlFloatingGuide(true, "🛒 Krok 1 z 4: Nowy przycisk Sklepik", "Klikaj u góry złoty przycisk „🛒 Sklepik”, aby kupować skrzynie za gwiazdki!");
+        hl("navShopBtn", true);
+        hl("menuChestShopBtn", true);
       },
-      onEnd: () => hl("navAvatarBtn", false)
+      onEnd: () => { hl("navShopBtn", false); hl("menuChestShopBtn", false); }
     },
     {
       stepId: 2, lang: "pl",
-      text: "Jesteśmy w Garderobie! Popatrz pod swojego bohatera – świeci się teraz zielony przycisk z kostką: Wylosuj strój! Kliknij go, a gra sama ubierze Cię w zabawne połączenie z Twoich ubrań!",
+      text: "Jesteśmy w Sklepiku ze Skrzyniami! Od razu na samej górze widzisz przycisk Sówki: Ile mam gwiazdek i na co wystarczy! A zaraz pod nim czekają skrzynie: Brązowa, Srebrna i Złota!",
+      onStart: () => {
+        if (state.profile !== "duel" && typeof openChestShopModal === "function") openChestShopModal();
+        setOwlFloatingGuide(true, "🎁 Krok 2 z 4: Sklepik i sprawdzanie gwiazdek", "Kliknij złoty przycisk Sówki, żeby sprawdzić ile masz ⭐, albo wybierz skrzynię!");
+        hl("shopAdvisorBtn", true);
+      },
+      onEnd: () => {
+        hl("shopAdvisorBtn", false);
+        hideModalSilently("chestShopModal");
+      }
+    },
+    {
+      stepId: 3, lang: "pl",
+      text: "Teraz zaglądamy do Twojej Garderoby pod przyciskiem Awatar! Pod Twoim bohaterem świeci zielony przycisk z kostką: Wylosuj strój!",
       onStart: () => {
         if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal();
-        setOwlFloatingGuide(true, "🎲 Krok 2 z 4: Zielony przycisk Wylosuj strój", "Zaraz pod Twoim bohaterem kliknij „🎲 Wylosuj strój”!");
+        setOwlFloatingGuide(true, "🎲 Krok 3 z 4: Zielony przycisk Wylosuj strój", "W Garderobie pod bohaterem kliknij „🎲 Wylosuj strój”!");
         hl("avatarRandomOutfitBtn", true);
       },
       onEnd: () => hl("avatarRandomOutfitBtn", false)
     },
     {
-      stepId: 3, lang: "pl",
-      text: "A tuż obok świeci fioletowy przycisk z błyskawicą: Cały zestaw! Kliknij go, żeby jednym kliknięciem założyć cały komplet, na przykład Strażaka, Batmana albo Kosmonautę!",
+      stepId: 4, lang: "pl",
+      text: "A obok świeci fioletowy przycisk z błyskawicą: Cały zestaw! Kliknij go, żeby jednym kliknięciem ubrać pełny strój, na przykład Strażaka, Batmana albo Kosmonautę! Miłej zabawy!",
       onStart: () => {
-        setOwlFloatingGuide(true, "⚡ Krok 3 z 4: Fioletowy przycisk Cały zestaw", "Obok losowania kliknij „⚡ Cały zestaw”, żeby ubrać pełny strój!");
+        setOwlFloatingGuide(true, "⚡ Krok 4 z 4: Fioletowy przycisk Cały zestaw", "Kliknij „⚡ Cały zestaw”, żeby ubrać cały komplet jednym kliknięciem!");
         hl("avatarFullSetBtn", true);
       },
       onEnd: () => {
         hl("avatarFullSetBtn", false);
         hideModalSilently("avatarModal");
       }
-    },
-    {
-      stepId: 4, lang: "pl",
-      text: "I jeszcze dwie super rzeczy podczas lekcji! Po pierwsze: Seria bez błędu, czyli Combo – za trzy trafienia pod rząd dostajesz dwie, za pięć trafień pięć, a za osiem trafień aż dziesięć dodatkowych gwiazdek! Po drugie: jeśli zdarzy się mała pomyłka, na końcu rundy zrobimy szybką dogrywkę z pomylonych słówek! Miłej zabawy!",
-      onStart: () => {
-        setOwlFloatingGuide(true, "🔥⭐ Krok 4 z 4: Combo Gwiazdek i Szybka Dogrywka", "Odpowiadaj pod rząd bez błędu po dodatkowe ⭐ i poprawiaj pomyłki w dogrywce!");
-        hl("lessonsGridBox", true);
-      },
-      onEnd: () => hl("lessonsGridBox", false)
     }
   ];
 
@@ -402,11 +414,13 @@ function startKidVoiceTour() {
   hideModalSilently("badgesModal");
   hideModalSilently("stickersModal");
   hideModalSilently("avatarModal");
+  hideModalSilently("chestShopModal");
   if (state.currentLessonId && typeof showLessonMenu === "function") showLessonMenu();
   const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : state.profile === "tata" ? "Tato" : "Chłopaki";
   const hl = (id, on) => { const el = document.getElementById(id); if (el) { el.classList.toggle("tutorial-highlight", on); if (on) el.scrollIntoView({ behavior: "smooth", block: "center" }); } };
   speakSequence([
     { lang: "pl", text: `Cześć ${kidName}! Pokażę Ci co gdzie jest! Na środku ekranu masz kolorowe kafelki z lekcjami oraz Pojedynek Braci. Kliknij lekcję, aby zbierać gwiazdki!`, onStart: () => hl("lessonsGridBox", true), onEnd: () => hl("lessonsGridBox", false) },
+    { lang: "pl", text: "Tutaj u góry masz nowy przycisk Sklepik! Tam od razu sprawdzisz ile masz gwiazdek i kupisz Brązową, Srebrną albo Złotą Skrzynię!", onStart: () => { hl("navShopBtn", true); if (state.profile !== "duel" && typeof openChestShopModal === "function") openChestShopModal(); }, onEnd: () => { hl("navShopBtn", false); hideModalSilently("chestShopModal"); } },
     { lang: "pl", text: "Teraz wchodzimy w Odznaki! Im więcej dni z rzędu grasz i im dokładniej odpowiadasz, tym większą masz szansę na srebrną lub złotą skrzynię!", onStart: () => { hl("navBadgesBtn", true); if (state.profile !== "duel" && typeof openBadgesModal === "function") openBadgesModal(); }, onEnd: () => { hl("navBadgesBtn", false); hideModalSilently("badgesModal"); } },
     { lang: "pl", text: "Obok świeci przycisk Naklejki! Tam zobaczysz swój klaser ze stoma naklejkami.", onStart: () => hl("navStickersBtn", true), onEnd: () => hl("navStickersBtn", false) },
     { lang: "pl", text: "A teraz wchodzimy w Awatar! Tutaj możesz ubierać swojego bohatera, wylosować fajny strój, założyć cały zestaw jednym kliknięciem oraz karmić zwierzaka!", onStart: () => { hl("navAvatarBtn", true); if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal(); }, onEnd: () => { hl("navAvatarBtn", false); hideModalSilently("avatarModal"); } }
@@ -444,7 +458,7 @@ function renderBoyAvatarSvg(playerKey, size = 80) {
   state.stats[key] = p;
   const avatar = p.avatar || {};
   const cal = getAvatarCalibration();
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
 
   const headImg = resolveOutfitPath(avatar.head); const torsoImg = resolveOutfitPath(avatar.torso); const legsImg = resolveOutfitPath(avatar.legs);
   const headFb = getFallbackOutfitPath(headImg); const torsoFb = getFallbackOutfitPath(torsoImg); const legsFb = getFallbackOutfitPath(legsImg);

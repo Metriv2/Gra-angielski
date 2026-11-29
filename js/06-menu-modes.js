@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/06-menu-modes.js
-   EKRAN STARTOWY, MENU LEKCJI, KOŁO FORTUNY, TRYB SŁUCHOWY (PL ⇄ EN) I QUIZ
+   EKRAN STARTOWY, MENU LEKCJI (V15.1: SKLEPIK), KOŁO FORTUNY I TRYBY GRY
    ============================================================================ */
 
 const COLOR_MIX_COLORS = [
@@ -79,16 +79,27 @@ function injectAudioOnlyQuestionsIntoRound(questions, ratio = 0.35) {
   if (!Array.isArray(questions) || questions.length === 0) return questions;
   const eligibleIndices = [];
   questions.forEach((q, idx) => {
-    if (q && q.en && q.pl && !q._dragonMicQuestion && q._examModeType !== "mic_game") {
+    if (!q || !q.en || !q.pl) return;
+    const isDay = typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(q);
+    const isSpecialVisual = Boolean((q.prep && q.container) || (q.colorEn && q.objEn));
+    if (!q._dragonMicQuestion && q._examModeType !== "mic_game" && !isSpecialVisual && !isDay && !q.audioOnly) {
       eligibleIndices.push(idx);
     }
   });
-  if (eligibleIndices.length === 0) return questions;
-  const targetCount = Math.max(1, Math.round(eligibleIndices.length * ratio));
+
+  const targetCount = eligibleIndices.length > 0 && ratio > 0
+    ? Math.max(1, Math.round(eligibleIndices.length * ratio))
+    : 0;
   const picked = new Set(shuffleArray(eligibleIndices).slice(0, targetCount));
+
   return questions.map((q, idx) => {
     const copy = Object.assign({}, q);
-    if (copy.audioOnly || picked.has(idx)) {
+    if (typeof normalizeCustomIconForWord === "function") {
+      normalizeCustomIconForWord(copy, false);
+    }
+    const isDay = typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(copy);
+    if (copy.audioOnly || isDay || picked.has(idx)) {
+      if (isDay) copy.audioOnly = true;
       copy._audioOnlyQuestion = true;
       if (!copy._audioDirection) {
         copy._audioDirection = Math.random() < 0.5 ? "pl_to_en" : "en_to_pl";
@@ -162,14 +173,35 @@ function recordHardWordForActivePlayer(q) {
   const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   const p = ensurePlayerStructure(state.stats[profKey]);
   if (!Array.isArray(p.hardWords)) p.hardWords = [];
-  if (!p.hardWords.some(w => w.en === q.en)) {
-    p.hardWords.push({
+  const qEnLower = String(q.en).trim().toLowerCase();
+  if (!p.hardWords.some(w => String(w.en || "").trim().toLowerCase() === qEnLower)) {
+    const entry = {
       en: q.en,
       pl: q.pl || "",
       phonetic: q.phonetic || "",
       icon: q.icon || q.animal || "⭐",
-      audioOnly: Boolean(q.audioOnly)
-    });
+      audioOnly: Boolean(q.audioOnly || (typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(q)))
+    };
+    if (q.prep && q.container) {
+      entry.prep = q.prep;
+      entry.animal = q.animal || "🐱";
+      entry.container = q.container;
+      entry.fullEn = q.fullEn || "";
+      entry.plDesc = q.plDesc || "";
+    }
+    if (q.colorEn && q.objEn) {
+      entry.colorEn = q.colorEn;
+      entry.objEn = q.objEn;
+      entry.colorBg = q.colorBg;
+      entry.colorBorder = q.colorBorder;
+      entry.colorDot = q.colorDot;
+      entry.objIcon = q.objIcon;
+    }
+    if (q.hurtPhrase) entry.hurtPhrase = q.hurtPhrase;
+    if (typeof normalizeCustomIconForWord === "function") {
+      normalizeCustomIconForWord(entry, true);
+    }
+    p.hardWords.push(entry);
     state.stats[profKey] = p;
     saveCloudData();
   }
@@ -181,7 +213,8 @@ function removeHardWordIfMastered(q) {
   const p = ensurePlayerStructure(state.stats[profKey]);
   if (!Array.isArray(p.hardWords)) return;
   const before = p.hardWords.length;
-  p.hardWords = p.hardWords.filter(w => w.en !== q.en);
+  const qEnLower = String(q.en).trim().toLowerCase();
+  p.hardWords = p.hardWords.filter(w => String(w.en || "").trim().toLowerCase() !== qEnLower);
   if (p.hardWords.length !== before) {
     state.stats[profKey] = p;
     saveCloudData();
@@ -246,7 +279,7 @@ function claimDailyQuestReward() {
 }
 
 // ------------------------------------------------------------------------
-// KOŁO FORTUNY (10, 20, 50, 70, 100, 150, 200 ⭐ – TESTOWE U TATY DO ZATWIERDZENIA)
+// KOŁO FORTUNY (10, 20, 50, 70, 100, 150, 200 ⭐)
 // ------------------------------------------------------------------------
 const FORTUNE_WHEEL_PRIZES = [
   { stars: 10,  color: "#38bdf8", text: "#0f172a" },
@@ -441,15 +474,22 @@ function updateHeaderUI() {
   const badge = document.getElementById("activeProfileBadge");
   const stBadge = document.getElementById("stickerCountBadge");
   const bdTop = document.getElementById("badgeCountTop");
+  const shopBtn = document.getElementById("navShopBtn");
+  const shopStars = document.getElementById("navShopStarsCount");
   if (stBadge) stBadge.textContent = (state.stats.stickers || []).length;
   const activeProf = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   if (bdTop && state.stats[activeProf]) bdTop.textContent = (state.stats[activeProf].badges || []).length;
+  if (shopStars && state.stats[activeProf]) shopStars.textContent = state.stats[activeProf].stars || 0;
+  if (shopBtn) {
+    const hideShop = !state.profile || state.profile === "duel" || state.isCoopDragonMode;
+    shopBtn.classList.toggle("hidden", hideShop);
+  }
   if (typeof updateWhatsNewButtonGlow === "function") updateWhatsNewButtonGlow();
   if (!badge || !state.profile) return;
 
   if (state.profile !== "duel" && !state.isCoopDragonMode) {
-    badge.onclick = () => { if (typeof openAvatarModal === "function") openAvatarModal(); };
-    badge.title = "Kliknij awatar, aby otworzyć Garderobę i Asystenta Gwiazdek!";
+    badge.onclick = () => { if (typeof openChestShopModal === "function") openChestShopModal(); };
+    badge.title = "Kliknij, aby otworzyć Sklepik ze Skrzyniami i sprawdzić swoje gwiazdki!";
   } else {
     badge.onclick = null;
     badge.title = "Tryb Braci";
@@ -600,12 +640,21 @@ function showLessonMenu() {
     : baseVisible;
 
   const pKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
+  const pStars = (state.stats[pKey] && state.stats[pKey].stars) || 0;
   const hardList = (state.stats[pKey] && Array.isArray(state.stats[pKey].hardWords)) ? state.stats[pKey].hardWords : [];
 
   let hardWordsBtnHtml = "";
   if (state.profile !== "duel" && hardList.length > 0) {
     hardWordsBtnHtml = `<button onclick="startHardWordsTraining()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center gap-2 border-2 border-rose-300"><span>🎯🔥</span> Trudne Słówka (${hardList.length}) • 2x ⭐!</button>`;
   }
+
+  const chestShopMenuBtnHtml = state.profile !== "duel"
+    ? `<button id="menuChestShopBtn" onclick="openChestShopModal()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 border-3 border-amber-400 text-amber-950 font-extrabold text-xs md:text-sm shadow-sm flex items-center gap-2">
+         <span class="text-lg">🛒</span>
+         <span>Sklepik (${pStars} ⭐)</span>
+         ${pStars >= 50 ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px]">Kup skrzynię!</span>` : ``}
+       </button>`
+    : "";
 
   const showWheelForProfile = state.profile === "tata" || (state.profile !== "duel" && isFortuneWheelPublishedForKids());
   const spunToday = hasSpunFortuneWheelToday(pKey);
@@ -691,6 +740,7 @@ function showLessonMenu() {
     <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-sky-200 p-4 md:p-6">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
         <div class="flex flex-wrap gap-2 items-center">
+          ${chestShopMenuBtnHtml}
           ${fortuneWheelBtnHtml}
           <button onclick="startKidVoiceTour()" class="kid-card px-4 py-2.5 rounded-2xl bg-amber-100 border-3 border-amber-400 text-amber-950 font-extrabold text-sm flex items-center gap-2 shadow-sm"><span class="text-xl">🦉🔊</span> Posłuchaj Sówki</button>
           ${whatsNewBtnMenu}
@@ -745,7 +795,9 @@ function startHardWordsTraining() {
   cancelAllSpeechAndTimers();
   resetBrothersAndOverlayState(true);
   const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
-  const hardList = (state.stats[profKey] && Array.isArray(state.stats[profKey].hardWords)) ? state.stats[profKey].hardWords : [];
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  state.stats[profKey] = p;
+  const hardList = Array.isArray(p.hardWords) ? p.hardWords : [];
   if (hardList.length === 0) return showLessonMenu();
   state.currentLessonId = "hard_words_training";
   state.lastPlayedLessonId = "hard_words_training";
@@ -756,8 +808,12 @@ function startHardWordsTraining() {
   const shuffled = shuffleArray(hardList);
   const totalQ = Math.min(state.questionsPerRound, Math.max(shuffled.length, 5));
   const rawQuestions = [];
-  for (let i = 0; i < totalQ; i++) rawQuestions.push(shuffled[i % shuffled.length]);
-  state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.35);
+  for (let i = 0; i < totalQ; i++) {
+    const itemCopy = Object.assign({}, shuffled[i % shuffled.length]);
+    if (typeof normalizeCustomIconForWord === "function") normalizeCustomIconForWord(itemCopy, false);
+    rawQuestions.push(itemCopy);
+  }
+  state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.25);
   renderCurrentQuestion();
 }
 
@@ -857,7 +913,7 @@ function startLesson(lessonId, subMode = null) {
 
   const totalQ = state.profile === "duel" ? 12 : state.questionsPerRound;
   if (subMode === "color_mix_game") {
-    state.roundQuestions = injectAudioOnlyQuestionsIntoRound(generateColorMixRoundQuestions(totalQ), 0.35);
+    state.roundQuestions = generateColorMixRoundQuestions(totalQ);
     return renderCurrentQuestion();
   }
 
@@ -882,7 +938,7 @@ function startLesson(lessonId, subMode = null) {
       _audioOnlyQuestion: true,
       _audioDirection: directions[i]
     }));
-  } else if (subMode === "prep_explain" || subMode === "letters_game" || subMode === "mic_game") {
+  } else if (subMode === "prep_explain" || subMode === "prep_choose_word" || subMode === "prep_choose_pic" || subMode === "letters_game" || subMode === "mic_game") {
     state.roundQuestions = rawQuestions;
   } else {
     state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.35);
@@ -930,7 +986,9 @@ function startGrandExam() {
 
   let allListen = [];
   state.lessons.filter(l => !l.testOnly || state.profile === "tata").forEach(l => {
-    if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game") getVisibleLessonItems(l.items, true, l.id).forEach(it => allListen.push(it));
+    if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game") {
+      getVisibleLessonItems(l.items, true, l.id).forEach(it => allListen.push(it));
+    }
   });
   let allMic = [];
   const pStudio = state.lessons.find(l => l.id === "pronunciation_studio");

@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/05-rewards-wardrobe.js
-   OSIĄGNIĘCIA, SKRZYNIE, GARDEROBA (V15.0: LOSUJ STRÓJ, ZESTAWY, POLSKI LEKTOR)
+   OSIĄGNIĘCIA, OSOBNY SKLEPIK ZE SKRZYNIAMI (V15.12), GARDEROBA, SPIŻARNIA, KLASER
    ============================================================================ */
 
 const OUTFITS_DB = {
@@ -434,12 +434,48 @@ function setWardrobeButtonHighlight(btnId, active) {
   }
 }
 
+function runChestShopNewPlaceTour() {
+  if (!state.profile || state.profile === "duel") return;
+  if (typeof hideModalSilently === "function") {
+    hideModalSilently("whatsNewModal");
+    hideModalSilently("avatarModal");
+  }
+  openChestShopModal();
+
+  const kidName = PROFILE_META[getActiveProfileKey()] ? PROFILE_META[getActiveProfileKey()].name : "Bohaterze";
+  setTimeout(() => {
+    speakSequence([
+      {
+        lang: "pl",
+        text: `Cześć ${kidName}! Witaj w nowym Sklepiku ze Skrzyniami! Od teraz nie musisz przewijać Garderoby – klikasz u góry złoty przycisk Sklepik i masz wszystko od razu przed sobą!`,
+        onStart: () => setShopStarsHighlight(true),
+        onEnd: () => setShopStarsHighlight(false)
+      },
+      {
+        lang: "pl",
+        text: "Tutaj na samej górze świeci złoty przycisk Sówki: Ile mam gwiazdek i na co wystarczy! Kliknij go w każdej chwili, a powiem Ci dokładnie, ile brakuje Ci do skrzyń!",
+        onStart: () => setWardrobeButtonHighlight("shopAdvisorBtn", true),
+        onEnd: () => setWardrobeButtonHighlight("shopAdvisorBtn", false)
+      },
+      {
+        lang: "pl",
+        text: "A tu pod spodem stoją trzy skrzynie: Brązowa za 50, Srebrna za 120 i Złota za 250 gwiazdek! Możesz je kupić jednym kliknięciem!",
+        onStart: () => setShopChestHighlight(["bronze", "silver", "gold"]),
+        onEnd: () => setShopChestHighlight([])
+      }
+    ], () => {
+      setShopStarsHighlight(false);
+      setWardrobeButtonHighlight("shopAdvisorBtn", false);
+      setShopChestHighlight([]);
+    });
+  }, 220);
+}
+
 function runWardrobeNewButtonsTour() {
   if (!state.profile || state.profile === "duel") return;
-  const wnModal = document.getElementById("whatsNewModal");
-  if (wnModal && !wnModal.classList.contains("hidden")) {
-    wnModal.classList.add("hidden");
-    wnModal.classList.remove("flex");
+  if (typeof hideModalSilently === "function") {
+    hideModalSilently("whatsNewModal");
+    hideModalSilently("chestShopModal");
   }
 
   const avModal = document.getElementById("avatarModal");
@@ -471,7 +507,7 @@ function runWardrobeNewButtonsTour() {
       },
       {
         lang: "pl",
-        text: "A teraz świeci się fioletowy przycisk z błyskawicą: Załóż cały zestaw! Kliknij go, żeby jednym kliknięciem ubrać kompletne przebranie, na przykład całego Strażaka, Batmana albo Kosmonautę! Spróbuj teraz kliknąć któryś przycisk!",
+        text: "A teraz świeci się fioletowy przycisk z błyskawicą: Cały zestaw! Kliknij go, żeby jednym kliknięciem ubrać kompletne przebranie, na przykład całego Strażaka, Batmana albo Kosmonautę! Spróbuj teraz kliknąć któryś przycisk!",
         onStart: () => {
           setWardrobeButtonHighlight("avatarRandomOutfitBtn", false);
           setWardrobeButtonHighlight("avatarFullSetBtn", true);
@@ -497,7 +533,7 @@ function toggleFilenameFirstLetterCase(path) {
 
 function handleOutfitImgError(imgEl, primarySrc, fallbackSrc) {
   if (!imgEl) return;
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
   const attempt = parseInt(imgEl.dataset.retry || "0", 10);
 
   if (attempt === 0) {
@@ -710,16 +746,138 @@ function getAvatarShoppingAdvisorSummary(profKey = null) {
   };
 }
 
+// ------------------------------------------------------------------------
+// OSOBNY SKLEPIK ZE SKRZYNIAMI (SAMONAPRAWIAJĄCY + KOMPAKTOWY NA TELEFON)
+// ------------------------------------------------------------------------
+function ensureChestShopModalExists() {
+  let m = document.getElementById("chestShopModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "chestShopModal";
+    m.className = "fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-3";
+    m.innerHTML = `
+      <div class="bg-white rounded-3xl max-w-2xl w-full p-4 md:p-6 border-4 border-amber-400 shadow-2xl text-center max-h-[92vh] flex flex-col">
+        <div class="flex justify-between items-center pb-2.5 border-b border-amber-100 mb-3">
+          <h2 class="text-lg md:text-2xl font-extrabold text-amber-950 flex items-center gap-2"><span>🛒🎁</span> Sklepik ze Skrzyniami – <span id="chestShopPlayerName" class="text-indigo-700"></span></h2>
+          <button onclick="closeChestShopModal()" class="text-xl bg-slate-100 hover:bg-slate-200 w-9 h-9 rounded-full font-bold text-slate-600">✖</button>
+        </div>
+        <div id="chestShopContentBox" class="space-y-2.5 overflow-y-auto pr-1 flex-1 text-left"></div>
+      </div>
+    `;
+    document.body.appendChild(m);
+  }
+  return m;
+}
+
+function openChestShopModal() {
+  if (!state.profile || state.profile === "duel") return;
+  const m = ensureChestShopModalExists();
+  const nameEl = document.getElementById("chestShopPlayerName");
+  if (nameEl) nameEl.textContent = getActiveProfileLabel();
+  renderChestShopModal();
+  m.classList.remove("hidden");
+  m.classList.add("flex");
+}
+
+function closeChestShopModal() {
+  cancelAllSpeechAndTimers();
+  const m = document.getElementById("chestShopModal");
+  if (m) {
+    m.classList.add("hidden");
+    m.classList.remove("flex");
+  }
+  if (typeof updateHeaderUI === "function") updateHeaderUI();
+}
+
+function renderChestShopModal() {
+  ensureChestShopModalExists();
+  const box = document.getElementById("chestShopContentBox");
+  if (!box || !state.profile) return;
+  const profKey = getActiveProfileKey();
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  state.stats[profKey] = p;
+  const stars = p.stars || 0;
+  const advisor = getAvatarShoppingAdvisorSummary(profKey);
+
+  const pendingList = Array.isArray(p.pendingChests) ? p.pendingChests : [];
+  const pendingHtml = pendingList.length > 0
+    ? `<div class="p-2.5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 shadow-sm">
+         <div class="text-xs font-extrabold text-emerald-950 uppercase mb-1.5">🎁 Skrzynie oczekujące od Taty (${pendingList.length})</div>
+         <div class="flex flex-wrap gap-1.5">
+           ${pendingList.map((c, idx) => {
+             const t = typeof c === "string" ? c : (c.tier || "bronze");
+             const r = (typeof c === "object" && c.reason) ? c.reason : "Nagroda od Taty!";
+             const lbl = t === "gold" ? "👑 Złota Skrzynia" : t === "silver" ? "🥈 Srebrna Skrzynia" : "📦 Brązowa Skrzynia";
+             return `<button onclick="openPendingChestByIndex('${profKey}', ${idx})" class="kid-card px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow">Otwórz: ${lbl} (${r})</button>`;
+           }).join("")}
+         </div>
+       </div>`
+    : "";
+
+  box.innerHTML = `
+    ${pendingHtml}
+
+    <div class="p-3.5 rounded-3xl bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border-3 border-amber-300 shadow-sm space-y-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div id="avatarShopStarsBadge" class="px-3.5 py-1.5 rounded-2xl bg-white border-2 border-amber-400 text-amber-950 font-extrabold text-sm md:text-lg shadow-sm">
+          ⭐ Masz: ${stars} gwiazdek
+        </div>
+        <button id="shopAdvisorBtn" onclick="speakAvatarShoppingAdvisor()" class="kid-card py-2 px-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 text-amber-950 font-extrabold text-xs md:text-sm border-2 border-amber-600 shadow-md flex items-center gap-1.5">
+          <span>🦉🔊</span> Ile mam ⭐ i na co wystarczy?
+        </button>
+      </div>
+
+      <div class="p-2.5 rounded-2xl bg-white/95 border border-amber-200 text-xs md:text-sm shadow-sm">
+        <div class="font-extrabold text-emerald-700">${advisor.canBuyText}</div>
+        <div class="text-slate-600 font-bold mt-0.5">${advisor.missingText}</div>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 pt-0.5">
+        <button id="avatarShopChest_bronze" onclick="buyChestWithStars('bronze', 50)" class="kid-card py-3 px-1.5 rounded-2xl ${stars >= 50 ? 'bg-amber-700 hover:bg-amber-800 text-white ring-2 ring-amber-400' : 'bg-amber-700/65 text-amber-100'} font-extrabold text-[11px] md:text-sm shadow-md flex flex-col items-center justify-center gap-0.5">
+          <span class="text-3xl md:text-4xl">🧰</span>
+          <span>Brązowa</span>
+          <span class="px-2 py-0.5 rounded-full bg-black/20 text-[10px] md:text-xs">50 ⭐</span>
+          <span class="text-[9px] md:text-[11px] mt-0.5 leading-tight">${stars >= 50 ? '✅ Kup teraz!' : `Brak: ${50 - stars} ⭐`}</span>
+        </button>
+
+        <button id="avatarShopChest_silver" onclick="buyChestWithStars('silver', 120)" class="kid-card py-3 px-1.5 rounded-2xl ${stars >= 120 ? 'bg-slate-600 hover:bg-slate-700 text-white ring-2 ring-slate-300' : 'bg-slate-500/65 text-slate-100'} font-extrabold text-[11px] md:text-sm shadow-md flex flex-col items-center justify-center gap-0.5">
+          <span class="text-3xl md:text-4xl">🥈🎁</span>
+          <span>Srebrna</span>
+          <span class="px-2 py-0.5 rounded-full bg-black/20 text-[10px] md:text-xs">120 ⭐</span>
+          <span class="text-[9px] md:text-[11px] mt-0.5 leading-tight">${stars >= 120 ? '✅ Kup teraz!' : `Brak: ${120 - stars} ⭐`}</span>
+        </button>
+
+        <button id="avatarShopChest_gold" onclick="buyChestWithStars('gold', 250)" class="kid-card py-3 px-1.5 rounded-2xl ${stars >= 250 ? 'bg-amber-400 hover:bg-amber-500 text-amber-950 ring-2 ring-yellow-300' : 'bg-amber-300/65 text-amber-900'} font-extrabold text-[11px] md:text-sm shadow-md border-2 border-amber-600 flex flex-col items-center justify-center gap-0.5">
+          <span class="text-3xl md:text-4xl">👑🎁</span>
+          <span>Złota</span>
+          <span class="px-2 py-0.5 rounded-full bg-white/50 text-[10px] md:text-xs">250 ⭐</span>
+          <span class="text-[9px] md:text-[11px] mt-0.5 leading-tight">${stars >= 250 ? '✅ Kup teraz!' : `Brak: ${250 - stars} ⭐`}</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+      <button onclick="closeChestShopModal(); openAvatarModal();" class="kid-card px-4 py-2 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-950 font-extrabold text-xs border-2 border-indigo-300">
+        👕 Garderoba (Awatar) ➔
+      </button>
+      <button onclick="closeChestShopModal()" class="kid-card px-5 py-2 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-extrabold text-xs">
+        Zamknij
+      </button>
+    </div>
+  `;
+}
+
 function speakAvatarShoppingAdvisor() {
   if (!state.profile || state.profile === "duel") return;
 
-  const avModal = document.getElementById("avatarModal");
-  if (avModal && avModal.classList.contains("hidden")) {
-    openAvatarModal();
+  const shopModal = ensureChestShopModalExists();
+  if (shopModal.classList.contains("hidden")) {
+    openChestShopModal();
+  } else {
+    renderChestShopModal();
   }
 
   const profKey = getActiveProfileKey();
-  const p = ensurePlayerStructure(state.stats[profKey]);
   const info = getAvatarShoppingAdvisorSummary(profKey);
   const stars = info.stars;
   playEffect("success");
@@ -793,7 +951,19 @@ function speakAvatarShoppingAdvisor() {
     });
   }
 
+  speakSequence(segments, () => {
+    setShopStarsHighlight(false);
+    setShopChestHighlight([]);
+  });
+}
+
+function speakAvatarWardrobeGreeting() {
+  if (!state.profile || state.profile === "duel") return;
+  const profKey = getActiveProfileKey();
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  const kidName = PROFILE_META[profKey] ? PROFILE_META[profKey].name : "Bohaterze";
   const av = p.avatar || {};
+  const segments = [{ lang: "pl", text: `Cześć ${kidName}! Wyglądasz super!` }];
   if (av.pet) {
     const petObj = (typeof COMPANION_PETS !== "undefined" ? COMPANION_PETS : []).find(a => a.id === av.pet);
     if (petObj) {
@@ -802,15 +972,12 @@ function speakAvatarShoppingAdvisor() {
       segments.push({ lang: "en", text: `My friend is a ${petObj.en}!` });
     }
   }
-
-  speakSequence(segments, () => {
-    setShopStarsHighlight(false);
-    setShopChestHighlight([]);
-  });
+  playEffect("success");
+  speakSequence(segments);
 }
 
 function speakAvatarGreeting() {
-  speakAvatarShoppingAdvisor();
+  openChestShopModal();
 }
 
 function getAll131OutfitsFlat() {
@@ -929,8 +1096,12 @@ function buyChestWithStars(tier, cost) {
   p.stars -= cost;
   saveCloudData();
   if (typeof updateHeaderUI === "function") updateHeaderUI();
-  updateAvatarPreviewWithCalibrator();
-  renderAvatarItems();
+  renderChestShopModal();
+  const avModal = document.getElementById("avatarModal");
+  if (avModal && !avModal.classList.contains("hidden")) {
+    updateAvatarPreviewWithCalibrator();
+    renderAvatarItems();
+  }
 
   const tierLabel = tier === "gold" ? "👑 Złota Skrzynia" : tier === "silver" ? "🥈 Srebrna Skrzynia" : "📦 Brązowa Skrzynia";
   const tierSpeak = tier === "gold" ? "złotą skrzynię" : tier === "silver" ? "srebrną skrzynię" : "brązową skrzynię";
@@ -1046,7 +1217,7 @@ function openChestReal(profKey, tier) {
     p.wardrobeUpdatedAt = Date.now();
     const plInfo = getOutfitPolishInfo(outfit.src);
     rewardName = plInfo.display;
-    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
     rewardHtml = `<img src="${outfit.src}?v=${ver}" decoding="async" class="w-28 h-28 object-contain mx-auto my-2 drop-shadow-xl pop-correct bg-white/70 rounded-full p-2" onerror="handleOutfitImgError(this, '${outfit.src}', '${outfit.fallbackSrc}')" />`;
     speechSegments.push({ lang: "pl", text: `Gratulacje ${kidName}! Dostałeś ${plInfo.acc}!` });
   } else {
@@ -1093,6 +1264,8 @@ function closeRewardPopup() {
   if (typeof cancelAllSpeechAndTimers === "function") cancelAllSpeechAndTimers();
   const modal = document.getElementById("rewardPopupModal");
   if (modal) { modal.classList.remove("flex"); modal.classList.add("hidden"); }
+  const shopModal = document.getElementById("chestShopModal");
+  if (shopModal && !shopModal.classList.contains("hidden")) { renderChestShopModal(); }
   const avModal = document.getElementById("avatarModal");
   if (avModal && !avModal.classList.contains("hidden")) { updateAvatarPreviewWithCalibrator(); renderAvatarItems(); }
   if (typeof updateHeaderUI === "function") updateHeaderUI();
@@ -1144,12 +1317,11 @@ function updateAvatarPreviewWithCalibrator() {
   if (!box || !state.profile) return;
   const profKey = getActiveProfileKey();
   const cal = getAvatarCalibration(), activeKey = window._calibActiveType || "shirt", cfg = cal[activeKey];
-  const advisor = getAvatarShoppingAdvisorSummary(profKey);
   const ownedSets = getAvailableCompleteSets(profKey);
 
   box.innerHTML = `
     <div class="flex flex-col items-center w-full">
-      <div onclick="speakAvatarShoppingAdvisor()" class="cursor-pointer hover:scale-105 transition-transform" title="Kliknij bohatera, aby usłyszeć ile masz gwiazdek i na co wystarczy!">${renderBoyAvatarSvg(profKey, 155)}</div>
+      <div onclick="speakAvatarWardrobeGreeting()" class="cursor-pointer hover:scale-105 transition-transform" title="Kliknij bohatera!">${renderBoyAvatarSvg(profKey, 155)}</div>
 
       <div class="grid grid-cols-2 gap-2 w-full mt-3">
         <button id="avatarRandomOutfitBtn" onclick="randomizeAvatarOutfit()" class="kid-card py-2.5 px-2 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold text-xs border-2 border-emerald-700 shadow-md flex items-center justify-center gap-1">
@@ -1177,15 +1349,7 @@ function updateAvatarPreviewWithCalibrator() {
         </div>
       ` : ""}
 
-      <button onclick="speakAvatarShoppingAdvisor()" class="kid-card mt-2.5 w-full py-2 px-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 text-amber-950 font-extrabold text-xs border-2 border-amber-600 shadow-md flex items-center justify-center gap-1.5">
-        <span>🦉🔊</span> Ile mam ⭐ i na co wystarczy?
-      </button>
-      <div class="mt-2 p-2.5 rounded-2xl bg-white/95 border border-amber-300 text-left text-[11px] text-slate-800 shadow-sm w-full">
-        <div class="font-extrabold text-amber-900">⭐ Masz: ${advisor.stars} gwiazdek</div>
-        <div class="font-bold text-emerald-700 mt-0.5">${advisor.canBuyText}</div>
-        <div class="text-slate-600 mt-0.5">${advisor.missingText}</div>
-      </div>
-      <button onclick="window._calibOpen=!window._calibOpen;updateAvatarPreviewWithCalibrator();" class="mt-2.5 px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs border border-indigo-300">🔧 ${window._calibOpen ? "Ukryj suwaki dopasowania" : "Dopasuj wymiary (Suwaki)"}</button>
+      <button onclick="window._calibOpen=!window._calibOpen;updateAvatarPreviewWithCalibrator();" class="mt-3 px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs border border-indigo-300">🔧 ${window._calibOpen ? "Ukryj suwaki dopasowania" : "Dopasuj wymiary (Suwaki)"}</button>
       ${window._calibOpen ? `
         <div class="w-full mt-2 p-2.5 bg-white rounded-2xl border-2 border-indigo-300 text-left text-[11px] space-y-1.5 shadow-sm">
           <div class="font-extrabold text-indigo-950 mb-1">Wybierz typ ubrania do regulacji:</div>
@@ -1232,7 +1396,7 @@ function renderAvatarItems() {
   const container = document.getElementById("avatarItemsContainer");
   if (!container) return;
   const all131 = typeof getAll131OutfitsFlat === "function" ? getAll131OutfitsFlat() : [];
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
   const countOwned = list => list.filter(it => p.unlockedItems.includes(it.src)).length;
   const tierTabs = [
     { id: "all", label: `Wszystkie (${countOwned(all131)}/${all131.length})` },
@@ -1240,34 +1404,8 @@ function renderAvatarItems() {
     { id: "silver", label: `🥈 Srebrna (${countOwned(all131.filter(i => i.tier === "silver"))}/${all131.filter(i => i.tier === "silver").length})` },
     { id: "gold", label: `👑 Złota (${countOwned(all131.filter(i => i.tier === "gold"))}/${all131.filter(i => i.tier === "gold").length})` }
   ];
-  const stars = p.stars || 0;
 
-  const pendingList = Array.isArray(p.pendingChests) ? p.pendingChests : [];
-  const pendingHtml = pendingList.length > 0
-    ? `<div class="p-3 rounded-2xl bg-emerald-50 border-2 border-emerald-400 shadow-sm mb-3">
-         <div class="text-xs font-extrabold text-emerald-950 uppercase mb-2">🎁 Skrzynie oczekujące na otwarcie (${pendingList.length})</div>
-         <div class="flex flex-wrap gap-2">
-           ${pendingList.map((c, idx) => {
-             const t = typeof c === "string" ? c : (c.tier || "bronze");
-             const r = (typeof c === "object" && c.reason) ? c.reason : "Nagroda od Taty!";
-             const lbl = t === "gold" ? "👑 Złota Skrzynia" : t === "silver" ? "🥈 Srebrna Skrzynia" : "📦 Brązowa Skrzynia";
-             return `<button onclick="openPendingChestByIndex('${profKey}', ${idx})" class="kid-card px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow">Otwórz: ${lbl} (${r})</button>`;
-           }).join("")}
-         </div>
-       </div>`
-    : "";
-
-  let shopHtml = `
-    ${pendingHtml}
-    <div class="p-3 rounded-2xl bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border-2 border-amber-300 shadow-sm mb-3">
-      <div class="flex flex-wrap items-center justify-between gap-1 mb-2"><div class="text-xs font-extrabold text-amber-950">🛒 Sklepik ze Skrzyniami</div><span id="avatarShopStarsBadge" class="px-2.5 py-0.5 rounded-full bg-white border border-amber-400 text-amber-900 font-extrabold text-xs">Twoje Gwiazdki: ⭐ ${stars}</span></div>
-      <div class="grid grid-cols-3 gap-2">
-        <button id="avatarShopChest_bronze" onclick="buyChestWithStars('bronze', 50)" class="kid-card py-2 px-2 rounded-xl ${stars >= 50 ? 'bg-amber-700 hover:bg-amber-800 text-white' : 'bg-amber-700/70 text-amber-100'} font-extrabold text-[11px] shadow flex flex-col items-center"><span class="text-lg">📦 Brązowa</span><span>Koszt: 50 ⭐</span><span class="text-[9px] mt-0.5">${stars >= 50 ? '✅ Możesz kupić!' : `Brakuje ${50 - stars} ⭐`}</span></button>
-        <button id="avatarShopChest_silver" onclick="buyChestWithStars('silver', 120)" class="kid-card py-2 px-2 rounded-xl ${stars >= 120 ? 'bg-slate-600 hover:bg-slate-700 text-white' : 'bg-slate-500/70 text-slate-100'} font-extrabold text-[11px] shadow flex flex-col items-center"><span class="text-lg">🥈 Srebrna</span><span>Koszt: 120 ⭐</span><span class="text-[9px] mt-0.5">${stars >= 120 ? '✅ Możesz kupić!' : `Brakuje ${120 - stars} ⭐`}</span></button>
-        <button id="avatarShopChest_gold" onclick="buyChestWithStars('gold', 250)" class="kid-card py-2 px-2 rounded-xl ${stars >= 250 ? 'bg-amber-400 hover:bg-amber-500 text-amber-950' : 'bg-amber-300/70 text-amber-900'} font-extrabold text-[11px] shadow flex flex-col items-center border border-amber-600"><span class="text-lg">👑 Złota</span><span>Koszt: 250 ⭐</span><span class="text-[9px] mt-0.5">${stars >= 250 ? '✅ Możesz kupić!' : `Brakuje ${250 - stars} ⭐`}</span></button>
-      </div>
-    </div>`;
-  let html = `${shopHtml}<div class="flex flex-wrap gap-1.5 mb-3 pb-2 border-b border-indigo-100">${tierTabs.map(t => `<button onclick="setWardrobeTierFilter('${t.id}')" class="px-3 py-1.5 rounded-xl font-bold text-xs border-2 ${state.selectedWardrobeTier === t.id ? 'bg-indigo-600 text-white border-indigo-800' : 'bg-white text-slate-700 border-slate-200'}">${t.label}</button>`).join("")}</div>`;
+  let html = `<div class="flex flex-wrap gap-1.5 mb-3 pb-2 border-b border-indigo-100">${tierTabs.map(t => `<button onclick="setWardrobeTierFilter('${t.id}')" class="px-3 py-1.5 rounded-xl font-bold text-xs border-2 ${state.selectedWardrobeTier === t.id ? 'bg-indigo-600 text-white border-indigo-800' : 'bg-white text-slate-700 border-slate-200'}">${t.label}</button>`).join("")}</div>`;
   const categories = [{ key: "head", title: "🧢 Nakrycia głowy i Hełmy" }, { key: "torso", title: "👕 Koszulki, Kurtki i Zbroje" }, { key: "legs", title: "👖 Spodnie i Szorty" }];
   const filteredOutfits = state.selectedWardrobeTier === "all" ? all131 : all131.filter(it => it.tier === state.selectedWardrobeTier);
   categories.forEach(cat => {

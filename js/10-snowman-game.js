@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/10-snowman-game.js
-   LEKCJA I MINI-GRA: "⛄ ULEP I UBIERZ BAŁWANA!" (V15.21: FIX MIC, 1 SKRZYNIA/DZIEŃ, LOSOWOŚĆ)
+   LEKCJA I MINI-GRA: "⛄ ULEP I UBIERZ BAŁWANA!" (V15.22: LIMIT 1 SKRZYNI + TYLKO EN PRZY PYTANIU)
    ============================================================================ */
 
 (function ensureSnowmanGameStyles() {
@@ -142,21 +142,40 @@ if (_origNormalizeIconV152) {
 }
 
 // ------------------------------------------------------------------------
-// LIMIT DZIENNY SKRZYNI ZA BAŁWANKA (1 RAZ DZIENNIE NA PROFIL)
+// LIMIT DZIENNY SKRZYNI ZA BAŁWANKA (ŚCISŁY LIMIT: 1 RAZ DZIENNIE NA PROFIL)
 // ------------------------------------------------------------------------
-function hasEarnedSnowmanChestToday(profKey) {
-  if (!profKey || !state.stats || !state.stats[profKey]) return false;
-  const p = ensurePlayerStructure(state.stats[profKey]);
-  const today = new Date().toISOString().slice(0, 10);
-  return Boolean(p.equipped && p.equipped.lastSnowmanChestDate === today);
+function getSnowmanTodayKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
 }
 
-function markSnowmanChestEarnedToday(profKey) {
-  if (!profKey || !state.stats || !state.stats[profKey]) return;
-  const p = ensurePlayerStructure(state.stats[profKey]);
-  if (!p.equipped) p.equipped = {};
-  p.equipped.lastSnowmanChestDate = new Date().toISOString().slice(0, 10);
-  state.stats[profKey] = p;
+function hasEarnedSnowmanChestToday(profKey) {
+  if (!profKey) return false;
+  const today = getSnowmanTodayKey();
+  try {
+    if (localStorage.getItem(`akademia_snowman_chest_${profKey}`) === today) return true;
+  } catch (e) {}
+  if (state.stats && state.stats[profKey]) {
+    const p = state.stats[profKey];
+    if (p.lastSnowmanChestDate === today) return true;
+    if (p.equipped && p.equipped.lastSnowmanChestDate === today) return true;
+  }
+  return false;
+}
+
+function writeSnowmanChestEarnedDate(playerObj, profKey) {
+  const today = getSnowmanTodayKey();
+  if (playerObj) {
+    playerObj.lastSnowmanChestDate = today;
+    if (!playerObj.equipped || typeof playerObj.equipped !== "object") playerObj.equipped = {};
+    playerObj.equipped.lastSnowmanChestDate = today;
+  }
+  try {
+    localStorage.setItem(`akademia_snowman_chest_${profKey}`, today);
+  } catch (e) {}
 }
 
 // ------------------------------------------------------------------------
@@ -170,7 +189,6 @@ const SNOWMAN_PARTS_CONFIG = [
     plAcc: "guziki",
     zoneLabelPl: "brzuszek",
     songEn: "These are my buttons! One, two, three!",
-    promptPl: "Znajdź guziki i przypnij je na brzuszek bałwanka!",
     icon: getCustomSnowmanItemSvg("buttons", 50),
     zone: { top: 53, left: 50, w: 28, h: 22 }
   },
@@ -181,7 +199,6 @@ const SNOWMAN_PARTS_CONFIG = [
     plAcc: "oczy",
     zoneLabelPl: "głowę (oczy)",
     songEn: "These are my eyes!",
-    promptPl: "Znajdź oczy z kamyczków i załóż je na głowę bałwanka!",
     icon: getCustomSnowmanItemSvg("eyes", 50),
     zone: { top: 24, left: 50, w: 24, h: 10 }
   },
@@ -192,18 +209,16 @@ const SNOWMAN_PARTS_CONFIG = [
     plAcc: "marchewkowy nos",
     zoneLabelPl: "środek buzi",
     songEn: "This is my nose!",
-    promptPl: "Znajdź marchewkowy nos i przyczep go na środek twarzy!",
     icon: "🥕",
     zone: { top: 32, left: 50, w: 24, h: 9 }
   },
   {
     id: "hat",
     en: "Hat",
-    pl: "Czapka / Kapelusz",
+    pl: "Czapka",
     plAcc: "czapkę",
     zoneLabelPl: "czubek głowy",
     songEn: "I wear a hat!",
-    promptPl: "Znajdź czapkę i załóż ją na czubek głowy bałwanka!",
     icon: getCustomSnowmanItemSvg("hat", 50),
     zone: { top: 6, left: 50, w: 34, h: 17 }
   },
@@ -214,7 +229,6 @@ const SNOWMAN_PARTS_CONFIG = [
     plAcc: "szalik",
     zoneLabelPl: "szyję",
     songEn: "I wear a scarf!",
-    promptPl: "Znajdź zielony szalik i owiń nim szyję bałwanka!",
     icon: getCustomSnowmanItemSvg("scarf", 50),
     zone: { top: 41, left: 50, w: 34, h: 11 }
   },
@@ -225,7 +239,6 @@ const SNOWMAN_PARTS_CONFIG = [
     plAcc: "rękawiczki",
     zoneLabelPl: "rączki z patyków",
     songEn: "Brrr, it's cold! Give me mittens!",
-    promptPl: "Bałwankowi marzną rączki! Załóż czerwone rękawiczki na gałązki!",
     icon: getCustomSnowmanItemSvg("mittens", 50),
     zone: { top: 44, left: 17, w: 24, h: 18 },
     zoneRight: { top: 44, left: 83, w: 24, h: 18 }
@@ -337,7 +350,6 @@ function startSnowmanBuilderGame() {
     ? ["buttons", "eyes", "nose", "hat", "scarf"]
     : ["buttons", "eyes", "nose", "hat", "scarf", "mittens"];
 
-  // Losowa kolejność dokładanych części przy każdej grze!
   const stepOrder = shuffleArray(baseParts);
   const hubertTrayOrder = shuffleArray(SNOWMAN_PARTS_CONFIG.map(p => p.id));
 
@@ -354,6 +366,8 @@ function startSnowmanBuilderGame() {
     coldClicks: 0,
     highlightPart: "",
     chestEarnedNow: false,
+    chestOpened: false,
+    _rewarded: false,
     _transitioning: false
   };
 
@@ -380,7 +394,6 @@ function prepareSnowmanTrayChoices() {
     return orderIds.map(id => SNOWMAN_PARTS_CONFIG.find(p => p.id === id)).filter(Boolean);
   }
 
-  // Igor: dokładnie 3 losowe opcje (szukany + 2 inne)
   if (!Array.isArray(sg.trayChoicesIds) || !sg.trayChoicesIds.includes(target.id) || sg.trayChoicesIds.length !== 3) {
     const others = shuffleArray(SNOWMAN_PARTS_CONFIG.filter(p => p.id !== target.id)).slice(0, 2);
     sg.trayChoicesIds = shuffleArray([target.id, ...others.map(o => o.id)]);
@@ -512,9 +525,10 @@ function replaySnowmanPrompt() {
     const target = getCurrentSnowmanTarget();
     if (!target) return;
     if (sg.holdingId === target.id) {
-      speakSequence([{ lang: "pl", text: `Masz już ${target.plAcc}! Kliknij na bałwanku, gdzie to założyć!` }, { lang: "en", text: target.en }]);
+      speakSequence([{ lang: "en", text: target.en }, { lang: "pl", text: `Masz już ${target.plAcc}! Kliknij na bałwanku, gdzie to założyć!` }]);
     } else {
-      speakSequence([{ lang: "en", text: target.songEn }, { lang: "pl", text: target.promptPl }]);
+      // Przy pytaniu o ubranie: TYLKO po angielsku!
+      speakSequence([{ lang: "en", text: target.songEn }]);
     }
   } else if (sg.stage === "cold") {
     speakSequence([{ lang: "en", text: "Brrr! It's cold!" }, { lang: "pl", text: "Bałwankowi jest zimno! Kliknij trzy razy przycisk rozgrzewki!" }]);
@@ -570,7 +584,7 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
     return;
   }
 
-  // ETAP 2: WYBIERANIE I ZAKŁADANIE ELEMENTÓW NA BAŁWANA (LOSOWA KOLEJNOŚĆ)
+  // ETAP 2: WYBIERANIE I ZAKŁADANIE ELEMENTÓW (PYTANIE TYLKO PO ANGIELSKU, TŁUMACZENIE PO WYBORZE)
   if (sg.stage === "dress") {
     const target = getCurrentSnowmanTarget();
     if (!target) {
@@ -621,7 +635,7 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
     const rightPanelHtml = sg._transitioning
       ? `<div class="p-5 rounded-3xl bg-emerald-50 border-3 border-emerald-400 shadow-md space-y-2">
            <div class="text-5xl pop-correct">🌟</div>
-           <div class="text-lg font-extrabold text-emerald-900">Brawo! Założono: ${target.pl}!</div>
+           <div class="text-lg font-extrabold text-emerald-900">Brawo! Założono: ${target.pl} (${target.en})!</div>
            <div class="text-xs font-bold text-slate-600">Zaraz pojawi się kolejny element...</div>
          </div>`
       : (isHoldingTarget ? `
@@ -632,7 +646,7 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
             <p class="text-xs font-bold text-slate-600">Kliknij teraz przerywaną ramkę <strong>➕</strong> we właściwym miejscu na bałwanku!</p>
           </div>
         ` : `
-          <div class="text-xs font-extrabold uppercase text-sky-900 mb-2">🎒 Krok 1: Wybierz z półki „${target.en}”:</div>
+          <div class="text-xs font-extrabold uppercase text-sky-900 mb-2">🎒 Krok 1: Posłuchaj po angielsku i wybierz z półki:</div>
           <div class="grid grid-cols-3 gap-2.5">
             ${trayItems.map(item => {
               const alreadyDone = sg.placed.includes(item.id);
@@ -674,8 +688,8 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
             <div class="text-lg md:text-2xl font-extrabold text-slate-900">"${target.songEn}"</div>
             <div class="text-xs font-bold ${isHoldingTarget ? 'text-emerald-700' : 'text-slate-600'}">
               ${isHoldingTarget
-                ? `✅ Trzymasz: ${target.pl}! Kliknij teraz na bałwanka, gdzie to założyć!`
-                : target.promptPl}
+                ? `✅ Trzymasz: ${target.pl} (${target.en})! Kliknij na bałwanku, gdzie to założyć!`
+                : `🎧 Posłuchaj po angielsku i wskaż właściwą rzecz na półce!`}
             </div>
           </div>
         </div>
@@ -692,8 +706,9 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
       </div>
     `;
 
+    // Sówka przy pytaniu mówi TYLKO po angielsku!
     if (!skipSpeech) {
-      speakSequence([{ lang: "en", text: target.songEn }, { lang: "pl", text: target.promptPl }]);
+      speakSequence([{ lang: "en", text: target.songEn }]);
     }
     return;
   }
@@ -733,7 +748,7 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
     return;
   }
 
-  // ETAP 4: FINAŁ "LOOK AT ME!" + LIMIT 1 SKRZYNI DZIENNIE (BEZ LINKU YOUTUBE)
+  // ETAP 4: FINAŁ "LOOK AT ME!" + ŚCISŁY LIMIT 1 SKRZYNI DZIENNIE
   if (sg.stage === "finale") {
     const chestBannerHtml = sg.chestEarnedNow
       ? `<div class="mb-3 p-3 rounded-2xl bg-amber-50 border-2 border-amber-400 text-xs md:text-sm font-extrabold text-amber-950">
@@ -759,8 +774,8 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
         ${chestBannerHtml}
 
         <div class="flex flex-col gap-2">
-          ${sg.chestEarnedNow ? `
-            <button onclick="openSnowmanEarnedChest()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow-lg">
+          ${(sg.chestEarnedNow && !sg.chestOpened) ? `
+            <button id="snowmanOpenChestBtn" onclick="openSnowmanEarnedChest()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow-lg">
               🎁 Otwórz Zimową Skrzynię!
             </button>
           ` : ""}
@@ -798,7 +813,7 @@ function rollNextSnowball() {
 
     speakSequence([
       { lang: "en", text: words[2] },
-      { lang: "pl", text: "Brawo! Bałwanek ulepiony! Teraz go ubierzemy!" }
+      { lang: "pl", text: "Brawo! Bałwanek ulepiony! Teraz posłuchaj po angielsku i ubierz bałwanka!" }
     ], goToDress);
 
     window._snowmanStepGuardTimer = setTimeout(goToDress, 7500);
@@ -818,19 +833,21 @@ function pickSnowmanTrayItem(itemId) {
   const fb = document.getElementById("snowmanFeedback");
 
   if (itemId === target.id) {
+    // Tłumaczenie dopiero po wybraniu odpowiedzi!
     sg.holdingId = target.id;
     sg.zoneMistakes = 0;
     playEffect("success");
     renderSnowmanBuilderStage(true);
     const fbAfter = document.getElementById("snowmanFeedback");
-    if (fbAfter) fbAfter.innerHTML = `<span class="text-emerald-600">✅ Super! Masz ${target.plAcc} (${target.en})! Teraz kliknij właściwe miejsce na bałwanku!</span>`;
+    if (fbAfter) fbAfter.innerHTML = `<span class="text-emerald-600">✅ Super! ${target.en} to ${target.pl}! Kliknij właściwe miejsce na bałwanku!</span>`;
     speakSequence([
       { lang: "en", text: target.en },
-      { lang: "pl", text: `Super! Teraz kliknij na bałwanku, gdzie założyć ${target.plAcc}!` }
+      { lang: "pl", text: `Super! To ${target.pl}! Teraz kliknij na bałwanku, gdzie założyć ${target.plAcc}!` }
     ]);
   } else {
+    // Przy pomyłce mówimy po polsku, co kliknięto, a szukane słowo tylko po angielsku
     playEffect("wrong");
-    if (fb) fb.innerHTML = `<span class="text-rose-600">❌ To jest ${chosen ? chosen.pl : ""} (${chosen ? chosen.en : ""}). Szukamy: ${target.en}!</span>`;
+    if (fb) fb.innerHTML = `<span class="text-rose-600">❌ To jest ${chosen ? chosen.pl : ""} (${chosen ? chosen.en : ""}). Szukamy: „${target.en}”!</span>`;
     speakSequence([
       { lang: "pl", text: `Oj nie, to jest ${chosen ? chosen.pl : "coś innego"}. Szukamy:` },
       { lang: "en", text: target.en }
@@ -843,7 +860,6 @@ function voicePickSnowmanItem() {
   const target = getCurrentSnowmanTarget();
   if (!sg || !target || sg._transitioning || sg.holdingId === target.id) return;
 
-  // Ponowne kliknięcie w przycisk wyłącza nasłuch, żeby zawsze można było łatwo przerwać
   if (window._snowmanMicListening) {
     stopSnowmanSpeechRec();
     renderSnowmanBuilderStage(true);
@@ -946,7 +962,6 @@ function placeItemOnSnowmanZone(zoneId) {
     sg.trayChoicesIds = [];
     playEffect("success");
 
-    // Najpierw pokazujemy założony element i pochwałę (bez przedwczesnego pokazywania mikrofonu z kolejnego kroku)
     renderSnowmanBuilderStage(true);
     const fbAfter = document.getElementById("snowmanFeedback");
     if (fbAfter) fbAfter.innerHTML = `<span class="text-emerald-600">🌟 Brawo! Założono: ${target.pl} (${target.en})!</span>`;
@@ -986,7 +1001,7 @@ function placeItemOnSnowmanZone(zoneId) {
 
 function warmUpSnowmanClick() {
   const sg = state.snowmanGame;
-  if (!sg || sg.stage !== "cold" || sg._transitioning) return;
+  if (!sg || sg.stage !== "cold" || sg._transitioning || sg._rewarded) return;
   sg.coldClicks++;
   playEffect(sg.coldClicks >= 3 ? "fanfare" : "beep");
 
@@ -1000,32 +1015,37 @@ function warmUpSnowmanClick() {
 }
 
 function openSnowmanEarnedChest() {
+  const sg = state.snowmanGame;
+  if (!sg || !sg.chestEarnedNow || sg.chestOpened) return;
   const modal = document.getElementById("rewardPopupModal");
   const isModalOpen = modal && !modal.classList.contains("hidden");
   if (isModalOpen) return;
 
-  const profKey = getActiveProfileKey();
-  if (typeof checkAndUnlockAchievements === "function") {
-    checkAndUnlockAchievements(profKey);
-  }
-  const isModalOpenAfterAch = modal && !modal.classList.contains("hidden");
-  if (!isModalOpenAfterAch && Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0 && typeof processNextRewardInQueue === "function") {
+  sg.chestOpened = true;
+  const btn = document.getElementById("snowmanOpenChestBtn");
+  if (btn) btn.classList.add("hidden");
+
+  if (Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0 && typeof processNextRewardInQueue === "function") {
     processNextRewardInQueue();
   }
 }
 
 function finishSnowmanBuilderAndReward() {
   const sg = state.snowmanGame;
+  if (!sg || sg._rewarded) return;
+  sg._rewarded = true;
+
   const profKey = getActiveProfileKey();
-  const p = ensurePlayerStructure(state.stats[profKey]);
   const alreadyGotChestToday = hasEarnedSnowmanChestToday(profKey);
+  const p = ensurePlayerStructure(state.stats[profKey]);
 
   p.stars = (p.stars || 0) + 5;
   state.lastPlayedLessonId = "snowman_winter";
   state.lastPlayedSubMode = "snowman_builder_game";
 
   if (!alreadyGotChestToday) {
-    markSnowmanChestEarnedToday(profKey);
+    // Zapisujemy datę bezpośrednio na obiekcie `p` PRZED zapisem do state.stats[profKey]
+    writeSnowmanChestEarnedDate(p, profKey);
     p.cups = (p.cups || 0) + 1;
     p.lessonCounts["snowman_winter"] = (p.lessonCounts["snowman_winter"] || 0) + 1;
     state.stats[profKey] = p;
@@ -1035,11 +1055,16 @@ function finishSnowmanBuilderAndReward() {
       advanceDailyQuestProgress(profKey, "stars", 5);
       advanceDailyQuestProgress(profKey, "rounds", 1);
     }
-    state.rewardQueue.push({
-      profKey,
-      achievement: { name: "⛄ Zimowy Bałwanek (1x dziennie)", tier: 1 },
-      chestType: "bronze"
-    });
+
+    const alreadyQueued = state.rewardQueue.some(r => r && r.profKey === profKey && r._snowmanDaily);
+    if (!alreadyQueued) {
+      state.rewardQueue.push({
+        profKey,
+        _snowmanDaily: true,
+        achievement: { name: "⛄ Zimowy Bałwanek (1x dziennie)", tier: 1 },
+        chestType: "bronze"
+      });
+    }
   } else {
     state.stats[profKey] = p;
     sg.chestEarnedNow = false;
@@ -1072,7 +1097,7 @@ function finishSnowmanBuilderAndReward() {
     { lang: "en", text: "I wear a hat and scarf!", onStart: () => setHl("hat") },
     { lang: "pl", text: finalPlSpeech, onStart: () => setHl("") }
   ], () => {
-    if (sg.chestEarnedNow) {
+    if (sg.chestEarnedNow && !sg.chestOpened) {
       openSnowmanEarnedChest();
     }
   });

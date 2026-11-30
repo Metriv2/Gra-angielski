@@ -1,9 +1,9 @@
 /* ============================================================================
    PLIK: js/01-config.js
-   CENTRALNA KONFIGURACJA WERSJI (15.1) ORAZ WŁASNE GRAFIKI SVG (PANKEJKI I CIAŁO)
+   CENTRALNA KONFIGURACJA WERSJI (15.2) ORAZ WŁASNE GRAFIKI SVG (PANKEJKI I CIAŁO)
    ============================================================================ */
 
-const CURRENT_GAME_VERSION = "15.1";
+const CURRENT_GAME_VERSION = "15.2";
 
 const APP_CONFIG = {
   version: CURRENT_GAME_VERSION,
@@ -12,14 +12,14 @@ const APP_CONFIG = {
   gasApiUrl: "https://script.google.com/macros/s/AKfycbxgisF3IoghEU0dYhrnWX2w0uXOIqYMqo4XFYQZ6S3T48zZdHePRCOzrjejcYpIQ_bC/exec",
   whatsNewItems: [
     {
-      icon: "🛒🎁",
-      title: "Nowe miejsce: osobny Sklepik ze Skrzyniami!",
-      desc: "Przenieśliśmy kupowanie skrzyń za gwiazdki i przycisk „Ile mam ⭐ i na co wystarczy?” do osobnego złotego przycisku 🛒 Sklepik na samej górze (oraz w menu lekcji). Teraz wszystko widać od razu bez przewijania!"
+      icon: "⛄🧣",
+      title: "Nowa lekcja i gra: Ulep i Ubierz Bałwana!",
+      desc: "W menu lekcji kliknij nowy zimowy kafelek ⛄ Bałwanek i Zima! Ulepisz bałwanka z trzech kul, założysz mu guziki (buttons), oczy (eyes), marchewkowy nos (nose), czapkę (hat) i szalik (scarf), a potem go rozgrzejesz!"
     },
     {
-      icon: "🎲⚡",
-      title: "Przyciski w Garderobie: Wylosuj strój i Załóż cały zestaw!",
-      desc: "W 👑 Awatarze pod swoim bohaterem kliknij zielony przycisk 🎲 Wylosuj strój albo fioletowy ⚡ Cały zestaw, żeby ubrać cały komplet jednym kliknięciem!"
+      icon: "🛒🎁",
+      title: "Osobny Sklepik ze Skrzyniami na samej górze!",
+      desc: "Kliknij u góry złoty przycisk 🛒 Sklepik, żeby od razu sprawdzić ile masz ⭐ gwiazdek i kupić Brązową, Srebrną albo Złotą Skrzynię!"
     }
   ]
 };

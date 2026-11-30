@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/10-snowman-game.js
-   LEKCJA I MINI-GRA: "⛄ ULEP I UBIERZ BAŁWANA!" (I'M A LITTLE SNOWMAN – V15.2)
+   LEKCJA I MINI-GRA: "⛄ ULEP I UBIERZ BAŁWANA!" (V15.21: FIX MIC, 1 SKRZYNIA/DZIEŃ, LOSOWOŚĆ)
    ============================================================================ */
 
 (function ensureSnowmanGameStyles() {
@@ -95,7 +95,7 @@ function getCustomSnowmanItemSvg(type, size = "1em") {
 const SNOWMAN_LESSON_DEF = {
   id: "snowman_winter",
   title: "⛄ Bałwanek i Zima (Snowman)",
-  subtitle: "Ulep bałwana, ubierz czapkę i szalik + piosenka „I'm A Little Snowman”!",
+  subtitle: "Ulep bałwana, ubierz czapkę, szalik i guziki — losowe zadania zimowe!",
   icon: "⛄🧣",
   color: "from-cyan-400 to-sky-600",
   borderColor: "border-cyan-400",
@@ -127,7 +127,6 @@ const SNOWMAN_LESSON_DEF = {
   if (typeof state !== "undefined" && state && Array.isArray(state.lessons)) insertInto(state.lessons);
 })();
 
-// Rozszerzenie normalizacji ikon o nowe słówka zimowe (żeby w Trudnych słówkach i Sprawdzianie też były identyczne)
 const _origNormalizeIconV152 = typeof normalizeCustomIconForWord === "function" ? normalizeCustomIconForWord : null;
 if (_origNormalizeIconV152) {
   normalizeCustomIconForWord = function(item, inlineEm = false) {
@@ -140,6 +139,24 @@ if (_origNormalizeIconV152) {
     else if (k === "mittens") res.icon = getCustomSnowmanItemSvg("mittens", "1em");
     return res;
   };
+}
+
+// ------------------------------------------------------------------------
+// LIMIT DZIENNY SKRZYNI ZA BAŁWANKA (1 RAZ DZIENNIE NA PROFIL)
+// ------------------------------------------------------------------------
+function hasEarnedSnowmanChestToday(profKey) {
+  if (!profKey || !state.stats || !state.stats[profKey]) return false;
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  const today = new Date().toISOString().slice(0, 10);
+  return Boolean(p.equipped && p.equipped.lastSnowmanChestDate === today);
+}
+
+function markSnowmanChestEarnedToday(profKey) {
+  if (!profKey || !state.stats || !state.stats[profKey]) return;
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  if (!p.equipped) p.equipped = {};
+  p.equipped.lastSnowmanChestDate = new Date().toISOString().slice(0, 10);
+  state.stats[profKey] = p;
 }
 
 // ------------------------------------------------------------------------
@@ -215,7 +232,21 @@ const SNOWMAN_PARTS_CONFIG = [
   }
 ];
 
-const SNOWMAN_YT_URL = "https://www.youtube.com/watch?v=FczqntFwb6k";
+function stopSnowmanSpeechRec() {
+  clearTimeout(window._snowmanMicSafetyTimer);
+  window._snowmanMicSafetyTimer = null;
+  window._snowmanMicListening = false;
+  if (window._snowmanSpeechRec) {
+    try { window._snowmanSpeechRec.onresult = null; window._snowmanSpeechRec.onend = null; window._snowmanSpeechRec.onerror = null; } catch (e) {}
+    try { window._snowmanSpeechRec.abort(); } catch (e) {}
+    window._snowmanSpeechRec = null;
+  }
+}
+
+function clearSnowmanTransitionTimers() {
+  clearTimeout(window._snowmanStepGuardTimer);
+  window._snowmanStepGuardTimer = null;
+}
 
 // ------------------------------------------------------------------------
 // PODPIĘCIE PASKA GÓRNEGO I STARTU LEKCJI
@@ -258,7 +289,7 @@ renderTopGameBar = function(lesson) {
 
     const rightBtn = isFlashcards
       ? `<button onclick="startLesson('snowman_winter','snowman_builder_game')" class="px-3 py-1 rounded-xl bg-rose-100 hover:bg-rose-200 text-rose-900 text-xs font-extrabold border border-rose-300">Zakończ fiszki ⏹️</button>`
-      : `<button onclick="showLessonMenu()" class="px-3 py-1 rounded-xl bg-slate-100 text-xs font-bold hover:bg-slate-200">Menu 🏠</button>`;
+      : `<button onclick="stopSnowmanSpeechRec(); clearSnowmanTransitionTimers(); showLessonMenu();" class="px-3 py-1 rounded-xl bg-slate-100 text-xs font-bold hover:bg-slate-200">Menu 🏠</button>`;
 
     return `
       ${rematchBanner}
@@ -276,6 +307,8 @@ renderTopGameBar = function(lesson) {
 
 const _origStartLessonV152 = typeof startLesson === "function" ? startLesson : null;
 startLesson = function(lessonId, subMode = null) {
+  stopSnowmanSpeechRec();
+  clearSnowmanTransitionTimers();
   if (lessonId === "snowman_winter" && state.profile !== "duel") {
     if (!subMode || subMode === "snowman_builder_game") {
       return startSnowmanBuilderGame();
@@ -285,9 +318,11 @@ startLesson = function(lessonId, subMode = null) {
 };
 
 // ------------------------------------------------------------------------
-// SILNIK MINI-GRY: "⛄ ULEP I UBIERZ BAŁWANA!"
+// SILNIK MINI-GRY: "⛄ ULEP I UBIERZ BAŁWANA!" (LOSOWA KOLEJNOŚĆ)
 // ------------------------------------------------------------------------
 function startSnowmanBuilderGame() {
+  stopSnowmanSpeechRec();
+  clearSnowmanTransitionTimers();
   cancelAllSpeechAndTimers();
   if (typeof resetBrothersAndOverlayState === "function") resetBrothersAndOverlayState(true);
   state.currentLessonId = "snowman_winter";
@@ -298,14 +333,19 @@ function startSnowmanBuilderGame() {
   state.isHardWordsMode = false;
 
   const isIgor = isEffectiveIgorMode("snowman_winter");
-  const stepOrder = isIgor
+  const baseParts = isIgor
     ? ["buttons", "eyes", "nose", "hat", "scarf"]
     : ["buttons", "eyes", "nose", "hat", "scarf", "mittens"];
+
+  // Losowa kolejność dokładanych części przy każdej grze!
+  const stepOrder = shuffleArray(baseParts);
+  const hubertTrayOrder = shuffleArray(SNOWMAN_PARTS_CONFIG.map(p => p.id));
 
   state.snowmanGame = {
     stage: "roll",         // roll -> dress -> cold -> finale
     snowballs: 0,          // 0..3
     order: stepOrder,
+    hubertTrayOrder,
     stepIdx: 0,
     placed: [],
     holdingId: "",
@@ -313,7 +353,8 @@ function startSnowmanBuilderGame() {
     trayChoicesIds: [],
     coldClicks: 0,
     highlightPart: "",
-    _lock: false
+    chestEarnedNow: false,
+    _transitioning: false
   };
 
   renderSnowmanBuilderStage(false);
@@ -333,11 +374,13 @@ function prepareSnowmanTrayChoices() {
   const isIgor = isEffectiveIgorMode("snowman_winter");
 
   if (!isIgor) {
-    // Hubert: wszystkie 6 akcesoriów na zimowej półce
-    return SNOWMAN_PARTS_CONFIG;
+    const orderIds = Array.isArray(sg.hubertTrayOrder) && sg.hubertTrayOrder.length === SNOWMAN_PARTS_CONFIG.length
+      ? sg.hubertTrayOrder
+      : SNOWMAN_PARTS_CONFIG.map(p => p.id);
+    return orderIds.map(id => SNOWMAN_PARTS_CONFIG.find(p => p.id === id)).filter(Boolean);
   }
 
-  // Igor: dokładnie 3 opcje (szukany + 2 inne)
+  // Igor: dokładnie 3 losowe opcje (szukany + 2 inne)
   if (!Array.isArray(sg.trayChoicesIds) || !sg.trayChoicesIds.includes(target.id) || sg.trayChoicesIds.length !== 3) {
     const others = shuffleArray(SNOWMAN_PARTS_CONFIG.filter(p => p.id !== target.id)).slice(0, 2);
     sg.trayChoicesIds = shuffleArray([target.id, ...others.map(o => o.id)]);
@@ -354,7 +397,6 @@ function buildInteractiveSnowmanSvg(sg) {
 
   return `
     <svg viewBox="0 0 240 270" class="w-full h-full select-none ${animCls}">
-      <!-- Zimowe niebo i śnieżny pagórek -->
       <defs>
         <linearGradient id="snowSkyGrad" x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stop-color="#bae6fd"/>
@@ -363,16 +405,12 @@ function buildInteractiveSnowmanSvg(sg) {
         </linearGradient>
       </defs>
       <rect x="0" y="0" width="240" height="270" rx="22" fill="url(#snowSkyGrad)"/>
-      <!-- Choinki w tle -->
       <polygon points="28,175 10,222 46,222" fill="#64748b" opacity="0.35"/>
       <polygon points="212,170 192,222 232,222" fill="#64748b" opacity="0.35"/>
-      <!-- Zaspa śniegu -->
       <ellipse cx="120" cy="252" rx="135" ry="34" fill="#ffffff" stroke="#cbd5e1" stroke-width="2"/>
 
-      <!-- KULA 1: Dolna -->
       ${balls >= 1 ? `<circle cx="120" cy="204" r="46" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5" class="snowman-pop"/>` : ""}
 
-      <!-- KULA 2: Środkowa + patyczkowe rączki -->
       ${balls >= 2 ? `
         <g class="snowman-pop">
           <path d="M84 136 L34 114 M48 120 L38 104 M46 119 L30 124" stroke="#78350f" stroke-width="5" stroke-linecap="round" fill="none"/>
@@ -381,7 +419,6 @@ function buildInteractiveSnowmanSvg(sg) {
         </g>
       ` : ""}
 
-      <!-- KULA 3: Głowa + uśmiech -->
       ${balls >= 3 ? `
         <g class="snowman-pop">
           <circle cx="120" cy="84" r="29" fill="#ffffff" stroke="#94a3b8" stroke-width="2.5"/>
@@ -393,7 +430,6 @@ function buildInteractiveSnowmanSvg(sg) {
         </g>
       ` : ""}
 
-      <!-- GUZIKI (1, 2, 3) -->
       ${placed.has("buttons") ? `
         <g ${glow("buttons")} class="snowman-pop">
           <circle cx="120" cy="128" r="6" fill="#1e293b"/>
@@ -402,7 +438,6 @@ function buildInteractiveSnowmanSvg(sg) {
         </g>
       ` : ""}
 
-      <!-- OCZY -->
       ${placed.has("eyes") ? `
         <g ${glow("eyes")} class="snowman-pop">
           <circle cx="110" cy="77" r="5.2" fill="#1e293b"/>
@@ -412,14 +447,12 @@ function buildInteractiveSnowmanSvg(sg) {
         </g>
       ` : ""}
 
-      <!-- NOS (MARCHEWKA) -->
       ${placed.has("nose") ? `
         <g ${glow("nose")} class="snowman-pop">
           <polygon points="120,82 120,92 85,88" fill="#f97316" stroke="#c2410c" stroke-width="1.8" stroke-linejoin="round"/>
         </g>
       ` : ""}
 
-      <!-- SZALIK -->
       ${placed.has("scarf") ? `
         <g ${glow("scarf")} class="snowman-pop">
           <rect x="92" y="106" width="56" height="13" rx="6" fill="#16a34a" stroke="#14532d" stroke-width="2"/>
@@ -429,7 +462,6 @@ function buildInteractiveSnowmanSvg(sg) {
         </g>
       ` : ""}
 
-      <!-- KAPELUSZ / CZAPKA -->
       ${placed.has("hat") ? `
         <g ${glow("hat")} class="snowman-pop">
           <rect x="97" y="23" width="46" height="32" rx="11" fill="#334155" stroke="#0f172a" stroke-width="2.5"/>
@@ -438,7 +470,6 @@ function buildInteractiveSnowmanSvg(sg) {
         </g>
       ` : ""}
 
-      <!-- RĘKAWICZKI -->
       ${placed.has("mittens") ? `
         <g ${glow("mittens")} class="snowman-pop">
           <circle cx="34" cy="113" r="12" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
@@ -463,9 +494,18 @@ function buildFallingSnowOverlayHtml() {
   </div>`;
 }
 
+function getSnowmanDailyChestBadgeHtml() {
+  const profKey = getActiveProfileKey();
+  const alreadyEarned = hasEarnedSnowmanChestToday(profKey);
+  return alreadyEarned
+    ? `<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-bold text-[11px] border border-slate-300">✅ Skrzynia za bałwanka dziś odebrana (jutro kolejna)</span>`
+    : `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-extrabold text-[11px] border border-amber-400">🎁 Dzisiejsza skrzynia za bałwanka: 1/1 dostępna!</span>`;
+}
+
 function replaySnowmanPrompt() {
   const sg = state.snowmanGame;
-  if (!sg) return;
+  if (!sg || sg._transitioning) return;
+  stopSnowmanSpeechRec();
   if (sg.stage === "roll") {
     speakSequence([{ lang: "pl", text: "Ulep bałwanka! Kliknij w śnieg trzy razy!" }, { lang: "en", text: "Let's build a snowman!" }]);
   } else if (sg.stage === "dress") {
@@ -493,14 +533,21 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
     mc.innerHTML = `
       ${renderTopGameBar(activeLesson)}
       <div class="bg-white rounded-3xl shadow-xl border-4 border-cyan-400 p-4 md:p-6 text-center max-w-2xl mx-auto">
-        <div class="inline-block px-3 py-1 rounded-full bg-cyan-100 text-cyan-900 font-extrabold text-xs mb-2">
-          ⛄ Etap 1/3: Lepimy Bałwanka! (${sg.snowballs}/3 kul śnieżnych)
+        <div class="flex flex-wrap items-center justify-center gap-2 mb-2">
+          <span class="px-3 py-1 rounded-full bg-cyan-100 text-cyan-900 font-extrabold text-xs">
+            ⛄ Etap 1/3: Lepimy Bałwanka! (${sg.snowballs}/3 kul śnieżnych)
+          </span>
+          ${getSnowmanDailyChestBadgeHtml()}
         </div>
         <div class="bg-cyan-50 p-3 rounded-2xl border-2 border-cyan-200 mb-3 flex items-center justify-between gap-2">
           <button onclick="replaySnowmanPrompt()" class="kid-card w-12 h-12 rounded-2xl bg-cyan-600 text-white text-2xl shadow flex items-center justify-center shrink-0">🔊</button>
           <div class="flex-1 text-left px-2">
             <div class="text-lg md:text-2xl font-extrabold text-slate-900">"Let's build a snowman!"</div>
-            <div class="text-xs font-bold text-slate-600">Kliknij w śnieżną polanę, żeby ulepić ${nextNum === 1 ? "pierwszą (dużą)" : nextNum === 2 ? "drugą (środkową)" : "trzecią (głowę)"} kulę!</div>
+            <div class="text-xs font-bold text-slate-600">
+              ${sg.snowballs >= 3
+                ? "Brawo! Bałwanek ulepiony — zaraz go ubierzemy!"
+                : `Kliknij w śnieżną polanę, żeby ulepić ${nextNum === 1 ? "pierwszą (dużą)" : nextNum === 2 ? "drugą (środkową)" : "trzecią (głowę)"} kulę!`}
+            </div>
           </div>
         </div>
 
@@ -509,8 +556,8 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
           ${buildFallingSnowOverlayHtml()}
         </div>
 
-        <button onclick="rollNextSnowball()" class="kid-card mt-4 w-full max-w-sm py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-600 hover:to-sky-700 text-white font-extrabold text-lg shadow-lg">
-          ⚪ Ulep kulę śnieżną! (${sg.snowballs}/3)
+        <button onclick="rollNextSnowball()" ${sg._transitioning ? "disabled" : ""} class="kid-card mt-4 w-full max-w-sm py-3.5 rounded-2xl bg-gradient-to-r from-cyan-500 to-sky-600 hover:from-cyan-600 hover:to-sky-700 text-white font-extrabold text-lg shadow-lg">
+          ${sg.snowballs >= 3 ? "⛄ Przechodzimy do ubierania..." : `⚪ Ulep kulę śnieżną! (${sg.snowballs}/3)`}
         </button>
       </div>
     `;
@@ -523,7 +570,7 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
     return;
   }
 
-  // ETAP 2: WYBIERANIE I ZAKŁADANIE ELEMENTÓW NA BAŁWANA
+  // ETAP 2: WYBIERANIE I ZAKŁADANIE ELEMENTÓW NA BAŁWANA (LOSOWA KOLEJNOŚĆ)
   if (sg.stage === "dress") {
     const target = getCurrentSnowmanTarget();
     if (!target) {
@@ -531,7 +578,7 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
       return renderSnowmanBuilderStage(false);
     }
     const isIgor = isEffectiveIgorMode("snowman_winter");
-    const isHoldingTarget = sg.holdingId === target.id;
+    const isHoldingTarget = !sg._transitioning && sg.holdingId === target.id;
     const trayItems = prepareSnowmanTrayChoices();
     const showHintGlow = isHoldingTarget && sg.zoneMistakes >= 1;
 
@@ -571,6 +618,41 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
         }).join("")
       : "";
 
+    const rightPanelHtml = sg._transitioning
+      ? `<div class="p-5 rounded-3xl bg-emerald-50 border-3 border-emerald-400 shadow-md space-y-2">
+           <div class="text-5xl pop-correct">🌟</div>
+           <div class="text-lg font-extrabold text-emerald-900">Brawo! Założono: ${target.pl}!</div>
+           <div class="text-xs font-bold text-slate-600">Zaraz pojawi się kolejny element...</div>
+         </div>`
+      : (isHoldingTarget ? `
+          <div class="p-4 rounded-3xl bg-emerald-50 border-3 border-emerald-400 shadow-md space-y-2">
+            <div class="text-xs font-extrabold uppercase text-emerald-900">✋ Masz już w ręce:</div>
+            <div class="text-5xl my-1 flex justify-center">${target.icon}</div>
+            <div class="text-lg font-extrabold text-emerald-950">${target.en} (${target.pl})</div>
+            <p class="text-xs font-bold text-slate-600">Kliknij teraz przerywaną ramkę <strong>➕</strong> we właściwym miejscu na bałwanku!</p>
+          </div>
+        ` : `
+          <div class="text-xs font-extrabold uppercase text-sky-900 mb-2">🎒 Krok 1: Wybierz z półki „${target.en}”:</div>
+          <div class="grid grid-cols-3 gap-2.5">
+            ${trayItems.map(item => {
+              const alreadyDone = sg.placed.includes(item.id);
+              return `
+                <button type="button" onclick="pickSnowmanTrayItem('${item.id}')" ${alreadyDone ? "disabled" : ""}
+                  class="kid-card rounded-2xl border-3 ${alreadyDone ? 'border-emerald-300 bg-emerald-50 opacity-45 cursor-not-allowed' : 'border-sky-300 bg-slate-50 hover:bg-sky-50 hover:border-sky-500'} p-3 shadow-sm flex flex-col items-center justify-center">
+                  <span class="text-4xl h-12 flex items-center justify-center">${item.icon}</span>
+                  <span class="font-extrabold text-xs text-slate-900 mt-1">${item.en}</span>
+                  ${alreadyDone ? `<span class="text-[9px] font-extrabold text-emerald-700">✓ Założone</span>` : `<span class="text-[10px] font-bold text-slate-500">Wybierz</span>`}
+                </button>
+              `;
+            }).join("")}
+          </div>
+          ${!isIgor ? `
+            <button id="snowmanVoiceBtn" type="button" onclick="voicePickSnowmanItem()" class="kid-card mt-3 w-full py-2.5 px-3 rounded-2xl ${window._snowmanMicListening ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-500 hover:bg-rose-600'} text-white font-extrabold text-xs shadow">
+              ${window._snowmanMicListening ? `🔴 Słucham... Mów „${target.en}” (albo kliknij obrazek powyżej)` : `🎤 Bonus Huberta: Powiedz „${target.en}” do mikrofonu!`}
+            </button>
+          ` : ""}
+        `);
+
     mc.innerHTML = `
       ${renderTopGameBar(activeLesson)}
       <div class="bg-white rounded-3xl shadow-xl border-4 border-sky-400 p-4 md:p-5 text-center max-w-4xl mx-auto">
@@ -578,9 +660,12 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
           <span class="px-3 py-1 rounded-full bg-sky-100 text-sky-900 font-extrabold text-xs">
             🧣🎩 Etap 2/3: Ubieramy Bałwanka (${sg.stepIdx + 1}/${sg.order.length})
           </span>
-          <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">
-            ${isIgor ? "👦 Tryb Igora (3 opcje)" : "🧑 Tryb Huberta (6 opcji)"}
-          </span>
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${getSnowmanDailyChestBadgeHtml()}
+            <span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 font-bold text-xs">
+              ${isIgor ? "👦 Tryb Igora (3 opcje)" : "🧑 Tryb Huberta (6 opcji)"}
+            </span>
+          </div>
         </div>
 
         <div class="bg-sky-50 p-3 rounded-2xl border-2 border-sky-200 mb-3 flex items-center justify-between gap-2">
@@ -598,43 +683,11 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
         <div id="snowmanFeedback" class="min-h-[30px] font-extrabold text-sm mb-2 flex items-center justify-center"></div>
 
         <div class="flex flex-col md:flex-row items-center justify-center gap-5">
-          <!-- BAŁWANEK -->
           <div id="snowmanCanvasBox" class="relative shrink-0 rounded-3xl border-4 ${isHoldingTarget ? 'border-emerald-400 ring-4 ring-emerald-200' : 'border-cyan-300'} shadow-inner overflow-hidden" style="width: 240px; height: 270px;">
             ${buildInteractiveSnowmanSvg(sg)}
             ${zonesHtml}
           </div>
-
-          <!-- PÓŁKA ZIMOWYCH RZECZY -->
-          <div class="flex-1 w-full max-w-md">
-            ${isHoldingTarget ? `
-              <div class="p-4 rounded-3xl bg-emerald-50 border-3 border-emerald-400 shadow-md space-y-2">
-                <div class="text-xs font-extrabold uppercase text-emerald-900">✋ Masz już w ręce:</div>
-                <div class="text-5xl my-1 flex justify-center">${target.icon}</div>
-                <div class="text-lg font-extrabold text-emerald-950">${target.en} (${target.pl})</div>
-                <p class="text-xs font-bold text-slate-600">Kliknij teraz przerywaną ramkę <strong>➕</strong> we właściwym miejscu na bałwanku!</p>
-              </div>
-            ` : `
-              <div class="text-xs font-extrabold uppercase text-sky-900 mb-2">🎒 Krok 1: Wybierz z półki „${target.en}”:</div>
-              <div class="grid ${isIgor ? 'grid-cols-3' : 'grid-cols-3'} gap-2.5">
-                ${trayItems.map(item => {
-                  const alreadyDone = sg.placed.includes(item.id);
-                  return `
-                    <button onclick="pickSnowmanTrayItem('${item.id}')" ${alreadyDone ? "disabled" : ""}
-                      class="kid-card rounded-2xl border-3 ${alreadyDone ? 'border-emerald-300 bg-emerald-50 opacity-45 cursor-not-allowed' : 'border-sky-300 bg-slate-50 hover:bg-sky-50 hover:border-sky-500'} p-3 shadow-sm flex flex-col items-center justify-center">
-                      <span class="text-4xl h-12 flex items-center justify-center">${item.icon}</span>
-                      <span class="font-extrabold text-xs text-slate-900 mt-1">${item.en}</span>
-                      ${alreadyDone ? `<span class="text-[9px] font-extrabold text-emerald-700">✓ Założone</span>` : `<span class="text-[10px] font-bold text-slate-500">Wybierz</span>`}
-                    </button>
-                  `;
-                }).join("")}
-              </div>
-              ${!isIgor ? `
-                <button onclick="voicePickSnowmanItem()" class="kid-card mt-3 w-full py-2 px-3 rounded-2xl bg-rose-500 hover:bg-rose-600 text-white font-extrabold text-xs shadow">
-                  🎤 Bonus Huberta: Powiedz „${target.en}” do mikrofonu!
-                </button>
-              ` : ""}
-            `}
-          </div>
+          <div class="flex-1 w-full max-w-md">${rightPanelHtml}</div>
         </div>
       </div>
     `;
@@ -680,13 +733,21 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
     return;
   }
 
-  // ETAP 4: FINAŁ "LOOK AT ME!" + NAGRODA
+  // ETAP 4: FINAŁ "LOOK AT ME!" + LIMIT 1 SKRZYNI DZIENNIE (BEZ LINKU YOUTUBE)
   if (sg.stage === "finale") {
+    const chestBannerHtml = sg.chestEarnedNow
+      ? `<div class="mb-3 p-3 rounded-2xl bg-amber-50 border-2 border-amber-400 text-xs md:text-sm font-extrabold text-amber-950">
+           🎁 Nagroda dnia za ulepienie bałwanka (1/1 dziś): zdobywasz <strong>📦 Brązową Skrzynię</strong> oraz <strong>+5 ⭐</strong>!
+         </div>`
+      : `<div class="mb-3 p-3 rounded-2xl bg-sky-50 border-2 border-sky-300 text-xs md:text-sm font-bold text-sky-950">
+           ℹ️ Dzisiejsza skrzynia za ulepienie bałwanka (1/1) została już zdobyta! W nagrodę dostajesz <strong>+5 ⭐</strong> — kolejna skrzynia za bałwanka czeka jutro!
+         </div>`;
+
     mc.innerHTML = `
       ${renderTopGameBar(activeLesson)}
       <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 p-5 md:p-6 text-center max-w-xl mx-auto">
         <div class="inline-block px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-xs mb-2">
-          🎉🏆 Bałwanek gotowy! Zdobywasz +5 ⭐!
+          🎉🏆 Bałwanek gotowy! +5 ⭐!
         </div>
         <h2 class="text-2xl md:text-3xl font-extrabold text-sky-950 mb-2">"I'm a little snowman! Look at me!"</h2>
 
@@ -695,14 +756,14 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
           ${buildFallingSnowOverlayHtml()}
         </div>
 
-        <p class="text-xs md:text-sm font-bold text-slate-600 mb-4">
-          Świetnie ulepiłeś i ubrałeś bałwanka! Możesz teraz zaśpiewać piosenkę albo zagrać w Quiz!
-        </p>
+        ${chestBannerHtml}
 
         <div class="flex flex-col gap-2">
-          <a href="${SNOWMAN_YT_URL}" target="_blank" rel="noopener noreferrer" class="kid-card w-full py-2.5 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-sm shadow flex items-center justify-center gap-2">
-            <span>🎵📺</span> Posłuchaj piosenki „I'm A Little Snowman” (YouTube)
-          </a>
+          ${sg.chestEarnedNow ? `
+            <button onclick="openSnowmanEarnedChest()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow-lg">
+              🎁 Otwórz Zimową Skrzynię!
+            </button>
+          ` : ""}
           <div class="grid grid-cols-2 gap-2">
             <button onclick="startSnowmanBuilderGame()" class="kid-card py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-600 text-white font-extrabold text-sm shadow">🔄 Ulep jeszcze raz</button>
             <button onclick="startLesson('snowman_winter','listen_pick')" class="kid-card py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm shadow">👂 Zagraj w Quiz</button>
@@ -716,22 +777,31 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
 
 function rollNextSnowball() {
   const sg = state.snowmanGame;
-  if (!sg || sg.stage !== "roll" || sg._lock) return;
+  if (!sg || sg.stage !== "roll" || sg._transitioning) return;
   sg.snowballs++;
   playEffect(sg.snowballs >= 3 ? "success" : "beep");
 
   const words = ["One!", "Two!", "Three! I'm a little snowman! Look at me!"];
   if (sg.snowballs >= 3) {
-    sg._lock = true;
+    sg._transitioning = true;
     renderSnowmanBuilderStage(true);
+
+    let moved = false;
+    const goToDress = () => {
+      if (moved || !state.snowmanGame || state.snowmanGame !== sg) return;
+      moved = true;
+      clearSnowmanTransitionTimers();
+      sg._transitioning = false;
+      sg.stage = "dress";
+      renderSnowmanBuilderStage(false);
+    };
+
     speakSequence([
       { lang: "en", text: words[2] },
       { lang: "pl", text: "Brawo! Bałwanek ulepiony! Teraz go ubierzemy!" }
-    ], () => {
-      sg._lock = false;
-      sg.stage = "dress";
-      renderSnowmanBuilderStage(false);
-    });
+    ], goToDress);
+
+    window._snowmanStepGuardTimer = setTimeout(goToDress, 7500);
   } else {
     renderSnowmanBuilderStage(true);
     speakSequence([{ lang: "en", text: words[sg.snowballs - 1] }]);
@@ -739,9 +809,10 @@ function rollNextSnowball() {
 }
 
 function pickSnowmanTrayItem(itemId) {
+  stopSnowmanSpeechRec();
   const sg = state.snowmanGame;
   const target = getCurrentSnowmanTarget();
-  if (!sg || !target || sg._lock || sg.holdingId === target.id) return;
+  if (!sg || !target || sg._transitioning || sg.holdingId === target.id) return;
 
   const chosen = SNOWMAN_PARTS_CONFIG.find(p => p.id === itemId);
   const fb = document.getElementById("snowmanFeedback");
@@ -770,24 +841,45 @@ function pickSnowmanTrayItem(itemId) {
 function voicePickSnowmanItem() {
   const sg = state.snowmanGame;
   const target = getCurrentSnowmanTarget();
-  if (!sg || !target || sg.holdingId === target.id) return;
+  if (!sg || !target || sg._transitioning || sg.holdingId === target.id) return;
+
+  // Ponowne kliknięcie w przycisk wyłącza nasłuch, żeby zawsze można było łatwo przerwać
+  if (window._snowmanMicListening) {
+    stopSnowmanSpeechRec();
+    renderSnowmanBuilderStage(true);
+    return;
+  }
+
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   const fb = document.getElementById("snowmanFeedback");
   if (!SpeechRec) {
-    if (fb) fb.innerHTML = `<span class="text-amber-700">Brak mikrofonu — kliknij obrazek na półce!</span>`;
+    if (fb) fb.innerHTML = `<span class="text-amber-700">Brak obsługi mikrofonu — kliknij obrazek na półce!</span>`;
     return;
   }
+
+  stopSnowmanSpeechRec();
   cancelAllSpeechAndTimers();
   playEffect("beep");
-  if (fb) fb.innerHTML = `<span class="text-rose-700">🎙️ MÓW TERAZ PO ANGIELSKU: <strong>"${target.en}"</strong>!</span>`;
+
+  window._snowmanMicListening = true;
+  const voiceBtn = document.getElementById("snowmanVoiceBtn");
+  if (voiceBtn) {
+    voiceBtn.className = "kid-card mt-3 w-full py-2.5 px-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow";
+    voiceBtn.textContent = `🔴 Słucham... Mów „${target.en}” (albo kliknij obrazek powyżej)`;
+  }
+  if (fb) fb.innerHTML = `<span class="text-emerald-700">🎙️ SŁUCHAM! Powiedz <strong>„${target.en}”</strong> albo kliknij obrazek powyżej!</span>`;
 
   let done = false;
   setTimeout(() => {
+    if (!window._snowmanMicListening || !state.snowmanGame || state.snowmanGame !== sg || sg.holdingId === target.id) return;
     try {
       const rec = new SpeechRec();
+      window._snowmanSpeechRec = rec;
       rec.lang = "en-US";
       rec.interimResults = true;
+      rec.continuous = false;
       rec.maxAlternatives = 5;
+
       rec.onresult = (e) => {
         if (done) return;
         for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -795,53 +887,88 @@ function voicePickSnowmanItem() {
             const heard = (e.results[i][a].transcript || "").trim();
             if (typeof isSpeechMatchForWord === "function" && isSpeechMatchForWord(heard, target.en)) {
               done = true;
-              try { rec.stop(); } catch (err) {}
-              pickSnowmanTrayItem(target.id);
+              stopSnowmanSpeechRec();
+              setTimeout(() => pickSnowmanTrayItem(target.id), 140);
               return;
             }
           }
         }
       };
-      rec.onend = () => {
-        if (!done && fb) fb.innerHTML = `<span class="text-amber-700">🎧 Spróbuj jeszcze raz albo kliknij obrazek „${target.en}”!</span>`;
+
+      rec.onerror = () => {
+        if (done) return;
+        done = true;
+        stopSnowmanSpeechRec();
+        if (state.snowmanGame === sg && sg.holdingId !== target.id) {
+          renderSnowmanBuilderStage(true);
+          const fbNow = document.getElementById("snowmanFeedback");
+          if (fbNow) fbNow.innerHTML = `<span class="text-amber-700">🎧 Mikrofon nie zadziałał — kliknij obrazek „${target.en}” powyżej!</span>`;
+        }
       };
+
+      rec.onend = () => {
+        if (done) return;
+        done = true;
+        stopSnowmanSpeechRec();
+        if (state.snowmanGame === sg && sg.holdingId !== target.id) {
+          renderSnowmanBuilderStage(true);
+          const fbNow = document.getElementById("snowmanFeedback");
+          if (fbNow) fbNow.innerHTML = `<span class="text-amber-700">🎧 Spróbuj jeszcze raz albo po prostu kliknij obrazek „${target.en}”!</span>`;
+        }
+      };
+
       rec.start();
-      setTimeout(() => { if (!done) { done = true; try { rec.stop(); } catch (err) {} } }, 6000);
-    } catch (e) {}
-  }, 150);
+      window._snowmanMicSafetyTimer = setTimeout(() => {
+        if (!done) {
+          try { rec.stop(); } catch (err) {}
+        }
+      }, 6500);
+    } catch (e) {
+      stopSnowmanSpeechRec();
+      renderSnowmanBuilderStage(true);
+    }
+  }, 160);
 }
 
 function placeItemOnSnowmanZone(zoneId) {
+  stopSnowmanSpeechRec();
   const sg = state.snowmanGame;
   const target = getCurrentSnowmanTarget();
-  if (!sg || !target || sg._lock || sg.holdingId !== target.id) return;
+  if (!sg || !target || sg._transitioning || sg.holdingId !== target.id) return;
 
-  const fb = document.getElementById("snowmanFeedback");
   const canvasBox = document.getElementById("snowmanCanvasBox");
 
   if (zoneId === target.id) {
-    sg._lock = true;
+    sg._transitioning = true;
     sg.placed.push(target.id);
     sg.holdingId = "";
     sg.zoneMistakes = 0;
     sg.trayChoicesIds = [];
-    sg.stepIdx++;
     playEffect("success");
+
+    // Najpierw pokazujemy założony element i pochwałę (bez przedwczesnego pokazywania mikrofonu z kolejnego kroku)
     renderSnowmanBuilderStage(true);
     const fbAfter = document.getElementById("snowmanFeedback");
     if (fbAfter) fbAfter.innerHTML = `<span class="text-emerald-600">🌟 Brawo! Założono: ${target.pl} (${target.en})!</span>`;
 
-    const finishedAll = sg.stepIdx >= sg.order.length;
+    const finishedAll = (sg.stepIdx + 1) >= sg.order.length;
+    let advanced = false;
+    const goNextStep = () => {
+      if (advanced || !state.snowmanGame || state.snowmanGame !== sg) return;
+      advanced = true;
+      clearSnowmanTransitionTimers();
+      sg._transitioning = false;
+      sg.stepIdx++;
+      if (finishedAll) sg.stage = "cold";
+      renderSnowmanBuilderStage(false);
+    };
+
     speakSequence([
       { lang: "en", text: target.songEn },
       { lang: "pl", text: finishedAll ? "Super! Bałwanek ma już wszystko! Zobacz, zaczyna padać śnieg!" : `Świetnie! ${target.pl} na swoim miejscu!` }
-    ], () => {
-      sg._lock = false;
-      if (finishedAll) {
-        sg.stage = "cold";
-      }
-      renderSnowmanBuilderStage(false);
-    });
+    ], goNextStep);
+
+    window._snowmanStepGuardTimer = setTimeout(goNextStep, 7500);
   } else {
     sg.zoneMistakes++;
     playEffect("wrong");
@@ -859,7 +986,7 @@ function placeItemOnSnowmanZone(zoneId) {
 
 function warmUpSnowmanClick() {
   const sg = state.snowmanGame;
-  if (!sg || sg.stage !== "cold" || sg._lock) return;
+  if (!sg || sg.stage !== "cold" || sg._transitioning) return;
   sg.coldClicks++;
   playEffect(sg.coldClicks >= 3 ? "fanfare" : "beep");
 
@@ -872,23 +999,56 @@ function warmUpSnowmanClick() {
   }
 }
 
+function openSnowmanEarnedChest() {
+  const modal = document.getElementById("rewardPopupModal");
+  const isModalOpen = modal && !modal.classList.contains("hidden");
+  if (isModalOpen) return;
+
+  const profKey = getActiveProfileKey();
+  if (typeof checkAndUnlockAchievements === "function") {
+    checkAndUnlockAchievements(profKey);
+  }
+  const isModalOpenAfterAch = modal && !modal.classList.contains("hidden");
+  if (!isModalOpenAfterAch && Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0 && typeof processNextRewardInQueue === "function") {
+    processNextRewardInQueue();
+  }
+}
+
 function finishSnowmanBuilderAndReward() {
   const sg = state.snowmanGame;
   const profKey = getActiveProfileKey();
   const p = ensurePlayerStructure(state.stats[profKey]);
+  const alreadyGotChestToday = hasEarnedSnowmanChestToday(profKey);
+
   p.stars = (p.stars || 0) + 5;
-  p.cups = (p.cups || 0) + 1;
-  p.lessonCounts["snowman_winter"] = (p.lessonCounts["snowman_winter"] || 0) + 1;
-  state.stats[profKey] = p;
   state.lastPlayedLessonId = "snowman_winter";
   state.lastPlayedSubMode = "snowman_builder_game";
 
-  if (typeof recordPlayerActivity === "function") recordPlayerActivity(profKey, "snowman_winter");
-  if (typeof advanceDailyQuestProgress === "function") {
-    advanceDailyQuestProgress(profKey, "stars", 5);
-    advanceDailyQuestProgress(profKey, "rounds", 1);
+  if (!alreadyGotChestToday) {
+    markSnowmanChestEarnedToday(profKey);
+    p.cups = (p.cups || 0) + 1;
+    p.lessonCounts["snowman_winter"] = (p.lessonCounts["snowman_winter"] || 0) + 1;
+    state.stats[profKey] = p;
+    sg.chestEarnedNow = true;
+
+    if (typeof advanceDailyQuestProgress === "function") {
+      advanceDailyQuestProgress(profKey, "stars", 5);
+      advanceDailyQuestProgress(profKey, "rounds", 1);
+    }
+    state.rewardQueue.push({
+      profKey,
+      achievement: { name: "⛄ Zimowy Bałwanek (1x dziennie)", tier: 1 },
+      chestType: "bronze"
+    });
+  } else {
+    state.stats[profKey] = p;
+    sg.chestEarnedNow = false;
+    if (typeof advanceDailyQuestProgress === "function") {
+      advanceDailyQuestProgress(profKey, "stars", 5);
+    }
   }
-  if (typeof checkAndUnlockAchievements === "function") checkAndUnlockAchievements(profKey);
+
+  if (typeof recordPlayerActivity === "function") recordPlayerActivity(profKey, "snowman_winter");
   saveCloudData();
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
@@ -901,11 +1061,19 @@ function finishSnowmanBuilderAndReward() {
     if (box) box.innerHTML = buildInteractiveSnowmanSvg(state.snowmanGame) + buildFallingSnowOverlayHtml();
   };
 
+  const finalPlSpeech = sg.chestEarnedNow
+    ? "Brawo! Ulepiłeś i ubrałeś bałwanka! Zdobywasz pięć złotych gwiazdek oraz dzisiejszą zimową skrzynię!"
+    : "Brawo! Ulepiłeś kolejnego super bałwanka! Dostajesz pięć złotych gwiazdek, a kolejna skrzynia za bałwanka będzie czekać jutro!";
+
   speakSequence([
     { lang: "en", text: "I'm a little snowman, look at me!", onStart: () => setHl("") },
     { lang: "en", text: "These are my buttons, one, two, three!", onStart: () => setHl("buttons") },
     { lang: "en", text: "These are my eyes and this is my nose!", onStart: () => setHl("eyes") },
     { lang: "en", text: "I wear a hat and scarf!", onStart: () => setHl("hat") },
-    { lang: "pl", text: "Brawo! Ulepiłeś i ubrałeś bałwanka! W nagrodę dostajesz pięć złotych gwiazdek!", onStart: () => setHl("") }
-  ]);
+    { lang: "pl", text: finalPlSpeech, onStart: () => setHl("") }
+  ], () => {
+    if (sg.chestEarnedNow) {
+      openSnowmanEarnedChest();
+    }
+  });
 }

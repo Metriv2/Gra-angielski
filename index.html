@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Akademia Angielskiego: Igor i Hubert - Wersja 15.2</title>
+  <title>Akademia Angielskiego: Igor i Hubert - Wersja 16.0</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
@@ -26,7 +26,7 @@
       80% { transform: translateX(10px) rotate(1deg); }
     }
     .shake-wrong { animation: shakeError 0.5s ease-in-out; border-color: #ef4444 !important; background-color: #fef2f2 !important; }
-    
+
     @keyframes popSuccess { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
     .pop-correct { animation: popSuccess 0.5s ease-in-out; border-color: #22c55e !important; background-color: #f0fdf4 !important; }
 
@@ -84,43 +84,43 @@
 </head>
 <body class="min-h-screen flex flex-col justify-between p-2 md:p-4 text-slate-800">
 
-  <header id="topHeader" class="max-w-6xl w-full mx-auto bg-white/95 backdrop-blur rounded-3xl shadow-lg border-4 border-sky-200 p-3 mb-3 hidden">
+  <header id="topHeader" class="max-w-6xl w-full mx-auto bg-white/95 backdrop-blur rounded-3xl shadow-lg border-4 border-sky-200 p-2.5 md:p-3 mb-3 hidden">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-2">
-        <button onclick="showStartScreen()" class="kid-card flex items-center gap-1.5 px-3.5 py-2 rounded-2xl font-bold text-xs md:text-sm bg-slate-100 hover:bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-sm">
-          <span>👤</span> Zmień profil
+      <div class="flex flex-wrap items-center gap-1.5 md:gap-2">
+        <button onclick="showStartScreen()" class="kid-card flex items-center gap-1 px-3 py-1.5 rounded-2xl font-bold text-xs md:text-sm bg-slate-100 hover:bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-sm">
+          <span>👤</span> Profil
         </button>
-        <div id="activeProfileBadge" onclick="speakAvatarGreeting()" class="cursor-pointer kid-card px-3.5 py-1.5 rounded-2xl font-bold text-xs md:text-sm bg-amber-50 border-2 border-amber-400 text-amber-950 flex items-center gap-2 shadow-sm" title="Kliknij awatara!"></div>
-        <span data-app-version class="px-2.5 py-1 rounded-xl bg-indigo-100 text-indigo-900 font-bold text-xs border border-indigo-300">Wersja 15.1</span>
+        <div id="activeProfileBadge" onclick="speakAvatarGreeting()" class="cursor-pointer kid-card px-3 py-1.5 rounded-2xl font-bold text-xs md:text-sm bg-amber-50 border-2 border-amber-400 text-amber-950 flex items-center gap-2 shadow-sm" title="Kliknij, aby otworzyć Sklepik!"></div>
+        <span data-app-version class="px-2 py-1 rounded-xl bg-indigo-100 text-indigo-900 font-bold text-[11px] border border-indigo-300">Wersja 16.0</span>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1.5 md:gap-2">
-        <button id="navWhatsNewBtn" onclick="openWhatsNewModal(true)" class="kid-card px-3 py-2 rounded-2xl border-2 border-rose-400 bg-rose-50 hover:bg-rose-100 text-rose-900 font-extrabold text-xs md:text-sm flex items-center gap-1 shadow-sm">
-          <span>🆕</span> Co nowego?
+      <div class="flex flex-wrap items-center gap-1.5">
+        <button id="navWhatsNewBtn" onclick="openWhatsNewModal(true)" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-rose-400 bg-rose-50 hover:bg-rose-100 text-rose-900 font-extrabold text-xs flex items-center gap-1 shadow-sm">
+          <span>🆕</span> Nowości
         </button>
-        <button id="navTutorialBtn" onclick="startKidVoiceTour()" class="kid-card px-3 py-2 rounded-2xl border-2 border-amber-400 bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs md:text-sm flex items-center gap-1 shadow-sm">
-          <span>🦉🔊</span> Co gdzie jest?
+        <button id="navTutorialBtn" onclick="startKidVoiceTour()" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-amber-400 bg-amber-100 hover:bg-amber-200 text-amber-950 font-bold text-xs flex items-center gap-1 shadow-sm">
+          <span>🦉🔊</span> Pomoc
         </button>
-        <button id="btnTurtle" onclick="toggleTurtle()" class="kid-card px-3 py-2 rounded-2xl border-2 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs md:text-sm flex items-center gap-1">
+        <button id="btnTurtle" onclick="toggleTurtle()" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1">
           <span>🐢</span> <span id="turtleLabel">Normalnie</span>
         </button>
-        <button id="navShopBtn" onclick="openChestShopModal()" class="kid-card px-3 py-2 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-amber-100 to-yellow-100 hover:from-amber-200 hover:to-yellow-200 text-amber-950 font-extrabold text-xs md:text-sm flex items-center gap-1 shadow-sm">
+        <button id="navShopBtn" onclick="openChestShopModal()" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-amber-400 bg-gradient-to-r from-amber-100 to-yellow-100 hover:from-amber-200 hover:to-yellow-200 text-amber-950 font-extrabold text-xs flex items-center gap-1 shadow-sm">
           <span>🛒</span> Sklepik (<span id="navShopStarsCount">0</span> ⭐)
         </button>
-        <button id="navAvatarBtn" onclick="openAvatarModal()" class="kid-card px-3 py-2 rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs md:text-sm flex items-center gap-1">
+        <button id="navAvatarBtn" onclick="openAvatarModal()" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 font-bold text-xs flex items-center gap-1">
           <span>👑</span> Awatar
         </button>
-        <button id="navBadgesBtn" onclick="openBadgesModal()" class="kid-card px-3 py-2 rounded-2xl border-2 border-purple-300 bg-purple-50 hover:bg-purple-100 text-purple-900 font-bold text-xs md:text-sm flex items-center gap-1">
-          <span>🏅</span> Odznaki ( <span id="badgeCountTop">0</span> )
+        <button id="navBadgesBtn" onclick="openBadgesModal()" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-purple-300 bg-purple-50 hover:bg-purple-100 text-purple-900 font-bold text-xs flex items-center gap-1">
+          <span>🏅</span> Odznaki (<span id="badgeCountTop">0</span>)
         </button>
-        <button id="navStickersBtn" onclick="openStickersModal()" class="kid-card px-3 py-2 rounded-2xl border-2 border-pink-300 bg-pink-50 hover:bg-pink-100 text-pink-800 font-bold text-xs md:text-sm flex items-center gap-1">
+        <button id="navStickersBtn" onclick="openStickersModal()" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-pink-300 bg-pink-50 hover:bg-pink-100 text-pink-800 font-bold text-xs flex items-center gap-1">
           <span>🎁</span> Naklejki
         </button>
-        <button onclick="openParentPinModal('dashboard')" class="kid-card px-3 py-2 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs md:text-sm flex items-center gap-1">
+        <button onclick="openParentPinModal('dashboard')" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center gap-1">
           <span>🔒</span> Rodzic
         </button>
-        <button id="navLessonsBtn" onclick="showLessonMenu()" class="kid-card px-4 py-2 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs md:text-sm shadow flex items-center gap-1">
-          <span>🏠</span> Lekcje
+        <button id="navLessonsBtn" onclick="showLessonMenu()" class="kid-card px-3.5 py-1.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow flex items-center gap-1">
+          <span>🏠</span> Menu
         </button>
       </div>
     </div>
@@ -134,7 +134,7 @@
   <div id="whatsNewModal" class="fixed inset-0 bg-black/65 backdrop-blur-sm hidden items-center justify-center z-50 p-3">
     <div class="bg-white rounded-3xl max-w-3xl w-full p-5 md:p-6 border-4 border-rose-400 shadow-2xl text-left max-h-[92vh] flex flex-col">
       <div class="flex justify-between items-center pb-3 border-b border-rose-100 mb-3">
-        <h2 class="text-2xl md:text-3xl font-extrabold text-rose-600 flex items-center gap-2"><span>🦉🆕</span> Co nowego w <span data-app-version>Wersji 15.1</span>?</h2>
+        <h2 class="text-2xl md:text-3xl font-extrabold text-rose-600 flex items-center gap-2"><span>🦉🆕</span> Co nowego w <span data-app-version>Wersji 16.0</span>?</h2>
         <button onclick="closeWhatsNewModal()" class="text-2xl bg-slate-100 hover:bg-slate-200 w-10 h-10 rounded-full font-bold text-slate-600">✖</button>
       </div>
       <div id="whatsNewContentBox" class="space-y-3 overflow-y-auto pr-1 flex-1"></div>
@@ -147,12 +147,12 @@
 
   <!-- MODAL: SKLEPIK ZE SKRZYNIAMI -->
   <div id="chestShopModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-3">
-    <div class="bg-white rounded-3xl max-w-2xl w-full p-5 md:p-6 border-4 border-amber-400 shadow-2xl text-center max-h-[92vh] flex flex-col">
-      <div class="flex justify-between items-center pb-3 border-b border-amber-100 mb-3">
-        <h2 class="text-xl md:text-2xl font-extrabold text-amber-950 flex items-center gap-2"><span>🛒🎁</span> Sklepik ze Skrzyniami – <span id="chestShopPlayerName" class="text-indigo-700"></span></h2>
-        <button onclick="closeChestShopModal()" class="text-2xl bg-slate-100 hover:bg-slate-200 w-10 h-10 rounded-full font-bold text-slate-600">✖</button>
+    <div class="bg-white rounded-3xl max-w-2xl w-full p-4 md:p-6 border-4 border-amber-400 shadow-2xl text-center max-h-[92vh] flex flex-col">
+      <div class="flex justify-between items-center pb-2.5 border-b border-amber-100 mb-3">
+        <h2 class="text-lg md:text-2xl font-extrabold text-amber-950 flex items-center gap-2"><span>🛒🎁</span> Sklepik ze Skrzyniami – <span id="chestShopPlayerName" class="text-indigo-700"></span></h2>
+        <button onclick="closeChestShopModal()" class="text-xl bg-slate-100 hover:bg-slate-200 w-9 h-9 rounded-full font-bold text-slate-600">✖</button>
       </div>
-      <div id="chestShopContentBox" class="space-y-3 overflow-y-auto pr-1 flex-1 text-left"></div>
+      <div id="chestShopContentBox" class="space-y-2.5 overflow-y-auto pr-1 flex-1 text-left"></div>
     </div>
   </div>
 
@@ -176,7 +176,7 @@
         <button onclick="closeBadgesModal()" class="text-2xl bg-slate-100 hover:bg-slate-200 w-10 h-10 rounded-full font-bold text-slate-600">✖</button>
       </div>
       <div id="badgeCategoryTabs" class="flex flex-wrap justify-center gap-1.5 mb-3"></div>
-      <div id="badgesGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 overflow-y-auto p-3 bg-amber-50/50 rounded-2xl border-2 border-amber-100 flex-1 text-left"></div>
+      <div id="badgesGrid" class="overflow-y-auto p-3 bg-amber-50/50 rounded-2xl border-2 border-amber-100 flex-1 text-left"></div>
     </div>
   </div>
 
@@ -206,17 +206,17 @@
   <div id="guideModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-3 md:p-4">
     <div class="bg-white rounded-3xl max-w-4xl w-full p-5 md:p-6 border-4 border-sky-400 shadow-2xl text-left max-h-[92vh] flex flex-col">
       <div class="flex justify-between items-center pb-3 border-b border-sky-100 mb-3">
-        <h2 class="text-2xl md:text-3xl font-extrabold text-sky-900 flex items-center gap-2"><span>📘🦉</span> Instrukcja Gry (<span data-app-version>Wersja 15.1</span>)</h2>
+        <h2 class="text-2xl md:text-3xl font-extrabold text-sky-900 flex items-center gap-2"><span>📘🦉</span> Instrukcja Gry (<span data-app-version>Wersja 16.0</span>)</h2>
         <button onclick="closeGuideModal()" class="text-2xl bg-slate-100 hover:bg-slate-200 w-10 h-10 rounded-full font-bold text-slate-700">✖</button>
       </div>
       <div class="space-y-4 overflow-y-auto pr-1 flex-1 text-sm text-slate-700">
         <div class="p-4 rounded-2xl bg-sky-50 border-2 border-sky-200">
           <h3 class="font-extrabold text-sky-950 text-base mb-2">1. Profile Graczy i Poziomy Trudności</h3>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs md:text-sm">
-            <div class="bg-white p-3 rounded-xl border border-amber-300"><strong>👦 IGOR (4 lata):</strong> Quiz z 3 opcjami w standardowych lekcjach (i 4 w Walce ze Smokiem), pierwsza brakująca litera spośród 4 w układance oraz łagodniejsze tempo i słówka dopasowane do wieku.</div>
-            <div class="bg-white p-3 rounded-xl border border-sky-300"><strong>🧑 HUBERT (6 lat):</strong> Quiz z 6 opcjami, układanie całych wyrazów z liter, trudniejsze słówka (np. cyfry do 100) oraz zadania głosowe do mikrofonu.</div>
-            <div class="bg-white p-3 rounded-xl border border-purple-300"><strong>⚔️🐉 BRACIA RAZEM:</strong> Wspólna zabawa na jednym ekranie w <em>Pojedynku Braci (VS)</em> lub drużynowej <em>Walce ze Smokiem</em> (Igor ma 4 opcje u Smoka, Hubert 6 opcji).</div>
-            <div class="bg-white p-3 rounded-xl border border-emerald-300"><strong>🔒 TATA (Konto Testowe):</strong> Dostępne po wpisaniu kodu PIN rodziców. Posiada przełącznik podglądu <em>Igor / Hubert</em> oraz podgląd testowych lekcji bez wpływu na konta synów.</div>
+            <div class="bg-white p-3 rounded-xl border border-amber-300"><strong>👦 IGOR (4 lata):</strong> Wszędzie 4 opcje do wyboru, pierwsza brakująca litera spośród 4 w układance, okazjonalne pytania do mikrofonu oraz słówka dopasowane do wieku.</div>
+            <div class="bg-white p-3 rounded-xl border border-sky-300"><strong>🧑 HUBERT (6 lat):</strong> 6 opcji do wyboru, układanie całych wyrazów z liter, trudniejsze słówka (np. liczby do 100) oraz zadania głosowe do mikrofonu.</div>
+            <div class="bg-white p-3 rounded-xl border border-purple-300"><strong>⚔️🐉🤖 ARENA WALK:</strong> Smok Solo dla każdego osobno, wspólna Walka ze Smokiem, Pojedynek Braci (VS) oraz raz dziennie <em>Potężny Robot (20 HP)</em> we dwóch (nagroda: Srebrna + Złota Skrzynia)!</div>
+            <div class="bg-white p-3 rounded-xl border border-emerald-300"><strong>🔒 TATA (Konto Testowe):</strong> Dostępne po wpisaniu kodu PIN rodziców. Posiada przełącznik podglądu <em>Igor / Hubert</em>, suwaki dopasowania i zatwierdzanie nowych funkcji.</div>
           </div>
         </div>
 
@@ -224,36 +224,21 @@
           <h3 class="font-extrabold text-amber-950 text-base mb-2">2. Tryby Nauki i Mini-Gry</h3>
           <ul class="space-y-1.5 text-xs md:text-sm list-disc pl-5">
             <li><strong>🃏 Fiszki i 👂 Quiz:</strong> Poznawanie wymowy po angielsku i po polsku z lektorem (przycisk <strong>🐢 Żółwik</strong> spowalnia wymowę angielską) oraz dopasowywanie słów do obrazków.</li>
-            <li><strong>🎧 Pytania Ze Słuchu (bez podpowiedzi obrazkowych):</strong> Lektor pyta po polsku lub po angielsku, a odpowiedzi odsłuchuje się z samych głośników.</li>
-            <li><strong>🧩 Układanka Literkowa:</strong> Układanie słowa z rozsypanych liter po usłyszeniu wymowy.</li>
-            <li><strong>🎤 Studio Wymowy:</strong> Mówienie angielskich słówek do mikrofonu. Rodzic może zatwierdzić odpowiedź przyciskiem <strong>🔒 Zalicz (Tata)</strong>.</li>
-            <li><strong>📦 Przyimki (In / On / Under):</strong> Animowana nauka położenia przedmiotów (w środku, na górze, pod spodem).</li>
-            <li><strong>🩺 Mały Lekarz, 🛒 Sklep, 🕵️‍♂️ Zagadki, 🎨 Kolorowe Przedmioty i 🥞 Kuchnia Pankejków:</strong> Tematyczne mini-gry (przyklejanie plasterków, zakupy do koszyka, pieczenie naleśników).</li>
+            <li><strong>🎧 Pytania Ze Słuchu:</strong> Lektor pyta po polsku lub po angielsku, a odpowiedzi odsłuchuje się z samych głośników.</li>
+            <li><strong>🧩 Układanka Literkowa i 🎤 Studio Wymowy:</strong> Układanie słów z liter oraz mówienie po angielsku do mikrofonu z łagodnym rozpoznawaniem dziecięcej wymowy.</li>
+            <li><strong>⛄ Bałwanek, 🩺 Mały Lekarz, 🛒 Sklep, 🕵️‍♂️ Zagadki, 🎨 Kolorowe Przedmioty i 🥞 Kuchnia Pankejków:</strong> Tematyczne mini-gry interaktywne.</li>
             <li><strong>🎯 Trudne Słówka i 🎓 Wielki Sprawdzian:</strong> Błędne odpowiedzi trafiają do powtórki (2x ⭐ za poprawę), a Sprawdzian sprawdza wiedzę ze wszystkich lekcji.</li>
           </ul>
         </div>
 
         <div class="p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200">
-          <h3 class="font-extrabold text-emerald-950 text-base mb-2">3. Koło Fortuny 🎡, Sklepik ze Skrzyniami 🛒 i Garderoba 👕</h3>
+          <h3 class="font-extrabold text-emerald-950 text-base mb-2">3. Sklepik 🛒, Garderoba 👕, Naklejki na Ubraniach ✨ i Bossowie</h3>
           <ul class="space-y-1.5 text-xs md:text-sm list-disc pl-5">
-            <li><strong>🎡 Codzienne Koło Fortuny:</strong> Raz dziennie w menu lekcji można zakręcić kołem i wylosować za darmo <strong>10, 20, 50, 70, 100, 150 lub 200 ⭐</strong>!</li>
-            <li><strong>🛒 Sklepik ze Skrzyniami:</strong> Osobny przycisk u góry i w menu lekcji — od razu widać liczbę gwiazdek, guzik Sówki <em>„Ile mam ⭐ i na co wystarczy?”</em> oraz 3 skrzynie: <strong>📦 Brązową (50 ⭐)</strong>, <strong>🥈 Srebrną (120 ⭐)</strong> i <strong>👑 Złotą (250 ⭐)</strong>.</li>
-            <li><strong>🎁 Zawartość Skrzyń:</strong> Ze skrzyń wypadają przebrania dla awatara, <strong>50 zwierzaków towarzyszy</strong>, <strong>100 naklejek</strong> do klasera oraz owoce i warzywa do <strong>🍎 Spiżarni Zwierzaka</strong>.</li>
-            <li><strong>🐉 Limit dzienny w Walce ze Smokiem i VS:</strong> Codziennie w tych dwóch trybach można zdobyć po <strong>3 skrzynie</strong> (po wykorzystaniu limitu nadal wpadają gwiazdki i puchary).</li>
+            <li><strong>🎡 Codzienne Koło Fortuny:</strong> Raz dziennie można zakręcić kołem i wylosować za darmo <strong>10–200 ⭐</strong>!</li>
+            <li><strong>🛒 Sklepik ze Skrzyniami:</strong> Osobny przycisk u góry — od razu widać liczbę gwiazdek, guzik Sówki oraz 3 skrzynie: <strong>📦 Brązową (50 ⭐)</strong>, <strong>🥈 Srebrną (120 ⭐)</strong> i <strong>👑 Złotą (250 ⭐)</strong>.</li>
+            <li><strong>✨ Naklejki na ubraniach:</strong> W Garderobie można przykleić 1 ulubioną naklejkę ze swojego Klasera prosto na koszulkę bohatera!</li>
+            <li><strong>🤖 Potężny Robot (20 HP):</strong> Raz dziennie bracia mogą wspólnie pokonać wielkiego Robota, aby każdy z nich zdobył <strong>Srebrną i Złotą Skrzynię</strong>!</li>
           </ul>
-        </div>
-
-        <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-300 space-y-2">
-          <h3 class="font-extrabold text-indigo-950 text-base">4. Panel Rodzica i Generator Lekcji AI – Instrukcja Krok po Kroku (🔒 PIN rodziców)</h3>
-          <p class="text-xs md:text-sm">Jeśli zechcesz kiedyś sam wygenerować dowolną nową lekcję (np. o chorobach, wakacjach albo ze zdjęcia kartki z przedszkola), zrób tak:</p>
-          <ol class="list-decimal pl-5 space-y-1.5 text-xs md:text-sm bg-white p-3 rounded-2xl border border-indigo-200">
-            <li>Otwórz w przeglądarce stronę <strong><a href="https://aistudio.google.com" target="_blank" rel="noopener noreferrer" class="text-indigo-700 underline font-extrabold">aistudio.google.com</a></strong> i zaloguj się na swoje konto Google.</li>
-            <li>W menu po lewej stronie (lub na górnym pasku) kliknij <strong>Get API key</strong> (<em>Pobierz klucz API</em>).</li>
-            <li>Kliknij przycisk <strong>Create API key</strong> (<em>Utwórz klucz API</em>) — jeśli zapyta o projekt, wybierz <strong>Create API key in new project</strong> (<em>Utwórz klucz w nowym projekcie</em>).</li>
-            <li>Kliknij <strong>Copy</strong> — skopiujesz swój darmowy klucz zaczynający się od liter <strong><code>AIza...</code></strong>.</li>
-            <li>Wróć do gry, kliknij u góry <strong>🔒 Rodzic</strong> (wpisz PIN rodziców) ➔ wybierz kafelek <strong>🤖 Generator Lekcji AI (Dowolny temat)</strong> (lub <strong>📷🤖 Lekcja ze Zdjęcia + Opis AI</strong>).</li>
-            <li>Wklej skopiowany klucz w pole <strong>🔑 Klucz Gemini AI</strong>, wpisz temat i kliknij <strong>🤖✨ Wygeneruj lekcję automatycznie</strong>, a następnie zapisz do testów na koncie TATA lub udostępnij synom.</li>
-          </ol>
         </div>
       </div>
       <div class="pt-3 mt-3 border-t border-sky-100 flex justify-between items-center gap-2">
@@ -263,7 +248,7 @@
     </div>
   </div>
 
-  <!-- MODAL: WPROWADZANIE PINU (BEZ SYSTEMOWEJ KLAWIATURY TELEFONU) -->
+  <!-- MODAL: WPROWADZANIE PINU -->
   <div id="parentPinModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-4">
     <div class="bg-white rounded-3xl max-w-md w-full p-6 border-4 border-slate-400 shadow-2xl text-center">
       <div class="text-5xl mb-2">🔒</div>
@@ -276,13 +261,13 @@
     </div>
   </div>
 
-  <!-- MODAL: PANEL RODZICA (KAFELKOWY – KAŻDA OPCJA OSOBNO) -->
+  <!-- MODAL: PANEL RODZICA -->
   <div id="parentDashboardModal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden items-center justify-center z-50 p-3 md:p-4 overflow-y-auto">
     <div class="bg-white rounded-3xl max-w-4xl w-full p-5 md:p-6 border-4 border-indigo-500 shadow-2xl text-left my-4 max-h-[93vh] flex flex-col">
       <div class="flex flex-wrap justify-between items-center gap-2 pb-3 border-b border-indigo-100 mb-3">
         <div class="flex items-center gap-2">
           <button id="parentBackToMenuBtn" onclick="backToParentMenu()" class="hidden kid-card px-3.5 py-2 rounded-2xl bg-indigo-100 hover:bg-indigo-200 text-indigo-950 font-extrabold text-xs md:text-sm border border-indigo-300">⬅️ Wszystkie opcje</button>
-          <h2 id="parentModalHeaderTitle" class="text-xl md:text-2xl font-extrabold text-indigo-950">🛠️ Panel Rodzica (<span data-app-version>Wersja 15.1</span>)</h2>
+          <h2 id="parentModalHeaderTitle" class="text-xl md:text-2xl font-extrabold text-indigo-950">🛠️ Panel Rodzica (<span data-app-version>Wersja 16.0</span>)</h2>
         </div>
         <button onclick="closeParentDashboard()" class="text-2xl bg-slate-100 hover:bg-slate-200 w-10 h-10 rounded-full font-bold text-slate-700">✖</button>
       </div>
@@ -290,7 +275,6 @@
       <div id="parentStatusMsg" class="hidden mb-3 p-3 rounded-2xl bg-emerald-100 border-2 border-emerald-400 text-emerald-900 font-bold text-sm text-center"></div>
 
       <div class="overflow-y-auto pr-1 flex-1">
-        <!-- MENU GŁÓWNE PANELU RODZICA (KAFELKI DO KLIKNIĘCIA) -->
         <div id="parentMenuGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
           <div onclick="openParentSection('new_lesson')" class="kid-card cursor-pointer p-4 rounded-3xl bg-gradient-to-br from-sky-50 to-indigo-100 border-3 border-sky-400 shadow-sm flex flex-col justify-between">
             <div>
@@ -326,7 +310,7 @@
                 <span id="parentMenuPendingBadge" class="px-2 py-0.5 rounded-full bg-teal-600 text-white font-extrabold text-[10px]">0 oczekujących</span>
               </div>
               <h3 class="font-extrabold text-teal-950 text-base">Centrum Testowe i Poziomy</h3>
-              <p class="text-xs text-slate-600 mt-1">Zatwierdź nowe lekcje lub Koło Fortuny dla chłopców oraz zrównaj wybraną lekcję Igora z poziomem Huberta.</p>
+              <p class="text-xs text-slate-600 mt-1">Zatwierdź Wersję 16.0, nowe lekcje lub Koło Fortuny dla chłopców oraz zarządzaj poziomami.</p>
             </div>
             <div class="mt-3 text-right"><span class="px-3 py-1 rounded-xl bg-teal-600 text-white font-bold text-xs">Otwórz ▶</span></div>
           </div>
@@ -377,7 +361,7 @@
           </div>
         </div>
 
-        <!-- SEKCJA 1: AUTOMATYCZNE TWORZENIE NOWEJ LEKCJI (GEMINI AI + OFFLINE) -->
+        <!-- SEKCJA 1: GENERATOR LEKCJI AI -->
         <div id="parentSection_new_lesson" class="parent-sub-section hidden p-4 rounded-3xl bg-sky-50/90 border-2 border-sky-300 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <h3 class="font-extrabold text-sky-950 text-lg">🤖 Generator Nowej Lekcji AI</h3>
@@ -455,7 +439,7 @@
           <div id="parentTestCenterBox" class="p-4 rounded-3xl bg-teal-50/95 border-2 border-teal-400 shadow-sm"></div>
         </div>
 
-        <!-- SEKCJA 4: GARDEROBA I PRZEBRANIA (OSOBNO DLA TATY, IGORA I HUBERTA) -->
+        <!-- SEKCJA 4: GARDEROBA I PRZEBRANIA -->
         <div id="parentSection_wardrobe_manager" class="parent-sub-section hidden">
           <div id="parentWardrobeManagerBox" class="p-4 rounded-3xl bg-indigo-50/95 border-2 border-indigo-400 shadow-sm"></div>
         </div>
@@ -470,7 +454,7 @@
           <div id="parentHardWordsBox" class="p-4 rounded-3xl bg-rose-50/90 border-2 border-rose-300 shadow-sm"></div>
         </div>
 
-        <!-- SEKCJA 7: SKANER ZDJĘĆ Z OPISEM AI -->
+        <!-- SEKCJA 7: SKANER ZDJĘĆ AI -->
         <div id="parentSection_scanner_ai" class="parent-sub-section hidden p-4 rounded-3xl bg-amber-50/90 border-2 border-amber-300 shadow-sm space-y-3">
           <h3 class="font-extrabold text-amber-950 text-lg">📷🤖 Lekcja ze Zdjęcia + Opis AI</h3>
           <p class="text-xs text-slate-700">Zrób zdjęcie karty pracy lub podręcznika, wpisz opcjonalny komentarz (np. <em>„wybierz tylko nazwy zwierząt i dostosuj do 4 i 6 lat”</em>), a AI stworzy kompletną lekcję.</p>
@@ -526,16 +510,16 @@
     </div>
   </div>
 
-  <!-- MODUŁY JS (BEZ type="module" DLA GLOBALNEGO DOSTĘPU + ANTY-CACHE ?v=15.2) -->
-  <script src="js/01-config.js?v=15.2"></script>
-  <script src="js/02-database.js?v=15.2"></script>
-  <script src="js/03-state-cloud.js?v=15.2"></script>
-  <script src="js/04-audio-tour.js?v=15.2"></script>
-  <script src="js/05-rewards-wardrobe.js?v=15.2"></script>
-  <script src="js/06-menu-modes.js?v=15.2"></script>
-  <script src="js/07-games-core.js?v=15.2"></script>
-  <script src="js/08-pancakes-minigames.js?v=15.2"></script>
-  <script src="js/09-parent-init.js?v=15.2"></script>
-  <script src="js/10-snowman-game.js?v=15.22"></script>
+  <!-- MODUŁY JS (ANTY-CACHE ?v=16.0) -->
+  <script src="js/01-config.js?v=16.0"></script>
+  <script src="js/02-database.js?v=16.0"></script>
+  <script src="js/03-state-cloud.js?v=16.0"></script>
+  <script src="js/04-audio-tour.js?v=16.0"></script>
+  <script src="js/05-rewards-wardrobe.js?v=16.0"></script>
+  <script src="js/06-menu-modes.js?v=16.0"></script>
+  <script src="js/07-games-core.js?v=16.0"></script>
+  <script src="js/08-pancakes-minigames.js?v=16.0"></script>
+  <script src="js/09-parent-init.js?v=16.0"></script>
+  <script src="js/10-snowman-game.js?v=16.0"></script>
 </body>
 </html>

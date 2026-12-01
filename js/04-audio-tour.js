@@ -1,7 +1,30 @@
 /* ============================================================================
    PLIK: js/04-audio-tour.js
-   DŹWIĘKI (EFEKTY SMOKA), LEKTOR TTS, "CO NOWEGO?" (V15.1: SKLEPIK + GARDEROBA)
+   DŹWIĘKI (SMOK + ROBOT), LEKTOR + BLOKADA MIKROFONU, "CO NOWEGO?" I NAKLEJKA NA AWATARZE
    ============================================================================ */
+
+function stopAllActiveMicrophonesSafely() {
+  try {
+    if (typeof stopActiveSpeechRecSafely === "function") stopActiveSpeechRecSafely();
+  } catch (e) {}
+  try {
+    if (typeof stopSnowmanSpeechRec === "function") stopSnowmanSpeechRec();
+  } catch (e) {}
+  try {
+    if (window._activeSpeechRec) {
+      try { window._activeSpeechRec.onresult = null; window._activeSpeechRec.onend = null; window._activeSpeechRec.onerror = null; } catch (err) {}
+      try { window._activeSpeechRec.abort(); } catch (err) {}
+      window._activeSpeechRec = null;
+    }
+  } catch (e) {}
+  try {
+    if (window._pancakeSpeechRec) {
+      try { window._pancakeSpeechRec.onresult = null; window._pancakeSpeechRec.onend = null; window._pancakeSpeechRec.onerror = null; } catch (err) {}
+      try { window._pancakeSpeechRec.abort(); } catch (err) {}
+      window._pancakeSpeechRec = null;
+    }
+  } catch (e) {}
+}
 
 function playEffect(type) {
   try {
@@ -16,6 +39,102 @@ function playEffect(type) {
     compressor.attack.setValueAtTime(0.005, now);
     compressor.release.setValueAtTime(0.2, now);
     compressor.connect(audioCtx.destination);
+
+    if (type === "robot_alarm") {
+      // Cybernetyczny alarm i rozruch Potężnego Robota
+      [0, 0.34, 0.68].forEach((offset, idx) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(idx % 2 === 0 ? 220 : 330, now + offset);
+        osc.frequency.exponentialRampToValueAtTime(idx % 2 === 0 ? 520 : 190, now + offset + 0.28);
+        g.gain.setValueAtTime(0.02, now + offset);
+        g.gain.linearRampToValueAtTime(0.45, now + offset + 0.05);
+        g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.3);
+        osc.connect(g);
+        g.connect(compressor);
+        osc.start(now + offset);
+        osc.stop(now + offset + 0.31);
+      });
+      const sub = audioCtx.createOscillator();
+      const subG = audioCtx.createGain();
+      sub.type = "sawtooth";
+      sub.frequency.setValueAtTime(92, now);
+      sub.frequency.linearRampToValueAtTime(58, now + 1.05);
+      subG.gain.setValueAtTime(0.42, now);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
+      sub.connect(subG);
+      subG.connect(compressor);
+      sub.start(now);
+      sub.stop(now + 1.1);
+      return;
+    }
+
+    if (type === "robot_hit") {
+      // Elektryczne zwarcie + zwycięski akord przy trafieniu Robota
+      const bufferSize = Math.floor(audioCtx.sampleRate * 0.42);
+      const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+      const data = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (i % 14 < 7 ? 1 : 0.2);
+
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1900, now);
+      bp.frequency.exponentialRampToValueAtTime(420, now + 0.4);
+      bp.Q.value = 2.4;
+      const nGain = audioCtx.createGain();
+      nGain.gain.setValueAtTime(0.75, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.41);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(compressor);
+      noise.start(now);
+      noise.stop(now + 0.42);
+
+      [523.25, 659.25, 880, 1174.66].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = i === 0 ? "sawtooth" : "triangle";
+        osc.frequency.setValueAtTime(freq, now + 0.12 + i * 0.04);
+        g.gain.setValueAtTime(0.35, now + 0.12 + i * 0.04);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
+        osc.connect(g);
+        g.connect(compressor);
+        osc.start(now + 0.12 + i * 0.04);
+        osc.stop(now + 0.75);
+      });
+      return;
+    }
+
+    if (type === "robot_laser") {
+      // Wiązka lasera i ciężkie buczenie przy kontrataku Robota
+      const laser = audioCtx.createOscillator();
+      const lGain = audioCtx.createGain();
+      laser.type = "sawtooth";
+      laser.frequency.setValueAtTime(1650, now);
+      laser.frequency.exponentialRampToValueAtTime(140, now + 0.75);
+      lGain.gain.setValueAtTime(0.7, now);
+      lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+      laser.connect(lGain);
+      lGain.connect(compressor);
+      laser.start(now);
+      laser.stop(now + 0.8);
+
+      const laser2 = audioCtx.createOscillator();
+      const l2Gain = audioCtx.createGain();
+      laser2.type = "square";
+      laser2.frequency.setValueAtTime(840, now + 0.18);
+      laser2.frequency.exponentialRampToValueAtTime(85, now + 1.05);
+      l2Gain.gain.setValueAtTime(0.55, now + 0.18);
+      l2Gain.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
+      laser2.connect(l2Gain);
+      l2Gain.connect(compressor);
+      laser2.start(now + 0.18);
+      laser2.stop(now + 1.1);
+      return;
+    }
 
     if (type === "dragon_roar") {
       const filter = audioCtx.createBiquadFilter();
@@ -140,6 +259,7 @@ function playEffect(type) {
 }
 
 function cancelAllSpeechAndTimers() {
+  stopAllActiveMicrophonesSafely();
   activeSpeechToken++;
   if (pendingAdvanceTimer) { clearTimeout(pendingAdvanceTimer); pendingAdvanceTimer = null; }
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -149,6 +269,8 @@ function cancelAllSpeechAndTimers() {
 }
 
 function speakSequence(segments, onComplete = null) {
+  // Każde uruchomienie lektora (głośnika) natychmiast wyłącza mikrofon!
+  stopAllActiveMicrophonesSafely();
   cancelAllSpeechAndTimers();
   const myToken = activeSpeechToken;
   if (!("speechSynthesis" in window) || !segments || !segments.length) {
@@ -195,11 +317,17 @@ function getPetLevelInfo(xp) {
   return { level, fed, inLevel, nextTarget: 3 };
 }
 
+function getEffectiveAnnouncementVersion() {
+  const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
+  if (v16On) return typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
+  return "15.2";
+}
+
 function shouldGlowWhatsNew() {
   if (!state.profile || state.profile === "duel") return false;
   const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   const p = state.stats[profKey];
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+  const ver = getEffectiveAnnouncementVersion();
   return !p || p.seenVersion !== ver;
 }
 
@@ -218,7 +346,7 @@ function updateWhatsNewButtonGlow() {
 function checkAutoShowWhatsNewOnVersionChange(profKey) {
   if (!PROFILE_META[profKey]) return false;
   const p = ensurePlayerStructure(state.stats[profKey]);
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+  const ver = getEffectiveAnnouncementVersion();
   if (p.seenVersion === ver) return false;
   setTimeout(() => {
     openWhatsNewModal(false);
@@ -265,12 +393,15 @@ function stopWhatsNewLiveTour() {
   setOwlFloatingGuide(false);
   hideModalSilently("avatarModal");
   hideModalSilently("chestShopModal");
+  hideModalSilently("badgesModal");
   if (state.profile && typeof showLessonMenu === "function") showLessonMenu();
 }
 
 function openWhatsNewModal(startTourAfter = false) {
   cancelAllSpeechAndTimers();
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+  const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
+  const ver = getEffectiveAnnouncementVersion();
+
   if (state.profile && state.profile !== "duel") {
     const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
     state.stats[profKey] = ensurePlayerStructure(state.stats[profKey]);
@@ -283,16 +414,30 @@ function openWhatsNewModal(startTourAfter = false) {
   const menuBtn = document.getElementById("menuWhatsNewBtn");
   if (menuBtn) menuBtn.classList.remove("tutorial-highlight");
 
-  const itemsList = (typeof APP_CONFIG !== "undefined" && Array.isArray(APP_CONFIG.whatsNewItems)) ? APP_CONFIG.whatsNewItems : [];
+  const itemsList = v16On
+    ? ((typeof APP_CONFIG !== "undefined" && Array.isArray(APP_CONFIG.whatsNewItems)) ? APP_CONFIG.whatsNewItems : [])
+    : [
+        {
+          icon: "⛄🧣",
+          title: "Lekcja i gra: Ulep i Ubierz Bałwana!",
+          desc: "Kliknij zimowy kafelek ⛄ Bałwanek i Zima, ulep bałwanka z trzech kul i ubierz go po angielsku!"
+        },
+        {
+          icon: "🛒🎁",
+          title: "Osobny Sklepik ze Skrzyniami na samej górze!",
+          desc: "Kliknij u góry złoty przycisk 🛒 Sklepik, żeby sprawdzić gwiazdki i kupić skrzynię!"
+        }
+      ];
+
   const box = document.getElementById("whatsNewContentBox");
   if (box) {
-    const quickToursHtml = state.profile && state.profile !== "duel"
+    const quickToursHtml = (state.profile && state.profile !== "duel" && v16On)
       ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
-           <button onclick="runChestShopNewPlaceTour()" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:opacity-95 text-amber-950 font-extrabold text-xs md:text-sm shadow-lg border-2 border-amber-600 flex items-center justify-center gap-1.5">
-             <span>🛒👉</span> Pokaż nowy Sklepik ze Skrzyniami!
+           <button onclick="closeWhatsNewModal(); state.activeMenuTab='arena'; showLessonMenu();" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center justify-center gap-1.5">
+             <span>🤖🐉</span> Przejdź do Areny Walk!
            </button>
-           <button onclick="runWardrobeNewButtonsTour()" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 via-teal-500 to-purple-600 hover:opacity-95 text-white font-extrabold text-xs md:text-sm shadow-lg border-2 border-white/60 flex items-center justify-center gap-1.5">
-             <span>🎲👉</span> Pokaż przyciski w Garderobie!
+           <button onclick="closeWhatsNewModal(); openAvatarModal();" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:opacity-95 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center justify-center gap-1.5">
+             <span>✨👕</span> Przyklej naklejkę w Garderobie!
            </button>
          </div>`
       : "";
@@ -318,7 +463,7 @@ function openWhatsNewModal(startTourAfter = false) {
   const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : "Tato";
   const summaryText = itemsList.map((it, i) => `${i + 1}. ${it.title} ${it.desc}`).join(" ");
   speakSequence([
-    { lang: "pl", text: `Huhu! Cześć ${kidName}! Pojawiła się nowa Wersja ${ver}! Posłuchaj co nowego dla Ciebie: ${summaryText}` }
+    { lang: "pl", text: `Huhu! Cześć ${kidName}! Pojawiła się nowa Wersja ${ver}! Posłuchaj, co nowego dla Ciebie: ${summaryText}` }
   ], () => {
     if (startTourAfter) speakWhatsNewTour(0);
   });
@@ -339,9 +484,10 @@ function speakWhatsNewTour(onlyStep = 0) {
   hideModalSilently("chestShopModal");
   hideModalSilently("badgesModal");
   hideModalSilently("stickersModal");
+  const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
   if (typeof showLessonMenu === "function") showLessonMenu();
 
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+  const ver = getEffectiveAnnouncementVersion();
   const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : "Tato";
   const hl = (elOrId, on) => {
     const el = typeof elOrId === "string" ? document.getElementById(elOrId) : elOrId;
@@ -351,51 +497,57 @@ function speakWhatsNewTour(onlyStep = 0) {
     }
   };
 
-  const allSteps = [
+  const allSteps = v16On ? [
     {
       stepId: 1, lang: "pl",
-      text: `Cześć ${kidName}! Już pokazuję nowości w wersji ${ver}! Po pierwsze: kupowanie skrzyń za gwiazdki ma teraz swoje własne, super wygodne miejsce! Zobacz u góry na złoty przycisk Sklepik z wózkiem! Zaraz tam wejdziemy!`,
+      text: `Cześć ${kidName}! Zobacz na nowe, czytelne menu w wersji ${ver}! Tutaj u góry masz dwie wielkie zakładki: Lekcje oraz Arena Walk!`,
       onStart: () => {
-        setOwlFloatingGuide(true, "🛒 Krok 1 z 4: Nowy przycisk Sklepik", "Klikaj u góry złoty przycisk „🛒 Sklepik”, aby kupować skrzynie za gwiazdki!");
-        hl("navShopBtn", true);
-        hl("menuChestShopBtn", true);
+        setOwlFloatingGuide(true, "🗺️ Krok 1 z 4: Nowe zakładki w Menu", "Przełączaj wygodnie między Lekcjami a Areną Walk!");
+        hl("menuTabArenaBtn", true);
       },
-      onEnd: () => { hl("navShopBtn", false); hl("menuChestShopBtn", false); }
+      onEnd: () => hl("menuTabArenaBtn", false)
     },
     {
       stepId: 2, lang: "pl",
-      text: "Jesteśmy w Sklepiku ze Skrzyniami! Od razu na samej górze widzisz przycisk Sówki: Ile mam gwiazdek i na co wystarczy! A zaraz pod nim czekają skrzynie: Brązowa, Srebrna i Złota!",
+      text: "Wchodzimy na Arenę Walk! Tutaj czeka raz dziennie nowy Potężny Robot we dwóch — za pokonanie go dostaniecie Srebrną i Złotą Skrzynię! A poniżej macie także Smoka Solo, z którym każdy może walczyć sam!",
       onStart: () => {
-        if (state.profile !== "duel" && typeof openChestShopModal === "function") openChestShopModal();
-        setOwlFloatingGuide(true, "🎁 Krok 2 z 4: Sklepik i sprawdzanie gwiazdek", "Kliknij złoty przycisk Sówki, żeby sprawdzić ile masz ⭐, albo wybierz skrzynię!");
-        hl("shopAdvisorBtn", true);
+        state.activeMenuTab = "arena";
+        if (typeof showLessonMenu === "function") showLessonMenu();
+        setOwlFloatingGuide(true, "🤖🐉 Krok 2 z 4: Potężny Robot i Smok Solo", "Pokonajcie Robota we dwóch po 🥈 + 👑, albo zmierz się ze Smokiem Solo!");
+        hl("btnRobotBossArena", true);
+        hl("btnSoloDragonArena", true);
       },
-      onEnd: () => {
-        hl("shopAdvisorBtn", false);
-        hideModalSilently("chestShopModal");
-      }
+      onEnd: () => { hl("btnRobotBossArena", false); hl("btnSoloDragonArena", false); }
     },
     {
       stepId: 3, lang: "pl",
-      text: "Teraz zaglądamy do Twojej Garderoby pod przyciskiem Awatar! Pod Twoim bohaterem świeci zielony przycisk z kostką: Wylosuj strój!",
+      text: "Teraz zaglądamy do Garderoby! Możesz teraz przykleić jedną ze swoich ulubionych naklejek prosto na koszulkę bohatera!",
       onStart: () => {
         if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal();
-        setOwlFloatingGuide(true, "🎲 Krok 3 z 4: Zielony przycisk Wylosuj strój", "W Garderobie pod bohaterem kliknij „🎲 Wylosuj strój”!");
-        hl("avatarRandomOutfitBtn", true);
+        setOwlFloatingGuide(true, "✨👕 Krok 3 z 4: Naklejki na ubraniach", "Wybierz naklejkę ze swojego Klasera i przyklej ją na koszulkę!");
+        hl("wardrobeStickerSection", true);
       },
-      onEnd: () => hl("avatarRandomOutfitBtn", false)
+      onEnd: () => { hl("wardrobeStickerSection", false); hideModalSilently("avatarModal"); }
     },
     {
       stepId: 4, lang: "pl",
-      text: "A obok świeci fioletowy przycisk z błyskawicą: Cały zestaw! Kliknij go, żeby jednym kliknięciem ubrać pełny strój, na przykład Strażaka, Batmana albo Kosmonautę! Miłej zabawy!",
+      text: "A w Odznakach od razu na samej górze widzisz te wyzwania, które już zacząłeś, z paskiem postępu pokazującym, ile zostało do nagrody! Miłej zabawy!",
       onStart: () => {
-        setOwlFloatingGuide(true, "⚡ Krok 4 z 4: Fioletowy przycisk Cały zestaw", "Kliknij „⚡ Cały zestaw”, żeby ubrać cały komplet jednym kliknięciem!");
-        hl("avatarFullSetBtn", true);
+        if (state.profile !== "duel" && typeof openBadgesModal === "function") openBadgesModal();
+        setOwlFloatingGuide(true, "🏅 Krok 4 z 4: Nowe Odznaki z paskiem postępu", "Na samej górze widzisz wyzwania najbliższe zdobycia skrzyni!");
+        hl("navBadgesBtn", true);
       },
-      onEnd: () => {
-        hl("avatarFullSetBtn", false);
-        hideModalSilently("avatarModal");
-      }
+      onEnd: () => { hl("navBadgesBtn", false); hideModalSilently("badgesModal"); }
+    }
+  ] : [
+    {
+      stepId: 1, lang: "pl",
+      text: `Cześć ${kidName}! Kliknij u góry złoty przycisk Sklepik, żeby sprawdzić gwiazdki i kupić skrzynię!`,
+      onStart: () => {
+        setOwlFloatingGuide(true, "🛒 Sklepik ze Skrzyniami", "Klikaj u góry złoty przycisk „🛒 Sklepik”!");
+        hl("navShopBtn", true);
+      },
+      onEnd: () => hl("navShopBtn", false)
     }
   ];
 
@@ -415,15 +567,16 @@ function startKidVoiceTour() {
   hideModalSilently("stickersModal");
   hideModalSilently("avatarModal");
   hideModalSilently("chestShopModal");
+  state.activeMenuTab = "lessons";
   if (state.currentLessonId && typeof showLessonMenu === "function") showLessonMenu();
   const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : state.profile === "tata" ? "Tato" : "Chłopaki";
   const hl = (id, on) => { const el = document.getElementById(id); if (el) { el.classList.toggle("tutorial-highlight", on); if (on) el.scrollIntoView({ behavior: "smooth", block: "center" }); } };
   speakSequence([
-    { lang: "pl", text: `Cześć ${kidName}! Pokażę Ci co gdzie jest! Na środku ekranu masz kolorowe kafelki z lekcjami oraz Pojedynek Braci. Kliknij lekcję, aby zbierać gwiazdki!`, onStart: () => hl("lessonsGridBox", true), onEnd: () => hl("lessonsGridBox", false) },
-    { lang: "pl", text: "Tutaj u góry masz nowy przycisk Sklepik! Tam od razu sprawdzisz ile masz gwiazdek i kupisz Brązową, Srebrną albo Złotą Skrzynię!", onStart: () => { hl("navShopBtn", true); if (state.profile !== "duel" && typeof openChestShopModal === "function") openChestShopModal(); }, onEnd: () => { hl("navShopBtn", false); hideModalSilently("chestShopModal"); } },
-    { lang: "pl", text: "Teraz wchodzimy w Odznaki! Im więcej dni z rzędu grasz i im dokładniej odpowiadasz, tym większą masz szansę na srebrną lub złotą skrzynię!", onStart: () => { hl("navBadgesBtn", true); if (state.profile !== "duel" && typeof openBadgesModal === "function") openBadgesModal(); }, onEnd: () => { hl("navBadgesBtn", false); hideModalSilently("badgesModal"); } },
+    { lang: "pl", text: `Cześć ${kidName}! Pokażę Ci, co gdzie jest! Na środku ekranu masz kolorowe kafelki z lekcjami. Kliknij dowolną lekcję, aby zbierać gwiazdki!`, onStart: () => hl("lessonsGridBox", true), onEnd: () => hl("lessonsGridBox", false) },
+    { lang: "pl", text: "Tutaj u góry masz przycisk Sklepik! Tam od razu sprawdzisz, ile masz gwiazdek, i kupisz Brązową, Srebrną albo Złotą Skrzynię!", onStart: () => { hl("navShopBtn", true); if (state.profile !== "duel" && typeof openChestShopModal === "function") openChestShopModal(); }, onEnd: () => { hl("navShopBtn", false); hideModalSilently("chestShopModal"); } },
+    { lang: "pl", text: "Teraz wchodzimy w Odznaki! Na samej górze widzisz wyzwania, które już rozpocząłeś, wraz z paskiem postępu!", onStart: () => { hl("navBadgesBtn", true); if (state.profile !== "duel" && typeof openBadgesModal === "function") openBadgesModal(); }, onEnd: () => { hl("navBadgesBtn", false); hideModalSilently("badgesModal"); } },
     { lang: "pl", text: "Obok świeci przycisk Naklejki! Tam zobaczysz swój klaser ze stoma naklejkami.", onStart: () => hl("navStickersBtn", true), onEnd: () => hl("navStickersBtn", false) },
-    { lang: "pl", text: "A teraz wchodzimy w Awatar! Tutaj możesz ubierać swojego bohatera, wylosować fajny strój, założyć cały zestaw jednym kliknięciem oraz karmić zwierzaka!", onStart: () => { hl("navAvatarBtn", true); if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal(); }, onEnd: () => { hl("navAvatarBtn", false); hideModalSilently("avatarModal"); } }
+    { lang: "pl", text: "A teraz wchodzimy w Awatar! Tutaj możesz ubierać swojego bohatera, wylosować fajny strój, przykleić naklejkę na koszulkę oraz karmić zwierzaka!", onStart: () => { hl("navAvatarBtn", true); if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal(); }, onEnd: () => { hl("navAvatarBtn", false); hideModalSilently("avatarModal"); } }
   ]);
 }
 
@@ -458,7 +611,7 @@ function renderBoyAvatarSvg(playerKey, size = 80) {
   state.stats[key] = p;
   const avatar = p.avatar || {};
   const cal = getAvatarCalibration();
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
 
   const headImg = resolveOutfitPath(avatar.head); const torsoImg = resolveOutfitPath(avatar.torso); const legsImg = resolveOutfitPath(avatar.legs);
   const headFb = getFallbackOutfitPath(headImg); const torsoFb = getFallbackOutfitPath(torsoImg); const legsFb = getFallbackOutfitPath(legsImg);
@@ -469,6 +622,23 @@ function renderBoyAvatarSvg(playerKey, size = 80) {
   if (headType === "helmet") { if (headImg && !(headImg.includes("hot-dog"))) baseClip = "inset(28% 0% 0% 0%)"; }
   else if (headType === "openHelmet") baseClip = "inset(15% 0% 0% 0%)";
   else if (headType === "cap" || headType === "goldCap") baseClip = "inset(12% 0% 0% 0%)";
+
+  let stickerHtml = "";
+  const v16StickersOk = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
+  if (v16StickersOk && avatar.sticker && size >= 42 && typeof STICKER_POOL !== "undefined") {
+    const stObj = STICKER_POOL.find(s => s.id === avatar.sticker);
+    if (stObj) {
+      const boxPx = Math.max(16, Math.round(size * 0.21));
+      const fontPx = Math.max(11, Math.round(size * 0.145));
+      stickerHtml = `
+        <div class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-[35] rounded-full flex items-center justify-center shadow-md"
+             style="top: 43%; width: ${boxPx}px; height: ${boxPx}px; background: rgba(255,255,255,0.93); border: 1.5px solid #f472b6; font-size: ${fontPx}px; line-height: 1;"
+             title="Naklejka: ${stObj.name}">
+          ${stObj.icon}
+        </div>
+      `;
+    }
+  }
 
   let petHtml = "";
   if (avatar.pet) {
@@ -491,6 +661,7 @@ function renderBoyAvatarSvg(playerKey, size = 80) {
       <img src="grafiki/boy_base.png" class="absolute inset-0 w-full h-full object-contain z-10" style="clip-path: ${baseClip};" onerror="this.style.display='none';" />
       ${legsImg ? `<img src="${legsImg}?v=${ver}" class="absolute left-1/2 object-fill z-20" style="top: ${lCfg.top}%; width: ${lCfg.width}%; height: ${lCfg.height}%; transform: translateX(-50%) scale(${lCfg.scaleX}, ${lCfg.scaleY});" onerror="${mkErr(legsImg, legsFb)}" />` : ""}
       ${torsoImg ? `<img src="${torsoImg}?v=${ver}" class="absolute left-1/2 object-fill z-30" style="top: ${tCfg.top}%; width: ${tCfg.width}%; height: ${tCfg.height}%; transform: translateX(-50%) scale(${tCfg.scaleX}, ${tCfg.scaleY});" onerror="${mkErr(torsoImg, torsoFb)}" />` : ""}
+      ${stickerHtml}
       ${headImg ? `<img src="${headImg}?v=${ver}" class="absolute left-1/2 object-fill z-40" style="top: ${hCfg.top}%; width: ${hCfg.width}%; height: ${hCfg.height}%; transform: translateX(-50%) scale(${hCfg.scaleX}, ${hCfg.scaleY});" onerror="${mkErr(headImg, headFb)}" />` : ""}
       ${petHtml}
     </div>

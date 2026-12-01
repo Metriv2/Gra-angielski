@@ -46,9 +46,10 @@ function checkAndAwardBirthdayChest(profKey) {
     saveCloudData();
     const age = getPlayerAge(profKey);
     const name = PROFILE_META[profKey].name;
+    const ageLabel = typeof plCount === "function" ? plCount(age, "rok", "lata", "lat") : `${age} lat`;
     setTimeout(() => {
       if (typeof renderChestOpeningInsidePopup === "function") {
-        renderChestOpeningInsidePopup(profKey, "gold", `🎂 Sto lat ${name}! Dziś kończysz ${plCount(age, "rok", "lata", "lat")}! Oto Urodzinowa Złota Skrzynia!`);
+        renderChestOpeningInsidePopup(profKey, "gold", `🎂 Sto lat ${name}! Dziś kończysz ${ageLabel}! Oto Urodzinowa Złota Skrzynia!`);
       }
       speakSequence([
         { lang: "pl", text: `Sto lat, sto lat! Wszystkiego najlepszego z okazji ${age} urodzin, ${name}! W nagrodę otrzymujesz urodzinową złotą skrzynię!` }

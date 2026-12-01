@@ -1,12 +1,14 @@
 /* ============================================================================
    PLIK: js/08-pancakes-minigames.js
-   KUCHNIA PANKEJKÓW (1 KLIK/DODATEK), LITERKI, MEMORY, MIKROFON (FIX SMOKA)
+   KUCHNIA PANKEJKÓW (BLOKADA MIX 3x), MIKROFON (DZIECIĘCA WYMOWA + FIX GŁOŚNIKA),
+   LITERKI, MEMORY, PRZYIMKI I FISZKI (V16.0)
    ============================================================================ */
 
 const _origRenderTopGameBarV14 = typeof renderTopGameBar === "function" ? renderTopGameBar : null;
 
 renderTopGameBar = function(lesson) {
-  if (!state.isExamMode && !state.isHardWordsMode && !state.isCoopDragonMode && lesson && lesson.id === "pancakes_cooking" && state.profile !== "duel") {
+  const inBossBattle = typeof isAnyBossBattleMode === "function" ? isAnyBossBattleMode() : Boolean(state.isCoopDragonMode);
+  if (!state.isExamMode && !state.isHardWordsMode && !inBossBattle && lesson && lesson.id === "pancakes_cooking" && state.profile !== "duel") {
     const totalQ = state.roundQuestions.length || 1;
     const isFlashcards = state.currentSubMode === "flashcards";
     const micBtn = `<button onclick="startLesson('${lesson.id}','mic_game')" class="px-2.5 py-1 rounded-xl font-bold text-xs border-2 ${state.currentSubMode === 'mic_game' ? 'bg-rose-600 text-white border-rose-700' : 'bg-white text-slate-700'}">🎤 Wymowa</button>`;
@@ -56,19 +58,22 @@ renderTopGameBar = function(lesson) {
   return _origRenderTopGameBarV14 ? _origRenderTopGameBarV14(lesson) : "";
 };
 
+// ------------------------------------------------------------------------
+// ROZPOZNAWANIE DZIECIĘCEJ WYMOWY (SZKIELET FONETYCZNY + SŁOWNIK HOMOFONÓW)
+// ------------------------------------------------------------------------
 const SPEECH_HOMOPHONES_MAP = {
-  "one": ["1", "won", "wan"],
-  "two": ["2", "to", "too", "tu"],
-  "three": ["3", "tree", "free", "fri"],
-  "four": ["4", "for", "fore", "ford"],
-  "five": ["5", "fife", "fine"],
-  "six": ["6", "sex", "sicks", "siks"],
-  "seven": ["7", "sewen"],
-  "eight": ["8", "ate", "ait", "hate"],
-  "nine": ["9", "najn", "mine"],
-  "ten": ["10", "tin", "tan"],
+  "one": ["1", "won", "wan", "fun"],
+  "two": ["2", "to", "too", "tu", "do"],
+  "three": ["3", "tree", "free", "fri", "tri"],
+  "four": ["4", "for", "fore", "ford", "floor"],
+  "five": ["5", "fife", "fine", "fight"],
+  "six": ["6", "sex", "sicks", "siks", "fix"],
+  "seven": ["7", "sewen", "heaven"],
+  "eight": ["8", "ate", "ait", "hate", "hey"],
+  "nine": ["9", "najn", "mine", "line"],
+  "ten": ["10", "tin", "tan", "then", "pen"],
   "eleven": ["11"],
-  "twelve": ["12"],
+  "twelve": ["12", "twelfth"],
   "thirteen": ["13"],
   "fourteen": ["14"],
   "fifteen": ["15"],
@@ -76,40 +81,78 @@ const SPEECH_HOMOPHONES_MAP = {
   "seventeen": ["17"],
   "eighteen": ["18"],
   "nineteen": ["19"],
-  "twenty": ["20"],
-  "thirty": ["30", "dirty"],
-  "forty": ["40", "fourty"],
+  "twenty": ["20", "plenty"],
+  "thirty": ["30", "dirty", "birdie"],
+  "forty": ["40", "fourty", "party"],
   "fifty": ["50"],
-  "one hundred": ["100", "hundred"],
-  "flour": ["flower", "flauer", "floor"],
+  "sixty": ["60"],
+  "seventy": ["70"],
+  "eighty": ["80", "lady"],
+  "ninety": ["90"],
+  "one hundred": ["100", "hundred", "a hundred"],
+  "flour": ["flower", "flauer", "floor", "power"],
   "yoghurt": ["yogurt", "joghurt", "jogurt"],
-  "oil": ["boil", "soil", "all"],
-  "honey": ["hunny", "sunny", "money"],
-  "egg": ["eggs", "ek"],
-  "red": ["read", "ret"],
-  "blue": ["blew", "blu"],
-  "green": ["grin"],
-  "white": ["wide", "light", "right"],
-  "black": ["back", "block"],
-  "brown": ["braun"],
-  "eyes": ["eye", "ice", "i"],
-  "ears": ["ear", "years", "year"],
-  "nose": ["knows", "no"],
-  "mouth": ["mouse", "south"],
-  "head": ["hat", "had"],
-  "leg": ["legs", "lake"],
-  "foot": ["food", "put"],
-  "hand": ["hands", "and"],
-  "knee": ["ne", "me", "need"],
-  "pear": ["pair", "bear"],
-  "thank you": ["thanks", "thank", "thank u"],
-  "hello": ["hallo", "helo", "low"],
-  "goodbye": ["good bye", "bye", "bye bye"],
-  "crescent rolls": ["crescent", "rolls", "croissant"],
+  "oil": ["boil", "soil", "all", "royal", "loyal"],
+  "honey": ["hunny", "sunny", "money", "funny"],
+  "egg": ["eggs", "ek", "ache", "act"],
+  "red": ["read", "ret", "rat", "rad"],
+  "blue": ["blew", "blu", "glue", "flu"],
+  "green": ["grin", "clean", "queen"],
+  "yellow": ["jello", "hello", "fellow"],
+  "white": ["wide", "light", "right", "bite", "wait"],
+  "black": ["back", "block", "blank"],
+  "brown": ["braun", "crown", "down", "town"],
+  "pink": ["pig", "think", "sink", "ink"],
+  "eyes": ["eye", "ice", "i", "nice", "hi"],
+  "ears": ["ear", "years", "year", "here", "hear"],
+  "nose": ["knows", "no", "notes", "rose"],
+  "mouth": ["mouse", "south", "house", "math"],
+  "head": ["hat", "had", "bed", "red"],
+  "neck": ["next", "nick", "net", "deck"],
+  "tummy": ["tommy", "mummy", "dummy", "yummy"],
+  "arm": ["are", "am", "harm", "farm"],
+  "leg": ["legs", "lake", "let", "egg"],
+  "foot": ["food", "put", "good", "wood"],
+  "hand": ["hands", "and", "end", "ant"],
+  "knee": ["ne", "me", "need", "new", "near"],
+  "pear": ["pair", "bear", "hair", "there"],
+  "apple": ["able", "april"],
+  "banana": ["bananas"],
+  "thank you": ["thanks", "thank", "thank u", "thankyou", "think you"],
+  "please": ["police", "peace", "peas", "cheese"],
+  "hello": ["hallo", "helo", "low", "yellow"],
+  "goodbye": ["good bye", "bye", "bye bye", "good buy"],
+  "bread": ["red", "bed", "brad", "breath"],
+  "cheese": ["please", "trees", "keys", "geese"],
+  "milk": ["silk", "mill"],
+  "cake": ["take", "make", "lake", "bake"],
+  "crescent rolls": ["crescent", "rolls", "croissant", "croissants"],
   "strawberry": ["strawberries"],
   "blueberry": ["blueberries"],
-  "grapes": ["grape", "great"]
+  "grapes": ["grape", "great", "crepes"],
+  "hat": ["hot", "hut", "had", "heart", "het", "at", "hit"],
+  "scarf": ["scoff", "scar", "skarf", "scaff", "staff", "scarves", "star"],
+  "buttons": ["button", "bottoms", "bottom", "batons", "baton", "butts", "butter"],
+  "mittens": ["mitten", "meetings", "meeting", "minutes", "mitens", "kittens"],
+  "snowman": ["snow man", "no man", "snowmen", "slow man"],
+  "snowflake": ["snow flake", "snowflakes", "no flake"],
+  "cold": ["called", "coat", "gold", "hold", "old", "cool"],
+  "its cold": ["it's cold", "it's called", "its called", "is cold", "is called", "cold", "called", "it cold", "it called", "he's cold", "he's called"],
+  "it's cold": ["its cold", "it's called", "its called", "is cold", "is called", "cold", "called", "it cold", "it called", "he's cold", "he's called"],
+  "look at me": ["look at my", "look me", "look at", "look a me", "looking at me"],
+  "lion": ["line", "lying", "ryan", "iron"],
+  "frog": ["fog", "from", "rock", "log"],
+  "bear": ["pear", "pair", "hair", "beer"],
+  "snake": ["snack", "steak", "lake", "shake"],
+  "car": ["card", "far", "star", "call"],
+  "bus": ["boss", "buzz", "box", "pass"],
+  "train": ["rain", "drain", "brain", "chain"],
+  "sun": ["son", "some", "fun", "run"],
+  "rain": ["train", "brain", "lane", "reign"],
+  "snow": ["no", "slow", "know", "show"]
 };
+
+const SPEECH_STOP_WORDS = new Set(["a", "an", "the", "is", "it", "its", "in", "on", "at", "my", "me", "i", "am", "to"]);
 
 function levenshteinDistance(a, b) {
   if (!a.length) return b.length;
@@ -126,38 +169,113 @@ function levenshteinDistance(a, b) {
   return dp[a.length][b.length];
 }
 
+function toPhoneticSkeleton(word) {
+  let s = String(word || "").toLowerCase().replace(/[^a-z]/g, "");
+  if (!s) return "";
+  s = s
+    .replace(/^kn/, "n")
+    .replace(/^wr/, "r")
+    .replace(/^wh/, "w")
+    .replace(/ph/g, "f")
+    .replace(/ck/g, "k")
+    .replace(/qu/g, "kw")
+    .replace(/c(?=[eiy])/g, "s")
+    .replace(/c/g, "k")
+    .replace(/th/g, "t")
+    .replace(/sh/g, "s")
+    .replace(/ch/g, "k")
+    .replace(/z/g, "s")
+    .replace(/v/g, "w")
+    .replace(/d$/g, "t")
+    .replace(/(.)\1+/g, "$1");
+
+  const first = s[0];
+  const restConsonants = s.slice(1).replace(/[aeiouyh]/g, "");
+  return (first + restConsonants).replace(/(.)\1+/g, "$1");
+}
+
+function isSingleWordFuzzyMatch(heardWord, targetWord) {
+  if (!heardWord || !targetWord) return false;
+  if (heardWord === targetWord) return true;
+
+  const aliases = SPEECH_HOMOPHONES_MAP[targetWord] || [];
+  if (aliases.includes(heardWord)) return true;
+
+  // Zgodność edycyjna (także dla krótkich 3-literowych słów z tą samą pierwszą lub ostatnią literą)
+  const dist = levenshteinDistance(heardWord, targetWord);
+  if (targetWord.length === 3 && heardWord.length >= 2 && heardWord.length <= 4) {
+    if (dist <= 1 && (heardWord[0] === targetWord[0] || heardWord[heardWord.length - 1] === targetWord[targetWord.length - 1])) {
+      return true;
+    }
+  } else if (targetWord.length >= 4) {
+    const maxDist = targetWord.length >= 7 ? 2 : 1;
+    if (Math.abs(heardWord.length - targetWord.length) <= maxDist && dist <= maxDist) {
+      return true;
+    }
+  }
+
+  // Szkielet fonetyczny (np. hat/hot/hut -> ht, cold/called -> klt, buttons/bottoms -> btns/btms)
+  const hSkel = toPhoneticSkeleton(heardWord);
+  const tSkel = toPhoneticSkeleton(targetWord);
+  if (tSkel.length >= 2 && hSkel.length >= 2) {
+    if (hSkel === tSkel) return true;
+    const skelDist = levenshteinDistance(hSkel, tSkel);
+    if (tSkel.length === 3 && skelDist <= 1 && hSkel[0] === tSkel[0]) return true;
+    if (tSkel.length >= 4 && skelDist <= 1) return true;
+    if (tSkel.length >= 6 && skelDist <= 2) return true;
+  }
+
+  return false;
+}
+
 function isSpeechMatchForWord(heardRaw, targetRaw) {
-  const clean = s => String(s || "").toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+  const clean = s => String(s || "").toLowerCase().replace(/['’]/g, "").replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
   const heard = clean(heardRaw);
   const target = clean(targetRaw);
   if (!heard || !target) return false;
   if (heard.includes(target)) return true;
 
-  const aliases = SPEECH_HOMOPHONES_MAP[target] || [];
-  for (const al of aliases) {
-    if (heard === al || heard.split(" ").includes(al) || (al.length >= 4 && heard.includes(al))) return true;
-  }
-
-  const heardWords = heard.split(" ");
-  const targetWords = target.split(" ");
-  if (targetWords.length > 1) {
-    const matchedParts = targetWords.filter(tw => tw.length >= 3 && heardWords.some(hw => hw === tw || levenshteinDistance(hw, tw) <= 1));
-    if (matchedParts.length >= 1) return true;
-  }
-
-  if (target.length >= 4) {
-    const maxDist = target.length >= 7 ? 2 : 1;
-    for (const hw of heardWords) {
-      if (Math.abs(hw.length - target.length) <= maxDist && levenshteinDistance(hw, target) <= maxDist) {
-        return true;
-      }
+  // Sprawdzenie mapy homofonów (zarówno dla czystego, jak i oryginalnego zapisu z apostrofem)
+  const rawTargetKey = String(targetRaw || "").toLowerCase().replace(/[^a-z0-9'\s]/g, "").replace(/\s+/g, " ").trim();
+  const aliasLists = [SPEECH_HOMOPHONES_MAP[target] || [], SPEECH_HOMOPHONES_MAP[rawTargetKey] || []];
+  for (const list of aliasLists) {
+    for (const alRaw of list) {
+      const al = clean(alRaw);
+      if (!al) continue;
+      if (heard === al || heard.split(" ").includes(al) || (al.length >= 4 && heard.includes(al))) return true;
     }
   }
+
+  const heardWords = heard.split(" ").filter(Boolean);
+  const targetWords = target.split(" ").filter(Boolean);
+
+  // Zwroty wielowyrazowe (np. "It's cold", "Look at me", "Fire truck")
+  if (targetWords.length > 1) {
+    const contentTargets = targetWords.filter(w => w.length >= 3 && !SPEECH_STOP_WORDS.has(w));
+    const checkTargets = contentTargets.length > 0 ? contentTargets : targetWords;
+    const matchedCount = checkTargets.filter(tw => heardWords.some(hw => isSingleWordFuzzyMatch(hw, tw))).length;
+    if (checkTargets.length === 1 && matchedCount >= 1) return true;
+    if (checkTargets.length >= 2 && matchedCount >= Math.ceil(checkTargets.length * 0.5)) return true;
+
+    // Porównanie całej frazy bez spacji (np. "snowman" vs "snow man")
+    const heardCompact = heard.replace(/\s+/g, "");
+    const targetCompact = target.replace(/\s+/g, "");
+    if (isSingleWordFuzzyMatch(heardCompact, targetCompact)) return true;
+    return false;
+  }
+
+  // Pojedyncze słowo: sprawdź każde usłyszane słowo oraz połączony ciąg
+  for (const hw of heardWords) {
+    if (isSingleWordFuzzyMatch(hw, target)) return true;
+  }
+  const heardCompact = heard.replace(/\s+/g, "");
+  if (heardWords.length > 1 && isSingleWordFuzzyMatch(heardCompact, target)) return true;
+
   return false;
 }
 
 // ------------------------------------------------------------------------
-// KUCHNIA PANKEJKÓW (5 ETAPÓW + 1 KLIK NA KAŻDY DODATEK W DEKORACJI)
+// KUCHNIA PANKEJKÓW (5 ETAPÓW + BLOKADA MIX 3x + 1 KLIK NA KAŻDY DODATEK)
 // ------------------------------------------------------------------------
 const PANCAKE_BASE_INGREDIENTS = [
   { id: "flour",   en: "Flour",   pl: "Mąka",   icon: getCustomPancakeSvg("flour", 58),   smallIcon: getCustomPancakeSvg("flour", 28) },
@@ -176,7 +294,16 @@ const PANCAKE_TOPPING_FRUITS = [
   { id: "honey_top",  en: "Honey",      pl: "Miód",      icon: "🍯" }
 ];
 
+function stopPancakeSpeechRecSafely() {
+  if (window._pancakeSpeechRec) {
+    try { window._pancakeSpeechRec.onresult = null; window._pancakeSpeechRec.onend = null; window._pancakeSpeechRec.onerror = null; } catch (e) {}
+    try { window._pancakeSpeechRec.abort(); } catch (e) {}
+    window._pancakeSpeechRec = null;
+  }
+}
+
 function startPancakeCookingGame(lesson) {
+  stopPancakeSpeechRecSafely();
   cancelAllSpeechAndTimers();
   state.currentLessonId = "pancakes_cooking";
   state.lastPlayedLessonId = "pancakes_cooking";
@@ -185,7 +312,8 @@ function startPancakeCookingGame(lesson) {
   state.pancakeState = {
     stage: "bakery_shop", shopIdx: 0, boughtItems: [],
     addOrder: shuffleArray(PANCAKE_BASE_INGREDIENTS),
-    addIdx: 0, addedIds: [], addedItems: [], _addingLock: false, mixClicks: 0,
+    addIdx: 0, addedIds: [], addedItems: [], _addingLock: false,
+    mixClicks: 0, _mixLock: false, _fryLock: false,
     addedToppings: [], addedToppingIds: [], selectedFruitForVoice: PANCAKE_TOPPING_FRUITS[0].id
   };
   renderPancakeCookingStage(lesson);
@@ -291,20 +419,28 @@ function renderPancakeCookingStage(lesson, skipIntroSpeech = false) {
   }
 
   if (ps.stage === "bowl_mix") {
-    const isMixed = ps.mixClicks >= 3;
+    const isMixed = ps.mixClicks >= 3 && !ps._mixLock;
     mc.innerHTML = `
       ${renderTopGameBar(activeLesson)}
       <div class="bg-white rounded-3xl shadow-xl border-4 border-purple-400 p-5 text-center max-w-2xl mx-auto">
         <div class="text-xs font-extrabold text-purple-700 uppercase mb-1">🥄🍳 Etap 3/5: Mieszamy i smażymy pankejki!</div>
         <div class="bg-purple-50 p-3.5 rounded-2xl border-2 border-purple-200 mb-4 flex items-center justify-between">
           <button onclick="speakSequence([{lang:'en',text:'${isMixed ? 'Fry the pancakes!' : 'Mix! Mix the ingredients!'}'}])" class="kid-card w-12 h-12 rounded-2xl bg-purple-600 text-white text-2xl shadow flex items-center justify-center">🔊</button>
-          <div class="flex-1"><div class="text-xl md:text-2xl font-extrabold text-slate-900">${isMixed ? '"Pancakes! Fry the pancakes!"' : '"Mix! Mix the ingredients!"'}</div><div class="text-xs font-bold text-slate-600">${isMixed ? "Ciasto gotowe! Kliknij patelnię, aby usmażyć pankejksy!" : `Kliknij miskę 3 razy, aby wymieszać składniki (${ps.mixClicks}/3)!`}</div></div>
+          <div class="flex-1"><div class="text-xl md:text-2xl font-extrabold text-slate-900">${isMixed ? '"Pancakes! Fry the pancakes!"' : '"Mix! Mix the ingredients!"'}</div><div class="text-xs font-bold text-slate-600">${isMixed ? "Ciasto gotowe! Kliknij patelnię, aby usmażyć pankejki!" : `Kliknij miskę 3 razy, aby wymieszać składniki (${Math.min(3, ps.mixClicks)}/3)!`}</div></div>
         </div>
-        ${!isMixed ? `<div onclick="clickMixBowl()" class="kid-card cursor-pointer w-52 h-40 mx-auto rounded-b-full bg-gradient-to-b from-yellow-100 to-amber-300 border-4 border-amber-500 shadow-xl flex flex-col items-center justify-center relative"><div class="text-5xl mb-1">🥄🥣</div><div class="font-extrabold text-sm text-amber-950">Kliknij, aby mieszać! (${ps.mixClicks}/3)</div></div>` : `<div onclick="fryPancakesOnPan()" class="kid-card cursor-pointer w-56 h-44 mx-auto rounded-3xl bg-gradient-to-b from-slate-700 to-slate-900 border-4 border-amber-400 shadow-xl flex flex-col items-center justify-center text-white"><div class="text-6xl mb-1 float-anim">🍳🥞</div><div class="font-extrabold text-base text-amber-300">Usmaż Pankejksy! 🔥</div></div>`}
+        ${!isMixed
+          ? `<button id="pancakeMixBowlBtn" type="button" onclick="clickMixBowl()" ${ps.mixClicks >= 3 || ps._mixLock ? "disabled" : ""} class="${ps.mixClicks >= 3 || ps._mixLock ? 'opacity-80 cursor-not-allowed' : 'kid-card cursor-pointer'} w-52 h-40 mx-auto rounded-b-full bg-gradient-to-b from-yellow-100 to-amber-300 border-4 border-amber-500 shadow-xl flex flex-col items-center justify-center relative">
+               <div class="text-5xl mb-1">${ps.mixClicks >= 3 ? "✨🥣✨" : "🥄🥣"}</div>
+               <div class="font-extrabold text-sm text-amber-950">${ps.mixClicks >= 3 ? "Wymieszane! (3/3)" : `Kliknij, aby mieszać! (${ps.mixClicks}/3)`}</div>
+             </button>`
+          : `<button type="button" onclick="fryPancakesOnPan()" class="kid-card cursor-pointer w-56 h-44 mx-auto rounded-3xl bg-gradient-to-b from-slate-700 to-slate-900 border-4 border-amber-400 shadow-xl flex flex-col items-center justify-center text-white">
+               <div class="text-6xl mb-1 float-anim">🍳🥞</div>
+               <div class="font-extrabold text-base text-amber-300">Usmaż pankejki! 🔥</div>
+             </button>`}
       </div>
     `;
     if (!skipIntroSpeech) {
-      speakSequence([{ lang: "en", text: isMixed ? "Pancakes!" : "Mix!" }, { lang: "pl", text: isMixed ? "Ciasto wymieszane! Kliknij patelnię, aby usmażyć pankejksy!" : "Mieszamy! Kliknij trzy razy w miskę!" }]);
+      speakSequence([{ lang: "en", text: isMixed ? "Pancakes!" : "Mix!" }, { lang: "pl", text: isMixed ? "Ciasto wymieszane! Kliknij patelnię, aby usmażyć pankejki!" : "Mieszamy! Kliknij trzy razy w miskę!" }]);
     }
     return;
   }
@@ -321,15 +457,18 @@ function renderPancakeCookingStage(lesson, skipIntroSpeech = false) {
     const toppingsHtml = ps.addedToppings.length
       ? ps.addedToppings.map(ic => `<span class="text-3xl pop-correct">${ic}</span>`).join(" ")
       : `<span class="text-xs text-slate-400">Dodaj ulubione owoce na górę (każdy po 1 razie)!</span>`;
+    const toppingsCountLabel = typeof plCount === "function"
+      ? `${ps.addedToppings.length}/${PANCAKE_TOPPING_FRUITS.length} (${plCount(ps.addedToppings.length, "dodatek", "dodatki", "dodatków")})`
+      : `${ps.addedToppings.length}/${PANCAKE_TOPPING_FRUITS.length}`;
 
     mc.innerHTML = `
       ${renderTopGameBar(activeLesson)}
       <div class="bg-white rounded-3xl shadow-xl border-4 border-pink-400 p-4 md:p-6 text-center max-w-3xl mx-auto">
-        <div class="text-xs font-extrabold text-pink-700 uppercase mb-1">🍓🍌 Etap 4/5: Dekorujemy Pankejksy!</div>
+        <div class="text-xs font-extrabold text-pink-700 uppercase mb-1">🍓🍌 Etap 4/5: Dekorujemy pankejki!</div>
         <div class="my-3 p-4 rounded-3xl bg-gradient-to-b from-amber-50 to-orange-50 border-3 border-amber-300 max-w-md mx-auto shadow-inner">
           <div class="flex justify-center flex-wrap gap-1 min-h-[38px] mb-1">${toppingsHtml}</div>
           <div class="text-7xl drop-shadow-md">🥞</div>
-          <div class="text-xs font-extrabold text-amber-900 mt-1">Twoje Pankejksy (${ps.addedToppings.length}/${PANCAKE_TOPPING_FRUITS.length} dodatków)</div>
+          <div class="text-xs font-extrabold text-amber-900 mt-1">Twoje pankejki: ${toppingsCountLabel}</div>
         </div>
         <div id="pancakeFruitStatus" class="min-h-[34px] font-extrabold text-sm text-rose-800 mb-2 flex items-center justify-center"></div>
         ${isIgor ? `
@@ -380,11 +519,11 @@ function renderPancakeCookingStage(lesson, skipIntroSpeech = false) {
             </div>
           `}
         `}
-        <button onclick="goToFeedPetWithPancakes()" class="kid-card w-full max-w-md py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-lg">🍽️ Gotowe! Podaj Pankejksy Zwierzakowi ➔</button>
+        <button onclick="goToFeedPetWithPancakes()" class="kid-card w-full max-w-md py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-base shadow-lg">🍽️ Gotowe! Podaj pankejki zwierzakowi ➔</button>
       </div>
     `;
     if (!skipIntroSpeech) {
-      speakSequence([{ lang: "pl", text: isIgor ? "Pankejksy usmażone! Kliknij owoce, które chcesz położyć na górze!" : "Pankejksy usmażone! Wybierz owoc i powiedz jego nazwę po angielsku do mikrofonu!" }]);
+      speakSequence([{ lang: "pl", text: isIgor ? "Pankejki usmażone! Kliknij owoce, które chcesz położyć na górze!" : "Pankejki usmażone! Wybierz owoc i powiedz jego nazwę po angielsku do mikrofonu!" }]);
     }
     return;
   }
@@ -398,7 +537,7 @@ function renderPancakeCookingStage(lesson, skipIntroSpeech = false) {
       <div class="bg-white rounded-3xl shadow-xl border-4 border-emerald-400 p-6 text-center max-w-2xl mx-auto">
         <div class="text-xs font-extrabold text-emerald-700 uppercase mb-2">🐾 Etap 5/5: Czas na poczęstunek!</div>
         <div class="text-7xl my-2 float-anim">${petIcon}</div>
-        <div class="bg-emerald-50 p-3.5 rounded-2xl border-2 border-emerald-300 mb-4"><div class="text-lg md:text-2xl font-extrabold text-emerald-950">${petNamePl} mówi: "I'm hungry! Please give me pancakes!"</div><div class="text-xs font-bold text-slate-600 mt-0.5">Jestem głodny! Poproszę pankejksy!</div></div>
+        <div class="bg-emerald-50 p-3.5 rounded-2xl border-2 border-emerald-300 mb-4"><div class="text-lg md:text-2xl font-extrabold text-emerald-950">${petNamePl} mówi: "I'm hungry! Please give me pancakes!"</div><div class="text-xs font-bold text-slate-600 mt-0.5">Jestem głodny! Poproszę pankejki!</div></div>
         <div onclick="servePancakesToPet()" class="kid-card cursor-pointer p-4 rounded-3xl bg-amber-50 hover:bg-amber-100 border-4 border-amber-400 max-w-xs mx-auto shadow-lg"><div class="flex justify-center flex-wrap gap-1 mb-1">${ps.addedToppings.map(ic => `<span class="text-2xl">${ic}</span>`).join("")}</div><div class="text-6xl">🥞</div><div class="mt-2 py-2 px-4 rounded-xl bg-emerald-600 text-white font-extrabold text-sm">🍽️ Podaj i powiedz: "Thank you! Goodbye!"</div></div>
       </div>
     `;
@@ -456,6 +595,8 @@ function addIngredientToBowl(ingId) {
         { lang: "pl", text: `Super! Dodano ${chosen.pl.toLowerCase()}. Wszystkie składniki są już w misce! Teraz czas na mieszanie!` }
       ], () => {
         ps.stage = "bowl_mix";
+        ps.mixClicks = 0;
+        ps._mixLock = false;
         renderPancakeCookingStage();
       });
     } else {
@@ -475,23 +616,40 @@ function addIngredientToBowl(ingId) {
 
 function clickMixBowl() {
   const ps = state.pancakeState;
+  if (!ps || ps.stage !== "bowl_mix" || ps.mixClicks >= 3 || ps._mixLock) return;
   ps.mixClicks++;
   playEffect("beep");
+
   if (ps.mixClicks >= 3) {
+    ps._mixLock = true;
     playEffect("success");
-    speakSequence([{ lang: "en", text: "Mix, mix, mix!" }], () => renderPancakeCookingStage());
+    renderPancakeCookingStage(null, true);
+
+    let movedToPan = false;
+    const showPan = () => {
+      if (movedToPan || !state.pancakeState || state.pancakeState !== ps) return;
+      movedToPan = true;
+      ps._mixLock = false;
+      renderPancakeCookingStage();
+    };
+    speakSequence([{ lang: "en", text: "Mix, mix, mix!" }], showPan);
+    setTimeout(showPan, 3500);
   } else {
     renderPancakeCookingStage(null, true);
   }
 }
 
 function fryPancakesOnPan() {
+  const ps = state.pancakeState;
+  if (!ps || ps._fryLock) return;
+  ps._fryLock = true;
   playEffect("fanfare");
-  state.pancakeState.stage = "decorate_fruits";
+  ps.stage = "decorate_fruits";
   renderPancakeCookingStage();
 }
 
 function igorClickFruitTopping(fruitId) {
+  stopPancakeSpeechRecSafely();
   const f = addPancakeToppingOnce(fruitId);
   if (!f) return;
   playEffect("success");
@@ -500,6 +658,7 @@ function igorClickFruitTopping(fruitId) {
 }
 
 function selectFruitForHubertVoice(fruitId) {
+  stopPancakeSpeechRecSafely();
   const ps = state.pancakeState;
   if (!ps || (ps.addedToppingIds || []).includes(fruitId)) return;
   ps.selectedFruitForVoice = fruitId;
@@ -508,11 +667,15 @@ function selectFruitForHubertVoice(fruitId) {
 }
 
 function speakSelectedFruitHint() {
+  stopPancakeSpeechRecSafely();
+  const stBox = document.getElementById("pancakeFruitStatus");
+  if (stBox) stBox.innerHTML = "";
   const f = PANCAKE_TOPPING_FRUITS.find(x => x.id === state.pancakeState.selectedFruitForVoice);
   if (f) speakSequence([{ lang: "pl", text: "Powiedz:" }, { lang: "en", text: f.en }]);
 }
 
 function parentApprovePancakeFruit() {
+  stopPancakeSpeechRecSafely();
   const f = addPancakeToppingOnce(state.pancakeState.selectedFruitForVoice);
   if (!f) return;
   playEffect("success");
@@ -526,7 +689,9 @@ function voiceAddFruitTopping(fruitId) {
   const f = PANCAKE_TOPPING_FRUITS.find(x => x.id === fruitId);
   if (!f) return;
 
-  cancelAllSpeechAndTimers(); playEffect("beep");
+  stopPancakeSpeechRecSafely();
+  cancelAllSpeechAndTimers();
+  playEffect("beep");
   const stBox = document.getElementById("pancakeFruitStatus");
   if (stBox) stBox.innerHTML = `🎙️ MÓW TERAZ PO ANGIELSKU: <strong>"${f.en}"</strong> (lub "Add ${f.en.toLowerCase()}")!`;
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -534,7 +699,11 @@ function voiceAddFruitTopping(fruitId) {
   let handled = false, lastHeard = "";
   setTimeout(() => {
     try {
-      const rec = new SpeechRec(); rec.lang = "en-US"; rec.interimResults = true; rec.maxAlternatives = 5;
+      const rec = new SpeechRec();
+      window._pancakeSpeechRec = rec;
+      rec.lang = "en-US";
+      rec.interimResults = true;
+      rec.maxAlternatives = 10;
       rec.onresult = (e) => {
         if (handled) return;
         for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -542,7 +711,8 @@ function voiceAddFruitTopping(fruitId) {
             const alt = e.results[i][a].transcript.trim();
             if (alt) lastHeard = alt;
             if (isSpeechMatchForWord(alt, f.en)) {
-              handled = true; try { rec.stop(); } catch (err) {}
+              handled = true;
+              stopPancakeSpeechRecSafely();
               const added = addPancakeToppingOnce(f.id);
               if (!added) return;
               playEffect("success");
@@ -555,13 +725,17 @@ function voiceAddFruitTopping(fruitId) {
           }
         }
       };
-      rec.onend = () => { if (!handled && stBox) stBox.innerHTML = lastHeard ? `🎧 Usłyszałem: "${lastHeard}". Spróbuj jeszcze raz lub kliknij 🔒 Zalicz (Tata)!` : `🎧 Nie usłyszałem "${f.en}". Spróbuj jeszcze raz lub kliknij 🔒 Zalicz (Tata)!`; };
-      rec.start(); setTimeout(() => { if (!handled) { handled = true; try { rec.stop(); } catch (err) {} } }, 6500);
+      rec.onend = () => {
+        window._pancakeSpeechRec = null;
+        if (!handled && stBox) stBox.innerHTML = lastHeard ? `🎧 Usłyszałem: "${lastHeard}". Spróbuj jeszcze raz lub kliknij 🔒 Zalicz (Tata)!` : `🎧 Nie usłyszałem "${f.en}". Spróbuj jeszcze raz lub kliknij 🔒 Zalicz (Tata)!`;
+      };
+      rec.start();
+      setTimeout(() => { if (!handled) { try { rec.stop(); } catch (err) {} } }, 6500);
     } catch (err) {}
   }, 160);
 }
 
-function goToFeedPetWithPancakes() { playEffect("beep"); state.pancakeState.stage = "feed_pet"; renderPancakeCookingStage(); }
+function goToFeedPetWithPancakes() { stopPancakeSpeechRecSafely(); playEffect("beep"); state.pancakeState.stage = "feed_pet"; renderPancakeCookingStage(); }
 
 function servePancakesToPet() {
   const profKey = getActiveProfileKey(), p = ensurePlayerStructure(state.stats[profKey]), petId = p.avatar && p.avatar.pet;
@@ -574,9 +748,9 @@ function servePancakesToPet() {
   checkAndUnlockAchievements(profKey); saveCloudData(); if (typeof updateHeaderUI === "function") updateHeaderUI(); playEffect("fanfare");
   const mc = document.getElementById("mainContainer");
   if (mc) {
-    mc.innerHTML = `<div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 p-6 text-center max-w-xl mx-auto"><div class="text-6xl mb-2">🥞🎉🏆</div><h2 class="text-3xl font-extrabold text-amber-950 mb-2">Yummy! Thank you! Goodbye!</h2><p class="text-slate-700 font-bold mb-4">Pankejksy zjedzone ze smakiem! Zdobywasz <strong>+5 ⭐</strong> oraz Puchar Mistrza Kuchni${petId ? " + punkt przyjaźni dla Twojego zwierzaka" : ""}!</p><div class="flex flex-col gap-2.5"><button onclick="startPancakeCookingGame()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow">🔄 Zagraj jeszcze raz</button><button onclick="startNextSequentialLesson()" class="kid-card w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-base shadow">⏭️ Następna lekcja</button><button onclick="showLessonMenu()" class="kid-card w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-base shadow">🏠 Wróć do Lekcji</button></div></div>`;
+    mc.innerHTML = `<div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 p-6 text-center max-w-xl mx-auto"><div class="text-6xl mb-2">🥞🎉🏆</div><h2 class="text-3xl font-extrabold text-amber-950 mb-2">Yummy! Thank you! Goodbye!</h2><p class="text-slate-700 font-bold mb-4">Pankejki zjedzone ze smakiem! Zdobywasz <strong>+5 ⭐</strong> oraz Puchar Mistrza Kuchni${petId ? " + punkt przyjaźni dla Twojego zwierzaka" : ""}!</p><div class="flex flex-col gap-2.5"><button onclick="startPancakeCookingGame()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow">🔄 Zagraj jeszcze raz</button><button onclick="startNextSequentialLesson()" class="kid-card w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-base shadow">⏭️ Następna lekcja</button><button onclick="showLessonMenu()" class="kid-card w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-base shadow">🏠 Wróć do Lekcji</button></div></div>`;
   }
-  speakSequence([{ lang: "en", text: "Yummy pancakes! Thank you! Goodbye!" }, { lang: "pl", text: "Brawo! Upiekłeś pyszne pankejksy i zdobywasz pięć złotych gwiazdek!" }]);
+  speakSequence([{ lang: "en", text: "Yummy pancakes! Thank you! Goodbye!" }, { lang: "pl", text: "Brawo! Upiekłeś pyszne pankejki i zdobywasz pięć złotych gwiazdek!" }]);
 }
 
 // ------------------------------------------------------------------------
@@ -599,7 +773,7 @@ function renderLettersGame(lesson) {
     ? `<div class="flex flex-wrap justify-center gap-1.5 my-3"><div class="w-12 h-14 md:w-14 md:h-16 rounded-2xl border-4 ${state.letterBuilt ? 'border-emerald-500 bg-emerald-50' : 'border-purple-500 bg-purple-50'} flex items-center justify-center text-2xl md:text-3xl font-extrabold shadow">${state.letterBuilt ? `<span class="text-emerald-700">${state.letterBuilt}</span>` : `<span class="text-purple-600 animate-pulse">?</span>`}</div>${rawWord.slice(1).split("").map(ch => `<div class="w-12 h-14 md:w-14 md:h-16 rounded-2xl border-2 ${state.letterBuilt ? 'border-emerald-400 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-slate-100 text-slate-700'} flex items-center justify-center text-2xl md:text-3xl font-extrabold">${ch}</div>`).join("")}</div>`
     : `<div class="flex flex-wrap justify-center gap-1.5 my-3">${rawWord.split("").map((ch, idx) => ch === " " ? `<div class="w-6 h-14"></div>` : `<div class="w-11 h-14 md:w-13 md:h-16 rounded-2xl border-4 ${idx < state.letterBuilt.length ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : idx === state.letterBuilt.length ? 'border-purple-500 bg-purple-50 text-purple-400 animate-pulse' : 'border-slate-300 bg-slate-50 text-slate-300'} flex items-center justify-center text-2xl md:text-3xl font-extrabold shadow-sm">${idx < state.letterBuilt.length ? rawWord[idx] : '_'}</div>`).join("")}</div>`;
 
-  mc.innerHTML = `${renderTopGameBar(lesson)}<div class="bg-white rounded-3xl shadow-xl border-4 border-purple-400 p-4 md:p-6 text-center max-w-2xl mx-auto w-full"><div class="text-xs font-extrabold text-purple-700 uppercase mb-1">🧩 Układanka Literkowa (${isIgor ? 'Wskaż brakującą pierwszą literę (4 opcje)' : 'Posłuchaj i ułóż słowo'})</div><div class="flex items-center justify-center gap-4 my-2"><button onclick="speakSequence([{lang:'en',text:'${q.en.replace(/'/g,"\\'")}'}])" class="kid-card w-14 h-14 rounded-2xl bg-purple-600 text-white text-3xl shadow flex items-center justify-center">🔊</button><div class="text-6xl md:text-7xl float-anim drop-shadow-sm">${q.icon || '⭐'}</div><div class="text-left"><div class="text-xl md:text-2xl font-extrabold text-slate-800">${q.pl}</div><div class="text-xs font-bold text-purple-600">Kliknij 🔊 aby usłyszeć po angielsku</div></div></div>${slotsHtml}<div id="feedbackBanner" class="min-h-[30px] font-bold text-sm mb-2 flex items-center justify-center"></div><div class="flex flex-wrap justify-center gap-2.5 mt-2">${state.letterPool.map((tile, idx) => `<button id="letTile_${idx}" onclick="pickLetterTile(${idx})" ${tile.used ? 'disabled' : ''} class="kid-card w-14 h-14 md:w-16 md:h-16 rounded-2xl border-4 ${tile.used ? 'border-slate-200 bg-slate-100 text-slate-300 opacity-40 cursor-not-allowed' : 'border-purple-400 bg-white hover:bg-purple-50 text-purple-950 shadow-md'} font-extrabold text-2xl md:text-3xl">${tile.char}</button>`).join("")}</div></div>`;
+  mc.innerHTML = `${renderTopGameBar(lesson)}<div class="bg-white rounded-3xl shadow-xl border-4 border-purple-400 p-4 md:p-6 text-center max-w-2xl mx-auto w-full"><div class="text-xs font-extrabold text-purple-700 uppercase mb-1">🧩 Układanka Literkowa (${isIgor ? 'Wskaż brakującą pierwszą literę (4 opcje)' : 'Posłuchaj i ułóż słowo'})</div><div class="flex items-center justify-center gap-4 my-2"><button onclick="speakSequence([{lang:'en',text:'${q.en.replace(/'/g,"\\'")}'}])" class="kid-card w-14 h-14 rounded-2xl bg-purple-600 text-white text-3xl shadow flex items-center justify-center">🔊</button><div class="text-6xl md:text-7xl float-anim drop-shadow-sm">${q.icon || '⭐'}</div><div class="text-left"><div class="text-xl md:text-2xl font-extrabold text-slate-800">${q.pl}</div><div class="text-xs font-bold text-purple-600">Kliknij 🔊, aby usłyszeć po angielsku</div></div></div>${slotsHtml}<div id="feedbackBanner" class="min-h-[30px] font-bold text-sm mb-2 flex items-center justify-center"></div><div class="flex flex-wrap justify-center gap-2.5 mt-2">${state.letterPool.map((tile, idx) => `<button id="letTile_${idx}" onclick="pickLetterTile(${idx})" ${tile.used ? 'disabled' : ''} class="kid-card w-14 h-14 md:w-16 md:h-16 rounded-2xl border-4 ${tile.used ? 'border-slate-200 bg-slate-100 text-slate-300 opacity-40 cursor-not-allowed' : 'border-purple-400 bg-white hover:bg-purple-50 text-purple-950 shadow-md'} font-extrabold text-2xl md:text-3xl">${tile.char}</button>`).join("")}</div></div>`;
   if (state.letterBuilt.length === 0 && state.currentQuestionMistakes === 0) {
     if (typeof lockQuestionInputBriefly === "function") lockQuestionInputBriefly(650);
     speakSequence([{ lang: "pl", text: isIgor ? `Posłuchaj i wskaż pierwszą literę słowa:` : `Posłuchaj i ułóż z liter słowo:` }, { lang: "en", text: q.en }]);
@@ -638,7 +812,8 @@ function pickLetterTile(poolIdx) {
 // GRA MEMORY
 // ------------------------------------------------------------------------
 function startMemoryGame() {
-  cancelAllSpeechAndTimers(); state.currentLessonId = "memory_game"; state.isExamMode = false; state.isHardWordsMode = false; state.isCoopDragonMode = false;
+  cancelAllSpeechAndTimers(); state.currentLessonId = "memory_game"; state.isExamMode = false; state.isHardWordsMode = false;
+  state.isCoopDragonMode = false; state.isSoloDragonMode = false; state.isRobotBossMode = false;
   state.isRematchPhase = false; state.rematchQueue = []; state.roundCombo = 0; state.roundBonusStars = 0;
   const isAdvanced = !isEffectiveIgorMode(), numPairs = isAdvanced ? 8 : 6;
   let pool = [];
@@ -684,39 +859,74 @@ function flipMemoryCard(idx) {
 }
 
 // ------------------------------------------------------------------------
-// STUDIO WYMOWY (Z NAPRAWIONYM PRZESKAKIWANIEM W WALCE ZE SMOKIEM)
+// STUDIO WYMOWY (SMOK SOLO + SMOK WE DWÓCH + ROBOT + IGOR + STOP PRZY GŁOŚNIKU)
 // ------------------------------------------------------------------------
 function stopActiveSpeechRecSafely() {
   if (window._activeSpeechRec) {
+    try {
+      window._activeSpeechRec.onresult = null;
+      window._activeSpeechRec.onend = null;
+      window._activeSpeechRec.onerror = null;
+    } catch (e) {}
     try { window._activeSpeechRec.abort(); } catch (e) {}
     window._activeSpeechRec = null;
   }
+  stopPancakeSpeechRecSafely();
+}
+
+function listenMicPromptSafely(enText) {
+  stopActiveSpeechRecSafely();
+  const box = document.getElementById("micStatusBox");
+  if (box && !state.answeredCurrent) {
+    box.className = "p-4 rounded-3xl bg-sky-50 border-2 border-sky-300 font-bold text-sm text-sky-900 mb-5 flex flex-col items-center justify-center gap-1 text-center";
+    box.innerHTML = `🔊 Najpierw posłuchaj wymowy (mikrofon wyłączony), a potem kliknij <strong>🎤 Mów!</strong>`;
+  }
+  speakSequence([{ lang: "en", text: enText }]);
+}
+
+function getActiveMicSpeakerInfo() {
+  const isCoop = typeof isCoopBrothersMode === "function" ? isCoopBrothersMode() : Boolean(state.isCoopDragonMode || state.isRobotBossMode);
+  if (isCoop) {
+    const key = state.duelTurn === "igor" ? "igor" : "hubert";
+    return { key, name: key === "igor" ? "Igor" : "Hubert", nameUpper: key === "igor" ? "IGORA" : "HUBERTA" };
+  }
+  const key = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
+  const name = key === "hubert" ? "Hubert" : (key === "tata" ? (state.tataPreviewAsIgor ? "Igor" : "Hubert") : "Igor");
+  return { key, name, nameUpper: name === "Igor" ? "IGORA" : "HUBERTA" };
 }
 
 function renderMicGame(lesson) {
   stopActiveSpeechRecSafely();
   const q = state.roundQuestions[state.roundIndex];
-  const isAdvanced = !isEffectiveIgorMode();
-  const isDragonMic = state.isCoopDragonMode && state.duelTurn === "hubert" && q._dragonMicQuestion;
-  const isTranslation = isAdvanced && !isDragonMic && (state.roundIndex % 2 === 1);
+  const isIgor = isEffectiveIgorMode();
+  const isBossMode = typeof isAnyBossBattleMode === "function" ? isAnyBossBattleMode() : Boolean(state.isCoopDragonMode);
+  const isBossMic = isBossMode && Boolean(q._dragonMicQuestion);
+  const isTranslation = !isIgor && !isBossMic && !q._inlineMicQuestion && (state.roundIndex % 2 === 1);
   window._micTranslationMode = isTranslation;
 
+  const speaker = getActiveMicSpeakerInfo();
   const mc = document.getElementById("mainContainer");
   if (!mc) return;
 
   const triesCount = q._dragonMicTries || 0;
-  const badgeTitle = isDragonMic
-    ? `🐉🎤 ATAK GŁOSOWY HUBERTA NA SMOKA! (<span id="dragonMicTriesBadge">Próba: ${triesCount + 1}</span>)`
-    : "🎤 Studio Wymowy";
+  let badgeTitle = "🎤 Studio Wymowy";
+  if (isBossMic) {
+    badgeTitle = state.isRobotBossMode
+      ? `🤖🎤 ATAK GŁOSOWY ${speaker.nameUpper} NA POTĘŻNEGO ROBOTA! (<span id="dragonMicTriesBadge">Próba: ${triesCount + 1}</span>)`
+      : `🐉🎤 ATAK GŁOSOWY ${speaker.nameUpper} NA SMOKA! (<span id="dragonMicTriesBadge">Próba: ${triesCount + 1}</span>)`;
+  } else if (q._inlineMicQuestion) {
+    badgeTitle = `🎤 Zadanie z mikrofonem dla ${speaker.nameUpper}!`;
+  }
+
   const displayTitle = isTranslation ? `<span class="text-slate-500 font-normal">Jak powiesz: </span>"${q.pl}"?` : `"${q.en}"`;
   const subTitle = isTranslation ? `<span class="text-rose-600">Nie podglądaj! Przetłumacz i wymów.</span>` : `${q.pl} ${q.phonetic ? '[' + q.phonetic + ']' : ''}`;
 
-  const initialBoxClass = (isDragonMic && triesCount >= 5)
+  const initialBoxClass = (isBossMic && triesCount >= 5)
     ? "p-4 rounded-3xl bg-amber-100 border-4 border-amber-500 font-extrabold text-sm text-amber-950 mb-5 flex flex-col items-center justify-center gap-2 text-center"
     : "p-4 rounded-3xl bg-slate-50 border-2 border-slate-200 font-bold text-sm text-slate-700 mb-5 flex flex-col items-center justify-center gap-2 text-center";
 
-  const initialBoxHtml = (isDragonMic && triesCount >= 5)
-    ? `👨‍💻 Tato, posłuchaj Huberta! Jeśli powiedział dobrze, kliknij zielony przycisk <strong>🔒 Zalicz (Tata)</strong>!`
+  const initialBoxHtml = (isBossMic && triesCount >= 5)
+    ? `👨‍💻 Tato, posłuchaj ${speaker.name === "Igor" ? "Igora" : "Huberta"}! Jeśli powiedział dobrze, kliknij zielony przycisk <strong>🔒 Zalicz (Tata)</strong>!`
     : `<div>1. Kliknij 🔊 Posłuchaj &nbsp;➔&nbsp; 2. Kliknij 🎤 Mów!</div>
        <div id="eqVisualizer" class="hidden items-end gap-1 h-10 my-1">
          <div class="w-1.5 bg-rose-500 rounded-full eq-bar-1"></div><div class="w-1.5 bg-rose-500 rounded-full eq-bar-2"></div>
@@ -724,7 +934,8 @@ function renderMicGame(lesson) {
          <div class="w-1.5 bg-rose-500 rounded-full eq-bar-5"></div>
        </div>`;
 
-  const dadBtnHighlight = (isDragonMic && triesCount >= 5) ? "tutorial-highlight" : "";
+  const dadBtnHighlight = (isBossMic && triesCount >= 5) ? "tutorial-highlight" : "";
+  const safeEnJs = (q.en || "").replace(/'/g, "\\'");
 
   mc.innerHTML = `
     ${renderTopGameBar(lesson)}
@@ -737,18 +948,20 @@ function renderMicGame(lesson) {
         ${initialBoxHtml}
       </div>
       <div class="flex flex-wrap justify-center gap-3">
-        <button onclick="speakSequence([{lang:'en',text:'${q.en.replace(/'/g,"\\'")}'}])" class="kid-card px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-base shadow">🔊 Posłuchaj</button>
+        <button onclick="listenMicPromptSafely('${safeEnJs}')" class="kid-card px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-base shadow">🔊 Posłuchaj</button>
         <button id="btnStartMic" onclick="startSpeechCheck()" class="kid-card px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-base shadow-lg">🎤 Mów!</button>
         <button id="btnParentMicApprove" onclick="requestParentMicApproval()" class="kid-card px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-emerald-950 font-bold text-sm shadow border-2 border-emerald-600 ${dadBtnHighlight}">🔒 Zalicz (Tata)</button>
       </div>
     </div>
   `;
-  if (isDragonMic) {
-    speakSequence([{ lang: "pl", text: "Uwaga Hubert! Specjalny atak głosowy na Smoka! Kliknij Mów i powiedz:" }, { lang: "en", text: q.en }]);
+
+  if (isBossMic) {
+    const enemyGen = state.isRobotBossMode ? "Potężnego Robota" : "Smoka";
+    speakSequence([{ lang: "pl", text: `Uwaga ${speaker.name}! Specjalny atak głosowy na ${enemyGen}! Kliknij Mów i powiedz:` }, { lang: "en", text: q.en }]);
   } else if (isTranslation) {
     speakSequence([{ lang: "pl", text: `Powiedz głośno po angielsku: ${q.pl}!` }]);
   } else {
-    speakSequence([{ lang: "pl", text: "Posłuchaj i powtórz:" }, { lang: "en", text: q.en }]);
+    speakSequence([{ lang: "pl", text: "Posłuchaj, kliknij Mów i powtórz:" }, { lang: "en", text: q.en }]);
   }
 }
 
@@ -760,7 +973,9 @@ function startSpeechCheck() {
 
   const q = state.roundQuestions[state.roundIndex];
   const box = document.getElementById("micStatusBox");
-  const isDragonMic = state.isCoopDragonMode && state.duelTurn === "hubert" && q._dragonMicQuestion;
+  const isBossMode = typeof isAnyBossBattleMode === "function" ? isAnyBossBattleMode() : Boolean(state.isCoopDragonMode);
+  const isBossMic = isBossMode && Boolean(q._dragonMicQuestion);
+  const speaker = getActiveMicSpeakerInfo();
 
   if (box) {
     box.className = "p-4 rounded-3xl bg-emerald-100 border-4 border-emerald-500 font-extrabold text-base text-emerald-950 mb-5 flex flex-col items-center justify-center gap-2 text-center";
@@ -785,7 +1000,7 @@ function startSpeechCheck() {
       rec.lang = "en-US";
       rec.interimResults = true;
       rec.continuous = false;
-      rec.maxAlternatives = 5;
+      rec.maxAlternatives = 10;
 
       rec.onresult = (e) => {
         if (handled || state.answeredCurrent) return;
@@ -808,7 +1023,7 @@ function startSpeechCheck() {
         if (handled || state.answeredCurrent) return;
         handled = true;
 
-        if (isDragonMic) {
+        if (isBossMic) {
           q._dragonMicTries = (q._dragonMicTries || 0) + 1;
           const badgeEl = document.getElementById("dragonMicTriesBadge");
           if (badgeEl) badgeEl.textContent = `Próba: ${q._dragonMicTries + 1}`;
@@ -816,12 +1031,13 @@ function startSpeechCheck() {
           if (q._dragonMicTries >= 5) {
             const dadBtn = document.getElementById("btnParentMicApprove");
             if (dadBtn) dadBtn.classList.add("tutorial-highlight");
+            const kidGen = speaker.name === "Igor" ? "Igora" : "Huberta";
             if (box) {
               box.className = "p-4 rounded-3xl bg-amber-100 border-4 border-amber-500 font-extrabold text-sm text-amber-950 mb-5 text-center";
-              box.innerHTML = `👨‍💻 Tato, posłuchaj Huberta! Jeśli powiedział dobrze, kliknij zielony przycisk <strong>🔒 Zalicz (Tata)</strong>!<br><span class="text-xs font-bold text-slate-700">${finalHeard ? `(Mikrofon usłyszał: "${finalHeard}", szukamy: "${q.en}")` : `Możecie też spróbować ponownie klikając 🎤 Mów!`}</span>`;
+              box.innerHTML = `👨‍💻 Tato, posłuchaj ${kidGen}! Jeśli powiedział dobrze, kliknij zielony przycisk <strong>🔒 Zalicz (Tata)</strong>!<br><span class="text-xs font-bold text-slate-700">${finalHeard ? `(Mikrofon usłyszał: "${finalHeard}", szukamy: "${q.en}")` : `Możecie też spróbować ponownie, klikając 🎤 Mów!`}</span>`;
             }
             if (q._dragonMicTries === 5) {
-              speakSequence([{ lang: "pl", text: "Tato, posłuchaj proszę Huberta i jeśli powiedział dobrze, kliknij przycisk Zalicz!" }]);
+              speakSequence([{ lang: "pl", text: `Tato, posłuchaj proszę ${kidGen} i jeśli powiedział dobrze, kliknij przycisk Zalicz!` }]);
             }
             return;
           }
@@ -887,16 +1103,19 @@ function approveMicAnswer(msg) {
   stopActiveSpeechRecSafely();
 
   const q = state.roundQuestions[state.roundIndex];
+  const isBossMode = typeof isAnyBossBattleMode === "function" ? isAnyBossBattleMode() : Boolean(state.isCoopDragonMode);
   const isSandbox = typeof isBrothersTestSandbox === "function" && isBrothersTestSandbox();
-  const profKey = state.isCoopDragonMode
-    ? (isSandbox ? "tata" : "hubert")
+  const speaker = getActiveMicSpeakerInfo();
+
+  const profKey = (state.isCoopDragonMode || state.isRobotBossMode)
+    ? (isSandbox ? "tata" : speaker.key)
     : ((state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor");
 
   if (state.stats[profKey]) {
     state.stats[profKey].micCount = (state.stats[profKey].micCount || 0) + 1;
   }
 
-  if (!state.isCoopDragonMode && state.profile !== "duel" && typeof removeHardWordIfMastered === "function") {
+  if (!isBossMode && state.profile !== "duel" && typeof removeHardWordIfMastered === "function") {
     try { removeHardWordIfMastered(q); } catch (e) {}
   }
 
@@ -906,14 +1125,23 @@ function approveMicAnswer(msg) {
     box.innerHTML = `✅🌟 Brawo! ${msg} (${q.en} = ${q.pl})`;
   }
 
-  if (state.isCoopDragonMode) {
+  if (isBossMode) {
     state.dragonBattle.dragonHp = Math.max(0, state.dragonBattle.dragonHp - 1);
-    state.dragonBattle.statusText = `🎤⚔️ POTĘŻNY OKRZYK HUBERTA! Zadałeś Smokowi obrażenie głosem! (Smok ma ${state.dragonBattle.dragonHp} HP)`;
+    let attackSpeech = "Super! Zaatakujemy teraz smoka!";
+    if (state.isRobotBossMode) {
+      state.dragonBattle.statusText = `🎤⚡ POTĘŻNY OKRZYK ${speaker.nameUpper}! Zadano obrażenie Robotowi głosem! (Robot ma ${state.dragonBattle.dragonHp}/${state.dragonBattle.maxDragonHp} HP)`;
+      attackSpeech = "Super! Głosowy atak na Potężnego Robota!";
+    } else if (state.isSoloDragonMode) {
+      state.dragonBattle.statusText = `🎤⚔️ POTĘŻNY OKRZYK ${speaker.nameUpper}! Zadałeś Smokowi obrażenie głosem! (Smok ma ${state.dragonBattle.dragonHp}/${state.dragonBattle.maxDragonHp} HP)`;
+      attackSpeech = "Super! Atakujesz teraz smoka!";
+    } else {
+      state.dragonBattle.statusText = `🎤⚔️ POTĘŻNY OKRZYK ${speaker.nameUpper}! Zadałeś Smokowi obrażenie głosem! (Smok ma ${state.dragonBattle.dragonHp}/${state.dragonBattle.maxDragonHp} HP)`;
+    }
     try { awardCorrectAnswer(); } catch (e) {}
 
     setTimeout(() => {
       if (typeof playDragonAttackSequence === "function") {
-        playDragonAttackSequence("hit", "Super! Zaatakujemy teraz smoka!");
+        playDragonAttackSequence("hit", attackSpeech);
       } else {
         if (typeof triggerDragonBattleAnimation === "function") triggerDragonBattleAnimation("hit");
         setTimeout(() => advanceNextQuestion(true), 4650);
@@ -939,9 +1167,9 @@ function startPrepositionExplain(lesson) {
   mc.innerHTML = `${renderTopGameBar(lesson)}<div class="bg-white rounded-3xl shadow-xl border-4 border-sky-300 p-4 md:p-6 text-center max-w-2xl mx-auto w-full"><h2 class="text-2xl md:text-3xl font-extrabold text-slate-900 mb-4 tracking-wide">In, On, Under!</h2><div class="grid grid-cols-1 md:grid-cols-3 gap-3"><div id="exp_in" class="kid-card p-4 rounded-2xl bg-amber-50 border-2 border-amber-200"><div class="text-5xl mb-2 float-anim relative"><span class="absolute z-20 text-3xl left-4 bottom-2">🐱</span>📦</div><div class="font-extrabold text-xl">In</div><div class="text-sm font-bold text-slate-600">W (w środku)</div></div><div id="exp_on" class="kid-card p-4 rounded-2xl bg-sky-50 border-2 border-sky-200"><div class="text-5xl mb-2 float-anim relative"><span class="absolute z-20 text-3xl left-4 -top-3">🐱</span>📦</div><div class="font-extrabold text-xl">On</div><div class="text-sm font-bold text-slate-600">Na (na górze)</div></div><div id="exp_un" class="kid-card p-4 rounded-2xl bg-emerald-50 border-2 border-emerald-200"><div class="text-5xl mb-2 float-anim relative"><span class="absolute z-20 text-3xl left-4 -bottom-3">🐱</span>📦</div><div class="font-extrabold text-xl">Under</div><div class="text-sm font-bold text-slate-600">Pod (pod spodem)</div></div></div><div class="mt-5 border-t border-slate-100 pt-4 flex gap-2 justify-center"><button onclick="startLesson('prepositions','prep_choose_word')" class="px-5 py-2.5 rounded-2xl bg-sky-500 text-white font-bold">Start: Słówka</button><button onclick="startLesson('prepositions','prep_choose_pic')" class="px-5 py-2.5 rounded-2xl bg-emerald-500 text-white font-bold">Start: Obrazki</button></div></div>`;
   const hl = (id, on) => { const el = document.getElementById(id); if(el) el.classList.toggle("word-glow", on); };
   speakSequence([
-    { lang: "pl", text: "in znaczy w środku. na przykład kot w pudełku.", onStart: ()=>hl("exp_in",true), onEnd: ()=>hl("exp_in",false) },
-    { lang: "pl", text: "on znaczy na górze. na przykład kot na pudełku.", onStart: ()=>hl("exp_on",true), onEnd: ()=>hl("exp_on",false) },
-    { lang: "pl", text: "under znaczy pod spodem. na przykład kot pod pudełkiem.", onStart: ()=>hl("exp_un",true), onEnd: ()=>hl("exp_un",false) }
+    { lang: "pl", text: "In znaczy w środku. Na przykład kot w pudełku.", onStart: ()=>hl("exp_in",true), onEnd: ()=>hl("exp_in",false) },
+    { lang: "pl", text: "On znaczy na górze. Na przykład kot na pudełku.", onStart: ()=>hl("exp_on",true), onEnd: ()=>hl("exp_on",false) },
+    { lang: "pl", text: "Under znaczy pod spodem. Na przykład kot pod pudełkiem.", onStart: ()=>hl("exp_un",true), onEnd: ()=>hl("exp_un",false) }
   ]);
 }
 
@@ -951,7 +1179,7 @@ function renderPrepChooseWord(lesson) {
   const bObj = { box: "📦", bag: "🎒", table: "🪑", chair: "🪑", basket: "🧺", bed: "🛏️", tree: "🌳" }, mc = document.getElementById("mainContainer"); if (!mc) return;
   mc.innerHTML = `${renderTopGameBar(lesson)}<div class="bg-white rounded-3xl shadow-xl border-4 border-sky-300 p-4 md:p-6 text-center"><div id="feedbackBanner" class="min-h-[34px] font-bold text-base mb-2"></div><div class="relative text-7xl md:text-9xl mb-8 float-anim mt-4 mx-auto w-32 md:w-48 flex items-center justify-center">${bObj[q.container] || "📦"} ${emojiHtml}</div><h2 class="text-xl md:text-2xl font-extrabold text-slate-800 mb-6">Wybierz słowo:</h2><div class="flex justify-center gap-3">${choices.map(c => `<button id="pBtn_${c}" onclick="checkPrepWord('${c}')" class="kid-card px-6 py-4 rounded-2xl border-4 border-slate-200 bg-slate-50 hover:bg-sky-50 font-extrabold text-2xl shadow w-32 uppercase tracking-wider">${c}</button>`).join("")}</div></div>`;
   if (typeof lockQuestionInputBriefly === "function") lockQuestionInputBriefly(650);
-  speakSequence([{ lang: "pl", text: `gdzie jest ${q.plDesc.split(' ')[0].toLowerCase()}? in, on czy under?` }]);
+  speakSequence([{ lang: "pl", text: `Gdzie jest ${q.plDesc.split(' ')[0].toLowerCase()}? In, on czy under?` }]);
 }
 
 function checkPrepWord(chosen) {
@@ -962,7 +1190,7 @@ function checkPrepWord(chosen) {
     state.answeredCurrent = true; playEffect("success"); btn.classList.add("pop-correct");
     const comboInfo = awardCorrectAnswer();
     fb.innerHTML = `<span class="text-emerald-600">✅ Dobrze! ${q.fullEn}${comboInfo && comboInfo.bonusText ? " " + comboInfo.bonusText : ""}</span>`;
-    const speechSegs = [{ lang: "en", text: q.fullEn }, { lang: "pl", text: `super! to znaczy: ${q.plDesc.toLowerCase()}` }];
+    const speechSegs = [{ lang: "en", text: q.fullEn }, { lang: "pl", text: `Super! To znaczy: ${q.plDesc.toLowerCase()}.` }];
     if (comboInfo && comboInfo.bonusSpeech) speechSegs.push({ lang: "pl", text: comboInfo.bonusSpeech });
     speakSequence(speechSegs, () => advanceNextQuestion());
   } else {
@@ -970,8 +1198,8 @@ function checkPrepWord(chosen) {
     if (typeof resetRoundCombo === "function") resetRoundCombo();
     if (typeof recordMistakeForRematch === "function") recordMistakeForRematch(q);
     playEffect("wrong"); btn.classList.add("shake-wrong"); recordHardWordForActivePlayer(q);
-    if (state.profile === "duel") { state.answeredCurrent = true; fb.innerHTML = `<span class="text-rose-600">❌ Pudło! To było ${q.prep}!</span>`; speakSequence([{ lang: "pl", text: "pudło! kolej brata!" }], () => advanceNextQuestion()); }
-    else { fb.innerHTML = `<span class="text-rose-600">❌ Nie, spróbuj jeszcze raz!</span>`; speakSequence([{ lang: "pl", text: "nie to, pomyśl jeszcze raz!" }]); }
+    if (state.profile === "duel") { state.answeredCurrent = true; fb.innerHTML = `<span class="text-rose-600">❌ Pudło! To było ${q.prep}!</span>`; speakSequence([{ lang: "pl", text: "Pudło! Kolej brata!" }], () => advanceNextQuestion()); }
+    else { fb.innerHTML = `<span class="text-rose-600">❌ Nie, spróbuj jeszcze raz!</span>`; speakSequence([{ lang: "pl", text: "Nie to, pomyśl jeszcze raz!" }]); }
   }
 }
 
@@ -980,7 +1208,7 @@ function renderPrepChoosePic(lesson) {
   const bObj = { box: "📦", bag: "🎒", table: "🪑", chair: "🪑", basket: "🧺", bed: "🛏️", tree: "🌳" }, mc = document.getElementById("mainContainer"); if (!mc) return;
   mc.innerHTML = `${renderTopGameBar(lesson)}<div class="bg-white rounded-3xl shadow-xl border-4 border-sky-300 p-4 md:p-6 text-center"><div class="flex items-center justify-center bg-sky-50 p-3 rounded-2xl border border-sky-200 mb-3 drop-shadow-sm gap-3"><button onclick="speakSequence([{lang:'en',text:'${q.fullEn.replace(/'/g,"\\'")}'}])" class="kid-card w-12 h-12 rounded-2xl bg-sky-500 text-white text-2xl shadow flex items-center justify-center">🔊</button><div class="text-2xl md:text-3xl font-extrabold text-slate-900">"${q.fullEn}"</div></div><div id="feedbackBanner" class="min-h-[34px] font-bold text-base mb-2"></div><div class="grid grid-cols-3 gap-3">${choices.map((c, idx) => { let html = c === "In" ? `<span class="absolute z-20 text-3xl left-2 bottom-1 md:left-4 md:bottom-2">${q.animal}</span>` : c === "On" ? `<span class="absolute z-20 text-3xl left-2 -top-4 md:left-4 md:-top-5">${q.animal}</span>` : `<span class="absolute z-20 text-3xl left-2 -bottom-5 md:left-4 md:-bottom-6">${q.animal}</span>`; return `<div id="pCard_${idx}" onclick="checkPrepPic(${idx})" class="kid-card cursor-pointer rounded-2xl border-4 border-slate-200 bg-slate-50 hover:border-sky-400 py-6 px-2 shadow flex items-center justify-center relative"><div class="text-6xl md:text-7xl relative mx-auto w-16 md:w-20 float-anim">${bObj[q.container] || "📦"}${html}</div></div>`; }).join("")}</div></div>`;
   if (typeof lockQuestionInputBriefly === "function") lockQuestionInputBriefly(650);
-  speakSequence([{ lang: "pl", text: "wskaż obrazek dla:" }, { lang: "en", text: q.fullEn }]);
+  speakSequence([{ lang: "pl", text: "Wskaż obrazek dla:" }, { lang: "en", text: q.fullEn }]);
 }
 
 function checkPrepPic(idx) {
@@ -991,7 +1219,7 @@ function checkPrepPic(idx) {
     state.answeredCurrent = true; playEffect("success"); card.classList.add("pop-correct");
     const comboInfo = awardCorrectAnswer();
     fb.innerHTML = `<span class="text-emerald-600">✅ Dobrze! ${q.plDesc}${comboInfo && comboInfo.bonusText ? " " + comboInfo.bonusText : ""}</span>`;
-    const speechSegs = [{ lang: "en", text: q.fullEn }, { lang: "pl", text: `tak! ${q.plDesc.toLowerCase()}` }];
+    const speechSegs = [{ lang: "en", text: q.fullEn }, { lang: "pl", text: `Tak! ${q.plDesc.toLowerCase()}.` }];
     if (comboInfo && comboInfo.bonusSpeech) speechSegs.push({ lang: "pl", text: comboInfo.bonusSpeech });
     speakSequence(speechSegs, () => advanceNextQuestion());
   } else {
@@ -999,8 +1227,8 @@ function checkPrepPic(idx) {
     if (typeof resetRoundCombo === "function") resetRoundCombo();
     if (typeof recordMistakeForRematch === "function") recordMistakeForRematch(q);
     playEffect("wrong"); card.classList.add("shake-wrong"); recordHardWordForActivePlayer(q);
-    if (state.profile === "duel") { state.answeredCurrent = true; fb.innerHTML = `<span class="text-rose-600">❌ Pudło! Powinno być ${q.prep}!</span>`; speakSequence([{ lang: "pl", text: "pudło! kolej brata!" }], () => advanceNextQuestion()); }
-    else { fb.innerHTML = `<span class="text-rose-600">❌ Nie ten obrazek!</span>`; speakSequence([{ lang: "pl", text: "nie! pomyśl jeszcze raz!" }]); }
+    if (state.profile === "duel") { state.answeredCurrent = true; fb.innerHTML = `<span class="text-rose-600">❌ Pudło! Powinno być ${q.prep}!</span>`; speakSequence([{ lang: "pl", text: "Pudło! Kolej brata!" }], () => advanceNextQuestion()); }
+    else { fb.innerHTML = `<span class="text-rose-600">❌ Nie ten obrazek!</span>`; speakSequence([{ lang: "pl", text: "Nie! Pomyśl jeszcze raz!" }]); }
   }
 }
 

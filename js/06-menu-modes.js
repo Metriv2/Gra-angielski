@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/06-menu-modes.js
-   EKRAN STARTOWY, MENU LEKCJI (V15.1: SKLEPIK), KOŁO FORTUNY I TRYBY GRY
+   MENU DWUZAKŁADKOWE (V16.0), ARENA WALK, SMOK SOLO, POTĘŻNY ROBOT (20 HP)
    ============================================================================ */
 
 const COLOR_MIX_COLORS = [
@@ -75,6 +75,12 @@ function buildColorMixChoicesForQuestion(q) {
   return shuffleArray(choices);
 }
 
+function isWordEligibleForMicQuestion(q) {
+  if (!q || !q.en || !q.pl) return false;
+  if (q.prep || (q.colorEn && q.objEn)) return false;
+  return /^[a-zA-Z0-9'\s!?-]+$/.test(String(q.en).trim());
+}
+
 function injectAudioOnlyQuestionsIntoRound(questions, ratio = 0.35) {
   if (!Array.isArray(questions) || questions.length === 0) return questions;
   const eligibleIndices = [];
@@ -82,7 +88,7 @@ function injectAudioOnlyQuestionsIntoRound(questions, ratio = 0.35) {
     if (!q || !q.en || !q.pl) return;
     const isDay = typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(q);
     const isSpecialVisual = Boolean((q.prep && q.container) || (q.colorEn && q.objEn));
-    if (!q._dragonMicQuestion && q._examModeType !== "mic_game" && !isSpecialVisual && !isDay && !q.audioOnly) {
+    if (!q._dragonMicQuestion && !q._occasionalMicQuestion && q._examModeType !== "mic_game" && !isSpecialVisual && !isDay && !q.audioOnly) {
       eligibleIndices.push(idx);
     }
   });
@@ -98,6 +104,9 @@ function injectAudioOnlyQuestionsIntoRound(questions, ratio = 0.35) {
       normalizeCustomIconForWord(copy, false);
     }
     const isDay = typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(copy);
+    if (copy._dragonMicQuestion || copy._occasionalMicQuestion || copy._examModeType === "mic_game") {
+      return copy;
+    }
     if (copy.audioOnly || isDay || picked.has(idx)) {
       if (isDay) copy.audioOnly = true;
       copy._audioOnlyQuestion = true;
@@ -130,17 +139,58 @@ function getVisibleLessonItems(items, applyAgeFilter = true, lessonIdOverride = 
   return list;
 }
 
-function collectAllWordsForBrothersModes() {
+function collectWordsPoolForAge(onlyAge4 = false) {
   let all = [];
   const isTataContext = isTataSandboxBrothersMode();
   state.lessons.filter(l => !l.testOnly || isTataContext).forEach(l => {
     if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game") {
-      getVisibleLessonItems(l.items, false, l.id).forEach(it => {
-        if (it && it.en) all.push(it);
+      const items = getVisibleLessonItems(l.items, false, l.id);
+      items.forEach(it => {
+        if (!it || !it.en) return;
+        if (onlyAge4 && Array.isArray(it.age) && !it.age.includes(4)) return;
+        all.push(Object.assign({}, it, { _sourceLessonId: l.id }));
       });
     }
   });
   return all;
+}
+
+function collectAllWordsForBrothersModes() {
+  return collectWordsPoolForAge(false);
+}
+
+function buildInterleavedBrothersQuestions(totalCount, igorMicCount = 0, hubertMicCount = 0) {
+  const igorPool = shuffleArray(collectWordsPoolForAge(true));
+  const hubertPool = shuffleArray(collectWordsPoolForAge(false));
+  const safeIgorPool = igorPool.length > 0 ? igorPool : hubertPool;
+  const rawQuestions = [];
+
+  for (let i = 0; i < totalCount; i++) {
+    const isIgorIdx = i % 2 === 0;
+    const pool = isIgorIdx ? safeIgorPool : hubertPool;
+    const item = Object.assign({}, pool[Math.floor(i / 2) % pool.length]);
+    item._dragonMicQuestion = false;
+    item._dragonMicTries = 0;
+    rawQuestions.push(item);
+  }
+
+  const pickMicSlots = (isEven, count) => {
+    if (count <= 0) return;
+    const eligible = [];
+    for (let i = isEven ? 2 : 1; i < Math.min(totalCount, 26); i += 2) {
+      if (isWordEligibleForMicQuestion(rawQuestions[i]) && !rawQuestions[i].audioOnly) {
+        eligible.push(i);
+      }
+    }
+    shuffleArray(eligible).slice(0, count).forEach(idx => {
+      rawQuestions[idx]._dragonMicQuestion = true;
+      rawQuestions[idx]._dragonMicTries = 0;
+    });
+  };
+
+  pickMicSlots(true, igorMicCount);
+  pickMicSlots(false, hubertMicCount);
+  return rawQuestions;
 }
 
 function initDuelBattleState() {
@@ -148,7 +198,7 @@ function initDuelBattleState() {
     igorHp: 7,
     hubertHp: 7,
     maxHp: 7,
-    statusText: "⚔️ Pojedynek Braci (12 pytań)! Każdy ma 7 ❤️ – trafiaj lub kontratakuj!"
+    statusText: "⚔️ Pojedynek Braci (12 pytań)! Każdy ma 7 ❤️ — trafiaj albo kontratakuj!"
   };
 }
 
@@ -160,6 +210,8 @@ function resetBrothersAndOverlayState(restoreSingleProfile = true) {
   if (typeof setOwlFloatingGuide === "function") setOwlFloatingGuide(false);
 
   state.isCoopDragonMode = false;
+  state.isSoloDragonMode = false;
+  state.isRobotBossMode = false;
   state.duelReadyWaiting = false;
   state.duelTurn = "igor";
 
@@ -169,7 +221,7 @@ function resetBrothersAndOverlayState(restoreSingleProfile = true) {
 }
 
 function recordHardWordForActivePlayer(q) {
-  if (!q || !q.en || state.profile === "duel" || state.isCoopDragonMode) return;
+  if (!q || !q.en || state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode) return;
   const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   const p = ensurePlayerStructure(state.stats[profKey]);
   if (!Array.isArray(p.hardWords)) p.hardWords = [];
@@ -208,7 +260,7 @@ function recordHardWordForActivePlayer(q) {
 }
 
 function removeHardWordIfMastered(q) {
-  if (!q || !q.en || state.profile === "duel" || state.isCoopDragonMode) return;
+  if (!q || !q.en || state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode) return;
   const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   const p = ensurePlayerStructure(state.stats[profKey]);
   if (!Array.isArray(p.hardWords)) return;
@@ -224,7 +276,7 @@ function removeHardWordIfMastered(q) {
 function ensureDailyQuestForPlayer(profKey) {
   if (!PROFILE_META[profKey]) return;
   const p = ensurePlayerStructure(state.stats[profKey]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayDateStr();
   if (!p.dailyQuest || p.dailyQuest.date !== today || !p.dailyQuest.type) {
     const quests = [
       { type: "stars", title: "Zdobądź dzisiaj 10 złotych gwiazdek ⭐", speakPl: "Zadanie dnia od Sówki! Zdobądź dzisiaj dziesięć złotych gwiazdek w dowolnych lekcjach, a w nagrodę dostaniesz trzydzieści dodatkowych gwiazdek!", target: 10, rewardStars: 30 },
@@ -275,7 +327,7 @@ function claimDailyQuestReward() {
   playEffect("fanfare");
   updateHeaderUI();
   showLessonMenu();
-  speakSequence([{ lang: "pl", text: `Brawo! Zadanie Dnia wykonane! Otrzymujesz trzydzieści dodatkowych gwiazdek!` }]);
+  speakSequence([{ lang: "pl", text: "Brawo! Zadanie Dnia wykonane! Otrzymujesz trzydzieści dodatkowych gwiazdek!" }]);
 }
 
 // ------------------------------------------------------------------------
@@ -465,7 +517,7 @@ function spinFortuneWheel() {
         btn.textContent = `✅ Dodano +${prizeStars} ⭐! Kolejne kręcenie jutro`;
       }
     }
-    speakSequence([{ lang: "pl", text: `Hurra! Wylosowałeś ${prizeStars} złotych gwiazdek! Gwiazdki zostały dodane do Twojego konta!` }]);
+    speakSequence([{ lang: "pl", text: `Hurra! Wylosowałeś ${plCount(prizeStars, "złotą gwiazdkę", "złote gwiazdki", "złotych gwiazdek")}! Gwiazdki zostały dodane do Twojego konta!` }]);
   }, 4300);
 }
 
@@ -481,13 +533,13 @@ function updateHeaderUI() {
   if (bdTop && state.stats[activeProf]) bdTop.textContent = (state.stats[activeProf].badges || []).length;
   if (shopStars && state.stats[activeProf]) shopStars.textContent = state.stats[activeProf].stars || 0;
   if (shopBtn) {
-    const hideShop = !state.profile || state.profile === "duel" || state.isCoopDragonMode;
+    const hideShop = !state.profile || state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode;
     shopBtn.classList.toggle("hidden", hideShop);
   }
   if (typeof updateWhatsNewButtonGlow === "function") updateWhatsNewButtonGlow();
   if (!badge || !state.profile) return;
 
-  if (state.profile !== "duel" && !state.isCoopDragonMode) {
+  if (state.profile !== "duel" && !state.isCoopDragonMode && !state.isRobotBossMode) {
     badge.onclick = () => { if (typeof openChestShopModal === "function") openChestShopModal(); };
     badge.title = "Kliknij, aby otworzyć Sklepik ze Skrzyniami i sprawdzić swoje gwiazdki!";
   } else {
@@ -497,18 +549,23 @@ function updateHeaderUI() {
 
   const sandboxTag = isTataSandboxBrothersMode() ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">🧪 TEST TATY</span> ` : "";
 
-  if (state.isCoopDragonMode) {
+  if (state.isRobotBossMode) {
+    badge.innerHTML = `${sandboxTag}🤖⚡ POTĘŻNY ROBOT (20 HP)`;
+  } else if (state.isCoopDragonMode) {
     badge.innerHTML = `${sandboxTag}🐉 WSPÓLNA WALKA ZE SMOKIEM`;
+  } else if (state.isSoloDragonMode) {
+    const soloName = state.profile === "hubert" ? "HUBERT" : (state.profile === "tata" ? (state.tataPreviewAsIgor ? "IGOR (TEST)" : "HUBERT (TEST)") : "IGOR");
+    badge.innerHTML = `🐉 SMOK SOLO • ${soloName}`;
   } else if (state.profile === "duel") {
     badge.innerHTML = `${sandboxTag}⚔️ POJEDYNEK BRACI (12 PYTAŃ)`;
   } else if (state.profile === "igor") {
     const age = getPlayerAge("igor");
     const bday = isPlayerBirthdayToday("igor") ? " 🎂" : "";
-    badge.innerHTML = `${renderBoyAvatarSvg('igor', 26)} 👦 IGOR (${age} l.)${bday} • ⭐ ${state.stats.igor.stars} | 🏆 ${state.stats.igor.cups} | 🔥 ${state.stats.igor.streakDays} dni`;
+    badge.innerHTML = `${renderBoyAvatarSvg('igor', 26)} 👦 IGOR (${age} l.)${bday} • ⭐ ${state.stats.igor.stars} | 🏆 ${state.stats.igor.cups} | 🔥 ${plCount(state.stats.igor.streakDays, "dzień", "dni", "dni")}`;
   } else if (state.profile === "hubert") {
     const age = getPlayerAge("hubert");
     const bday = isPlayerBirthdayToday("hubert") ? " 🎂" : "";
-    badge.innerHTML = `${renderBoyAvatarSvg('hubert', 26)} 🧑 HUBERT (${age} l.)${bday} • ⭐ ${state.stats.hubert.stars} | 🏆 ${state.stats.hubert.cups} | 🔥 ${state.stats.hubert.streakDays} dni`;
+    badge.innerHTML = `${renderBoyAvatarSvg('hubert', 26)} 🧑 HUBERT (${age} l.)${bday} • ⭐ ${state.stats.hubert.stars} | 🏆 ${state.stats.hubert.cups} | 🔥 ${plCount(state.stats.hubert.streakDays, "dzień", "dni", "dni")}`;
   } else if (state.profile === "tata") {
     const age = getPlayerAge("tata");
     const bday = isPlayerBirthdayToday("tata") ? " 🎂" : "";
@@ -523,6 +580,7 @@ function showStartScreen() {
   state.profile = null;
   state.returnProfileAfterBrothers = null;
   state.currentLessonId = null;
+  state.activeMenuTab = "lessons";
   const topH = document.getElementById("topHeader");
   if (topH) topH.classList.add("hidden");
 
@@ -547,6 +605,8 @@ function showStartScreen() {
 
   const duelDaily = getDailySpecialChestStatus("duel");
   const dragonDaily = getDailySpecialChestStatus("dragon");
+  const robotDaily = getDailyRobotBossStatus();
+  const v16Kids = isV16PublishedForKids();
 
   mc.innerHTML = `
     <div class="bg-white/95 rounded-3xl shadow-2xl border-4 border-sky-300 p-5 md:p-7 text-center max-w-6xl mx-auto w-full">
@@ -559,28 +619,30 @@ function showStartScreen() {
         <div onclick="chooseProfile('igor')" class="kid-card cursor-pointer rounded-3xl border-4 border-amber-400 bg-gradient-to-b from-amber-50 to-amber-100 p-4 shadow-lg flex flex-col items-center justify-between">
           ${renderBoyAvatarSvg('igor', 90)}
           <div class="mt-1"><h2 class="text-xl font-extrabold text-amber-950">IGOR (${igorAge} l.)</h2>${igorBday}${igorGiftBadge}</div>
-          <div class="text-[11px] font-bold text-amber-900 my-2 bg-white px-2.5 py-1.5 rounded-xl border border-amber-300 w-full">⭐ ${state.stats.igor.stars} | 🏆 ${state.stats.igor.cups} | 🔥 ${state.stats.igor.streakDays} dni</div>
+          <div class="text-[11px] font-bold text-amber-900 my-2 bg-white px-2.5 py-1.5 rounded-xl border border-amber-300 w-full">⭐ ${state.stats.igor.stars} | 🏆 ${state.stats.igor.cups} | 🔥 ${plCount(state.stats.igor.streakDays, "dzień", "dni", "dni")}</div>
           <span class="w-full py-2.5 bg-amber-500 text-white font-extrabold rounded-2xl shadow text-sm">Graj jako Igor ▶</span>
         </div>
 
         <div onclick="chooseProfile('hubert')" class="kid-card cursor-pointer rounded-3xl border-4 border-sky-400 bg-gradient-to-b from-sky-50 to-sky-100 p-4 shadow-lg flex flex-col items-center justify-between">
           ${renderBoyAvatarSvg('hubert', 90)}
           <div class="mt-1"><h2 class="text-xl font-extrabold text-sky-950">HUBERT (${hubertAge} l.)</h2>${hubertBday}${hubertGiftBadge}</div>
-          <div class="text-[11px] font-bold text-sky-900 my-2 bg-white px-2.5 py-1.5 rounded-xl border border-sky-300 w-full">⭐ ${state.stats.hubert.stars} | 🏆 ${state.stats.hubert.cups} | 🔥 ${state.stats.hubert.streakDays} dni</div>
+          <div class="text-[11px] font-bold text-sky-900 my-2 bg-white px-2.5 py-1.5 rounded-xl border border-sky-300 w-full">⭐ ${state.stats.hubert.stars} | 🏆 ${state.stats.hubert.cups} | 🔥 ${plCount(state.stats.hubert.streakDays, "dzień", "dni", "dni")}</div>
           <span class="w-full py-2.5 bg-sky-600 text-white font-extrabold rounded-2xl shadow text-sm">Graj jako Hubert ▶</span>
         </div>
 
         <div onclick="chooseProfile('duel')" class="kid-card cursor-pointer rounded-3xl border-4 border-purple-400 bg-gradient-to-b from-purple-50 to-indigo-100 p-4 shadow-lg flex flex-col items-center justify-between">
-          <div class="text-5xl my-3 float-anim drop-shadow-md">⚔️🐉</div>
-          <div><h2 class="text-xl font-extrabold text-purple-950">BRACIA RAZEM</h2><div class="text-[10px] font-bold text-purple-700">Pojedynek VS lub Walka ze Smokiem!</div></div>
-          <div class="text-[11px] font-bold text-purple-900 my-2 bg-white px-2.5 py-1.5 rounded-xl border border-purple-300 w-full">Skrzynie dziś: VS ${duelDaily.remaining}/${duelDaily.limit} • Smok ${dragonDaily.remaining}/${dragonDaily.limit}</div>
+          <div class="text-5xl my-3 float-anim drop-shadow-md">${v16Kids ? '⚔️🐉🤖' : '⚔️🐉'}</div>
+          <div><h2 class="text-xl font-extrabold text-purple-950">BRACIA RAZEM</h2><div class="text-[10px] font-bold text-purple-700">${v16Kids ? 'Pojedynek VS, Smok albo Potężny Robot!' : 'Pojedynek VS lub Walka ze Smokiem!'}</div></div>
+          <div class="text-[11px] font-bold text-purple-900 my-2 bg-white px-2.5 py-1.5 rounded-xl border border-purple-300 w-full">
+            VS ${duelDaily.remaining}/${duelDaily.limit} • Smok ${dragonDaily.remaining}/${dragonDaily.limit}${v16Kids ? ` • 🤖 ${robotDaily.canFight ? 'Dostępny!' : '✓ Dziś'}` : ''}
+          </div>
           <span class="w-full py-2.5 bg-purple-600 text-white font-extrabold rounded-2xl shadow text-sm">Wybierz tryb braci ▶</span>
         </div>
 
         <div onclick="openParentPinModal('tata_login')" class="kid-card cursor-pointer rounded-3xl border-4 border-emerald-400 bg-gradient-to-b from-emerald-50 to-teal-100 p-4 shadow-lg flex flex-col items-center justify-between">
           ${renderBoyAvatarSvg('tata', 90)}
           <div class="mt-1"><h2 class="text-xl font-extrabold text-emerald-950">🔒 TATA (${tataAge} l.)</h2>${tataBday}${tataGiftBadge}</div>
-          <div class="text-[11px] font-bold text-emerald-900 my-2 bg-white px-2.5 py-1.5 rounded-xl border border-emerald-300 w-full">⭐ ${state.stats.tata.stars} | 🏆 ${state.stats.tata.cups} | 🔥 ${state.stats.tata.streakDays} dni</div>
+          <div class="text-[11px] font-bold text-emerald-900 my-2 bg-white px-2.5 py-1.5 rounded-xl border border-emerald-300 w-full">⭐ ${state.stats.tata.stars} | 🏆 ${state.stats.tata.cups} | 🔥 ${plCount(state.stats.tata.streakDays, "dzień", "dni", "dni")}</div>
           <span class="w-full py-2.5 bg-emerald-600 text-white font-extrabold rounded-2xl shadow text-sm">Konto Testowe 🔒</span>
         </div>
       </div>
@@ -596,6 +658,7 @@ function showStartScreen() {
 function chooseProfile(prof) {
   resetBrothersAndOverlayState(false);
   state.profile = prof;
+  state.activeMenuTab = prof === "duel" ? "arena" : "lessons";
   let openedAutoWhatsNew = false;
 
   if (prof === "igor" || prof === "hubert" || prof === "tata") {
@@ -622,6 +685,12 @@ function chooseProfile(prof) {
   showLessonMenu();
 }
 
+function switchMenuTab(tabName) {
+  state.activeMenuTab = tabName === "arena" ? "arena" : "lessons";
+  playEffect("beep");
+  showLessonMenu();
+}
+
 function showLessonMenu() {
   cancelAllSpeechAndTimers();
   resetBrothersAndOverlayState(true);
@@ -634,6 +703,10 @@ function showLessonMenu() {
   window._letterRoundIdx = -1;
   updateHeaderUI();
 
+  const mc = document.getElementById("mainContainer");
+  if (!mc) return;
+
+  const v16On = isV16ActiveForCurrentProfile();
   const baseVisible = state.lessons.filter(l => !l.testOnly || state.profile === "tata");
   const visibleLessons = state.profile === "duel"
     ? baseVisible.filter(l => l.type !== "mic_only" && l.type !== "memory_game")
@@ -642,44 +715,32 @@ function showLessonMenu() {
   const pKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   const pStars = (state.stats[pKey] && state.stats[pKey].stars) || 0;
   const hardList = (state.stats[pKey] && Array.isArray(state.stats[pKey].hardWords)) ? state.stats[pKey].hardWords : [];
+  const isTata = state.profile === "tata";
 
-  let hardWordsBtnHtml = "";
-  if (state.profile !== "duel" && hardList.length > 0) {
-    hardWordsBtnHtml = `<button onclick="startHardWordsTraining()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center gap-2 border-2 border-rose-300"><span>🎯🔥</span> Trudne Słówka (${hardList.length}) • 2x ⭐!</button>`;
-  }
-
-  const chestShopMenuBtnHtml = state.profile !== "duel"
-    ? `<button id="menuChestShopBtn" onclick="openChestShopModal()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 border-3 border-amber-400 text-amber-950 font-extrabold text-xs md:text-sm shadow-sm flex items-center gap-2">
-         <span class="text-lg">🛒</span>
-         <span>Sklepik (${pStars} ⭐)</span>
-         ${pStars >= 50 ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px]">Kup skrzynię!</span>` : ``}
-       </button>`
-    : "";
-
-  const showWheelForProfile = state.profile === "tata" || (state.profile !== "duel" && isFortuneWheelPublishedForKids());
+  const showWheelForProfile = isTata || (state.profile !== "duel" && isFortuneWheelPublishedForKids());
   const spunToday = hasSpunFortuneWheelToday(pKey);
   const wheelShouldGlow = !spunToday;
-  const wheelBadgeText = state.profile === "tata"
-    ? (spunToday ? "🧪 TEST (✓ Zakręcono)" : "🧪 TEST (Darmowe ⭐!)")
-    : (spunToday ? "✓ Zakręcono dziś" : "🎁 Darmowe ⭐!");
+  const wheelBadgeText = isTata
+    ? (spunToday ? "🧪 TEST (✓)" : "🧪 TEST")
+    : (spunToday ? "✓ Dziś" : "🎁 Darmowe ⭐");
 
   const fortuneWheelBtnHtml = showWheelForProfile
-    ? `<button id="menuFortuneWheelBtn" onclick="openFortuneWheelModal()" class="kid-card px-4 py-2.5 rounded-2xl ${wheelShouldGlow ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 border-amber-600 tutorial-highlight' : 'bg-amber-50 text-amber-900 border-amber-300'} border-3 font-extrabold text-xs md:text-sm shadow-md flex items-center gap-2">
-         <span class="text-lg">🎡</span>
-         <span>Koło Fortuny</span>
-         <span class="px-2 py-0.5 rounded-lg ${wheelShouldGlow ? 'bg-white text-amber-950' : 'bg-emerald-100 text-emerald-800'} text-[10px]">${wheelBadgeText}</span>
+    ? `<button id="menuFortuneWheelBtn" onclick="openFortuneWheelModal()" class="kid-card px-3.5 py-2 rounded-2xl ${wheelShouldGlow ? 'bg-gradient-to-r from-amber-400 via-yellow-400 to-orange-500 text-slate-950 border-amber-600 tutorial-highlight' : 'bg-amber-50 text-amber-900 border-amber-300'} border-2 font-extrabold text-xs md:text-sm shadow-sm flex items-center gap-1.5">
+         <span>🎡</span><span>Koło Fortuny</span>
+         <span class="px-1.5 py-0.5 rounded-lg ${wheelShouldGlow ? 'bg-white text-amber-950' : 'bg-emerald-100 text-emerald-800'} text-[10px]">${wheelBadgeText}</span>
        </button>`
     : "";
 
-  const whatsNewGlow = shouldGlowWhatsNew() ? "tutorial-highlight" : "";
-  const whatsNewBtnMenu = state.profile !== "duel"
-    ? `<button id="menuWhatsNewBtn" onclick="openWhatsNewModal(true)" class="kid-card px-4 py-2.5 rounded-2xl bg-rose-100 border-3 border-rose-400 text-rose-900 font-extrabold text-sm flex items-center gap-2 shadow-sm ${whatsNewGlow}"><span>🆕🦉</span> Co nowego w Wersji ${CURRENT_GAME_VERSION}?</button>`
+  const hardWordsBtnHtml = (state.profile !== "duel" && hardList.length > 0)
+    ? `<button onclick="startHardWordsTraining()" class="kid-card px-3.5 py-2 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 text-white font-extrabold text-xs md:text-sm shadow-md flex items-center gap-1.5 border-2 border-rose-300">
+         <span>🎯🔥</span> Trudne Słówka (${hardList.length}) • 2x ⭐
+       </button>`
     : "";
 
-  const tataSimSwitchHtml = state.profile === "tata"
-    ? `<button onclick="toggleTataPreviewAge()" class="kid-card px-4 py-2.5 rounded-2xl ${state.tataPreviewAsIgor ? 'bg-amber-400 text-amber-950 border-amber-600' : 'bg-sky-600 text-white border-sky-800'} border-3 font-extrabold text-xs md:text-sm shadow-md flex items-center gap-2">
+  const tataSimSwitchHtml = isTata
+    ? `<button onclick="toggleTataPreviewAge()" class="kid-card px-3.5 py-2 rounded-2xl ${state.tataPreviewAsIgor ? 'bg-amber-400 text-amber-950 border-amber-600' : 'bg-sky-600 text-white border-sky-800'} border-2 font-extrabold text-xs shadow-sm flex items-center gap-1.5">
          <span>${state.tataPreviewAsIgor ? '👦 Podgląd: IGOR (4 l.)' : '🧑 Podgląd: HUBERT (6 l.)'}</span>
-         <span class="px-2 py-0.5 rounded-lg bg-white/80 text-slate-900 text-[10px]">Przełącz 🔄</span>
+         <span class="px-1.5 py-0.5 rounded-lg bg-white/85 text-slate-900 text-[10px]">🔄</span>
        </button>`
     : "";
 
@@ -699,42 +760,249 @@ function showLessonMenu() {
             </div>
           </div>
           <div onclick="event.stopPropagation()">
-            ${dq.claimed ? `<span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-xs border border-emerald-300">Odebrano nagrodę ✓</span>` : isDone ? `<button onclick="claimDailyQuestReward()" class="kid-card px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow animate-bounce">🎁 Odbierz +${dq.rewardStars} ⭐!</button>` : `<button onclick="speakDailyQuestInstruction()" class="px-3 py-1.5 rounded-xl bg-white text-slate-700 font-extrabold text-xs border border-amber-300">🔊 Posłuchaj (${dq.progress}/${dq.target})</button>`}
+            ${dq.claimed ? `<span class="px-3 py-1.5 rounded-xl bg-emerald-100 text-emerald-800 font-extrabold text-xs border border-emerald-300">Odebrano nagrodę ✓</span>` : isDone ? `<button onclick="claimDailyQuestReward()" class="kid-card px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow animate-bounce">🎁 Odbierz +${dq.rewardStars} ⭐!</button>` : `<button onclick="speakDailyQuestInstruction()" class="px-3 py-1.5 rounded-xl bg-white text-slate-700 font-extrabold text-xs border border-amber-300">🔊 Postęp (${dq.progress}/${dq.target})</button>`}
           </div>
         </div>
       `;
     }
   }
 
-  const isTata = state.profile === "tata";
+  const eqList = Array.isArray(state.equalizedLessonsForIgor) ? state.equalizedLessonsForIgor : [];
+  const lessonsGridHtml = `
+    <div id="lessonsGridBox" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 rounded-2xl p-1">
+      ${visibleLessons.map(l => {
+        const doneCount = (state.stats[pKey].lessonCounts && state.stats[pKey].lessonCounts[l.id]) || 0;
+        const testWordsCount = Array.isArray(l.items) ? l.items.filter(it => it.testOnly).length : 0;
+        const isEqualized = eqList.includes(l.id);
+        const eqBadge = isEqualized
+          ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 font-extrabold text-[10px] border border-indigo-400">🧑 Poziom Huberta (6 opcji)</span>`
+          : "";
+        const testBadge = l.testOnly
+          ? `<span class="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 font-extrabold text-[10px] border border-amber-500">🧪 TESTOWA (TYLKO TATA)</span>`
+          : (isTata && testWordsCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] border border-amber-400">🧪 +${plCount(testWordsCount, "słówko testowe", "słówka testowe", "słówek testowych")}</span>` : "");
+        return `
+          <div id="lessonCard_${l.id}" onclick="startLesson('${l.id}')" class="kid-card cursor-pointer rounded-3xl border-4 ${l.borderColor} bg-white hover:bg-slate-50 p-4 shadow-md flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-2 gap-1 flex-wrap">
+                <span class="text-4xl drop-shadow-sm">${l.icon}</span>
+                <div class="flex flex-col items-end gap-1">
+                  <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 font-bold text-[10px] border border-emerald-200">Powtórki: ${doneCount}x</span>
+                  ${eqBadge}
+                  ${testBadge}
+                </div>
+              </div>
+              <h3 class="text-lg font-extrabold text-slate-900 leading-tight">${l.title}</h3>
+              <p class="text-[11px] text-slate-500 mt-1">${l.subtitle}</p>
+            </div>
+            <div class="mt-3 pt-2 border-t border-slate-100 flex justify-end items-center">
+              <span class="px-4 py-1.5 rounded-xl bg-gradient-to-r ${l.color} text-white font-bold text-xs shadow drop-shadow-md">Start ▶</span>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    </div>
+  `;
+
+  // =========================================================================
+  // NOWE, CZYTELNE MENU V16.0 (2 ZAKŁADKI: 📚 LEKCJE ORAZ ⚔️ ARENA WALK)
+  // =========================================================================
+  if (v16On) {
+    const activeTab = state.profile === "duel" ? (state.activeMenuTab || "arena") : (state.activeMenuTab || "lessons");
+    const duelDaily = getDailySpecialChestStatus("duel");
+    const dragonDaily = getDailySpecialChestStatus("dragon");
+    const soloDaily = getDailySoloDragonChestStatus(pKey);
+    const robotDaily = getDailyRobotBossStatus();
+    const snowmanDoneToday = typeof hasEarnedSnowmanChestToday === "function" ? hasEarnedSnowmanChestToday(pKey) : false;
+
+    const arenaReadyCount = (robotDaily.canFight ? 1 : 0) + (soloDaily.remaining > 0 ? 1 : 0) + (dragonDaily.remaining > 0 ? 1 : 0);
+    const isIgorView = isEffectiveIgorMode();
+    const soloHpDesc = isIgorView ? "7 HP Smoka • 3 ❤️" : "9 HP Smoka • 4 ❤️";
+    const examTitle = isTata
+      ? (state.tataPreviewAsIgor ? "Wielki Sprawdzian (Igor)" : "Wielki Sprawdzian (Hubert)")
+      : (state.profile === "hubert" ? "Sprawdzian Huberta" : "Wielki Sprawdzian");
+    const examDesc = isIgorView
+      ? "15 pytań ze wszystkich lekcji (w tym 2 x mikrofon) + Skrzynia za wynik!"
+      : "10 pytań ze wszystkich lekcji + 5 x Wymowa do mikrofonu + Skrzynia za wynik!";
+
+    const treasuresBarHtml = state.profile !== "duel"
+      ? `
+        <div class="mb-4 p-3 rounded-2xl bg-gradient-to-r from-indigo-50 via-purple-50 to-amber-50 border-2 border-indigo-200 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold">
+          <span class="text-indigo-950 uppercase tracking-wide">🗺️ Dzisiejsze skarby:</span>
+          <div class="flex flex-wrap gap-1.5">
+            ${showWheelForProfile ? `<span class="px-2.5 py-1 rounded-xl border ${spunToday ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-white text-amber-900 border-amber-400'}">🎡 Koło: ${spunToday ? '✓' : 'Czeka!'}</span>` : ''}
+            <span class="px-2.5 py-1 rounded-xl border ${snowmanDoneToday ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-white text-cyan-900 border-cyan-400'}">⛄ Bałwanek: ${snowmanDoneToday ? '✓' : '1/1'}</span>
+            <span class="px-2.5 py-1 rounded-xl border ${soloDaily.remaining === 0 ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-white text-orange-900 border-orange-400'}">🐉 Smok Solo: ${soloDaily.remaining}/${soloDaily.limit}</span>
+            <span class="px-2.5 py-1 rounded-xl border ${!robotDaily.canFight ? 'bg-emerald-100 text-emerald-800 border-emerald-300' : 'bg-white text-purple-900 border-purple-400'}">🤖 Robot: ${robotDaily.canFight ? 'Czeka!' : '✓'}</span>
+          </div>
+        </div>
+      `
+      : "";
+
+    const robotLockedForKids = !isTata && !robotDaily.canFight;
+    const arenaContentHtml = `
+      ${treasuresBarHtml}
+      <div class="space-y-4">
+        <!-- WYRÓŻNIONA KARTA: POTĘŻNY ROBOT (20 HP, RAZ DZIENNIE, WE DWÓCH) -->
+        <div id="btnRobotBossArena" onclick="${robotLockedForKids ? '' : 'startRobotBossBattle()'}"
+             class="${robotLockedForKids ? 'opacity-75 cursor-not-allowed' : 'kid-card cursor-pointer'} rounded-3xl border-4 ${robotLockedForKids ? 'border-slate-300 bg-slate-100 text-slate-700' : 'border-cyan-400 bg-gradient-to-r from-slate-900 via-indigo-950 to-cyan-950 text-white shadow-xl'} p-5">
+          <div class="flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div class="flex items-center gap-4 text-center sm:text-left">
+              <div class="text-6xl md:text-7xl float-anim drop-shadow-lg shrink-0">🤖⚡</div>
+              <div>
+                <div class="inline-flex flex-wrap items-center gap-1.5 mb-1">
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${robotLockedForKids ? 'bg-emerald-600 text-white' : 'bg-cyan-400 text-slate-950'}">
+                    ${isTata ? '🧪 TEST TATY (BEZ LIMITU)' : (robotDaily.canFight ? '🔥 BOSS DNIA (1x DZIENNIE)' : '✅ POKONANY DZIŚ! WRÓĆ JUTRO')}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-400 text-slate-950">
+                    🎁 Nagroda: 🥈 + 👑 dla każdego brata!
+                  </span>
+                </div>
+                <h3 class="text-xl md:text-2xl font-extrabold">Potężny Robot (Walka we Dwóch • 20 HP)</h3>
+                <p class="text-xs md:text-sm ${robotLockedForKids ? 'text-slate-600' : 'text-cyan-100'} mt-1 font-bold">
+                  Wielka bitwa Igora i Huberta! 20 HP Robota, 5 ❤️ drużyny i ataki głosowe do mikrofonu!
+                </p>
+              </div>
+            </div>
+            <div class="shrink-0 w-full sm:w-auto">
+              <span class="block text-center px-5 py-3 rounded-2xl font-extrabold text-sm shadow-lg ${robotLockedForKids ? 'bg-slate-300 text-slate-600' : 'bg-gradient-to-r from-cyan-400 to-amber-400 text-slate-950'}">
+                ${robotLockedForKids ? '⏳ Wróć jutro' : '⚡ Walcz z Robotem ▶'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <!-- SIATKA POZOSTAŁYCH TRYBÓW ARENY -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          ${state.profile !== "duel" ? `
+            <div id="btnSoloDragonArena" onclick="startSoloDragonBattle()" class="kid-card cursor-pointer rounded-3xl border-4 border-orange-400 bg-gradient-to-br from-orange-50 via-amber-50 to-rose-50 p-5 shadow-md flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-5xl">🐉🔥</span>
+                  <span class="px-2.5 py-1 rounded-full bg-orange-500 text-white font-extrabold text-[11px]">
+                    ${isTata ? '🧪 TEST' : `🎁 Skrzynie dziś: ${soloDaily.remaining}/${soloDaily.limit}`}
+                  </span>
+                </div>
+                <h3 class="text-xl font-extrabold text-orange-950">Smok Solo (Walka w pojedynkę)</h3>
+                <p class="text-xs font-bold text-slate-600 mt-1">${soloHpDesc} • Pokonaj Smoka sam bez pomocy brata i zdobądź skrzynię!</p>
+              </div>
+              <div class="mt-4 text-right">
+                <span class="inline-block px-4 py-2 rounded-xl bg-gradient-to-r from-orange-500 to-rose-600 text-white font-extrabold text-xs shadow">⚔️ Walcz solo ▶</span>
+              </div>
+            </div>
+          ` : ''}
+
+          <div id="btnCoopDragonMenu" onclick="startCoopDragonBattle()" class="kid-card cursor-pointer rounded-3xl border-4 border-emerald-400 bg-gradient-to-br from-emerald-50 to-teal-100 p-5 shadow-md flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-5xl">🐉🛡️</span>
+                <span class="px-2.5 py-1 rounded-full bg-emerald-600 text-white font-extrabold text-[11px]">
+                  ${isTata ? '🧪 TEST' : `🎁 Skrzynie dziś: ${dragonDaily.remaining}/${dragonDaily.limit}`}
+                </span>
+              </div>
+              <h3 class="text-xl font-extrabold text-emerald-950">Smok we Dwóch (Kooperacja)</h3>
+              <p class="text-xs font-bold text-slate-600 mt-1">10 HP Smoka • 4 ❤️ drużyny • Igor i Hubert bronią się razem tarczą i mieczem!</p>
+            </div>
+            <div class="mt-4 text-right">
+              <span class="inline-block px-4 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-700 text-white font-extrabold text-xs shadow">🛡️ Walczcie razem ▶</span>
+            </div>
+          </div>
+
+          <div id="btnDuelMenuAlways" onclick="startDuelAllWords()" class="kid-card cursor-pointer rounded-3xl border-4 border-purple-400 bg-gradient-to-br from-purple-50 to-pink-100 p-5 shadow-md flex flex-col justify-between">
+            <div>
+              <div class="flex justify-between items-center mb-2">
+                <span class="text-5xl">⚔️🏆</span>
+                <span class="px-2.5 py-1 rounded-full bg-purple-600 text-white font-extrabold text-[11px]">
+                  ${isTata ? '🧪 TEST' : `🎁 Skrzynie dziś: ${duelDaily.remaining}/${duelDaily.limit}`}
+                </span>
+              </div>
+              <h3 class="text-xl font-extrabold text-purple-950">Pojedynek Braci (VS)</h3>
+              <p class="text-xs font-bold text-slate-600 mt-1">12 pytań na zmianę • 7 ❤️ dla każdego • Kto szybciej pokona brata?</p>
+            </div>
+            <div class="mt-4 text-right">
+              <span class="inline-block px-4 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-pink-600 text-white font-extrabold text-xs shadow">⚔️ Rozpocznij pojedynek ▶</span>
+            </div>
+          </div>
+
+          ${state.profile !== "duel" ? `
+            <div onclick="startGrandExam()" class="kid-card cursor-pointer rounded-3xl border-4 border-amber-400 bg-gradient-to-br from-amber-50 to-yellow-100 p-5 shadow-md flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-center mb-2">
+                  <span class="text-5xl">🎓👑</span>
+                  <span class="px-2.5 py-1 rounded-full bg-amber-500 text-amber-950 font-extrabold text-[11px]">🎁 Skrzynia za wynik</span>
+                </div>
+                <h3 class="text-xl font-extrabold text-amber-950">${examTitle}</h3>
+                <p class="text-xs font-bold text-slate-600 mt-1">${examDesc}</p>
+              </div>
+              <div class="mt-4 text-right">
+                <span class="inline-block px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs shadow">🎓 Start sprawdzianu ▶</span>
+              </div>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+
+    mc.innerHTML = `
+      <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-sky-200 p-4 md:p-6">
+        <!-- DWA DUŻE, CZYTELNE PRZYCISKI ZAKŁADEK -->
+        <div class="grid grid-cols-2 gap-2.5 mb-4">
+          <button id="menuTabLessonsBtn" onclick="switchMenuTab('lessons')" class="kid-card py-3 px-4 rounded-2xl border-3 font-extrabold text-sm md:text-lg flex items-center justify-center gap-2 shadow-sm ${activeTab === 'lessons' ? 'bg-gradient-to-r from-sky-500 to-indigo-600 text-white border-indigo-700 shadow-lg' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'}">
+            <span class="text-xl md:text-2xl">📚</span>
+            <span>Lekcje (${visibleLessons.length})</span>
+          </button>
+          <button id="menuTabArenaBtn" onclick="switchMenuTab('arena')" class="kid-card py-3 px-4 rounded-2xl border-3 font-extrabold text-sm md:text-lg flex items-center justify-center gap-2 shadow-sm ${activeTab === 'arena' ? 'bg-gradient-to-r from-purple-600 via-indigo-600 to-cyan-600 text-white border-purple-800 shadow-lg' : 'bg-slate-100 hover:bg-slate-200 text-slate-700 border-slate-300'}">
+            <span class="text-xl md:text-2xl">⚔️🤖</span>
+            <span>Arena Walk</span>
+            ${arenaReadyCount > 0 ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${activeTab === 'arena' ? 'bg-amber-400 text-slate-950' : 'bg-rose-500 text-white'}">${arenaReadyCount}</span>` : ''}
+          </button>
+        </div>
+
+        <!-- LEKKI PASEK NARZĘDZI POD ZAKŁADKAMI -->
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100">
+          <div class="flex flex-wrap gap-2 items-center">
+            ${fortuneWheelBtnHtml}
+            ${hardWordsBtnHtml}
+            ${state.profile !== "duel" ? `<button id="menuChestShopBtn" onclick="openChestShopModal()" class="kid-card px-3.5 py-2 rounded-2xl bg-amber-50 hover:bg-amber-100 border-2 border-amber-400 text-amber-950 font-extrabold text-xs md:text-sm flex items-center gap-1.5"><span>🛒</span> Sklepik (${pStars} ⭐)${pStars >= 50 ? ' <span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px]">Kup!</span>' : ''}</button>` : ''}
+          </div>
+          <div class="flex flex-wrap gap-2 items-center">
+            ${tataSimSwitchHtml}
+            ${isTata && !isV16PublishedForKids() ? `<span class="px-2.5 py-1 rounded-xl bg-amber-200 border border-amber-500 text-amber-950 font-extrabold text-[11px]">🧪 Podgląd v16.0 (Tylko Tata)</span>` : ''}
+          </div>
+        </div>
+
+        ${activeTab === "arena" ? arenaContentHtml : `${dailyQuestBanner}${lessonsGridHtml}`}
+      </div>
+    `;
+    return;
+  }
+
+  // =========================================================================
+  // KLASYCZNE MENU (DLA CHŁOPCÓW DO CZASU ZATWIERDZENIA WERSJI 16.0 PRZEZ TATĘ)
+  // =========================================================================
+  const chestShopMenuBtnHtml = state.profile !== "duel"
+    ? `<button id="menuChestShopBtn" onclick="openChestShopModal()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 border-3 border-amber-400 text-amber-950 font-extrabold text-xs md:text-sm shadow-sm flex items-center gap-2">
+         <span class="text-lg">🛒</span>
+         <span>Sklepik (${pStars} ⭐)</span>
+         ${pStars >= 50 ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px]">Kup skrzynię!</span>` : ``}
+       </button>`
+    : "";
+
   const duelDaily = getDailySpecialChestStatus("duel");
   const dragonDaily = getDailySpecialChestStatus("dragon");
   const alwaysBrothersButtons = `
     <button id="btnDuelMenuAlways" onclick="startDuelAllWords()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-purple-600 to-pink-600 text-white font-extrabold text-xs md:text-sm shadow-lg border-2 border-purple-300 flex items-center gap-1.5">
       <span>⚔️</span> Pojedynek Braci (VS)
-      <span class="px-1.5 py-0.5 rounded-lg bg-white/20 text-[10px]">${isTata ? '🧪 TEST' : `🎁 ${duelDaily.remaining}/${duelDaily.limit}`}</span>
+      <span class="px-1.5 py-0.5 rounded-lg bg-white/20 text-[10px]">🎁 ${duelDaily.remaining}/${duelDaily.limit}</span>
     </button>
     <button id="btnCoopDragonMenu" onclick="startCoopDragonBattle()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-700 text-white font-extrabold text-xs md:text-sm shadow-lg border-2 border-emerald-300 flex items-center gap-1.5">
       <span>🐉🛡️</span> Walka ze Smokiem
-      <span class="px-1.5 py-0.5 rounded-lg bg-white/20 text-[10px]">${isTata ? '🧪 TEST' : `🎁 ${dragonDaily.remaining}/${dragonDaily.limit}`}</span>
+      <span class="px-1.5 py-0.5 rounded-lg bg-white/20 text-[10px]">🎁 ${dragonDaily.remaining}/${dragonDaily.limit}</span>
     </button>
   `;
 
-  let topActionHtml = "";
-  if (state.profile === "duel") {
-    topActionHtml = `<div class="flex flex-wrap gap-2 items-center">${alwaysBrothersButtons}</div>`;
-  } else if (state.profile === "hubert" || state.profile === "tata") {
-    const examLabel = state.profile === "tata" ? (state.tataPreviewAsIgor ? "🎓👑 Sprawdzian (Igor)" : "🎓👑 Sprawdzian (Hubert)") : "🎓👑 Sprawdzian Huberta";
-    const examSub = (state.profile === "tata" && state.tataPreviewAsIgor) ? "15 pytań + ze słuchu!" : "10 pytań + 5 x Wymowa!";
-    topActionHtml = `<div class="flex flex-wrap gap-2 items-center">${hardWordsBtnHtml}${alwaysBrothersButtons}<button onclick="startGrandExam()" class="kid-card px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs md:text-sm shadow-lg flex flex-col"><span class="text-center">${examLabel}</span><span class="text-[10px] font-bold text-center text-amber-100">${examSub}</span></button></div>`;
-  } else {
-    topActionHtml = `<div class="flex flex-wrap gap-2 items-center">${hardWordsBtnHtml}${alwaysBrothersButtons}<button onclick="startGrandExam()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center gap-1.5">🎓👑 Wielki Sprawdzian</button></div>`;
-  }
-
-  const eqList = Array.isArray(state.equalizedLessonsForIgor) ? state.equalizedLessonsForIgor : [];
-
-  const mc = document.getElementById("mainContainer");
-  if (!mc) return;
+  let topActionHtml = state.profile === "duel"
+    ? `<div class="flex flex-wrap gap-2 items-center">${alwaysBrothersButtons}</div>`
+    : `<div class="flex flex-wrap gap-2 items-center">${hardWordsBtnHtml}${alwaysBrothersButtons}<button onclick="startGrandExam()" class="kid-card px-4 py-2.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center gap-1.5">🎓👑 Wielki Sprawdzian</button></div>`;
 
   mc.innerHTML = `
     <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-sky-200 p-4 md:p-6">
@@ -743,44 +1011,11 @@ function showLessonMenu() {
           ${chestShopMenuBtnHtml}
           ${fortuneWheelBtnHtml}
           <button onclick="startKidVoiceTour()" class="kid-card px-4 py-2.5 rounded-2xl bg-amber-100 border-3 border-amber-400 text-amber-950 font-extrabold text-sm flex items-center gap-2 shadow-sm"><span class="text-xl">🦉🔊</span> Posłuchaj Sówki</button>
-          ${whatsNewBtnMenu}
-          ${tataSimSwitchHtml}
         </div>
         ${topActionHtml}
       </div>
       ${dailyQuestBanner}
-      <div id="lessonsGridBox" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 rounded-2xl p-1">
-        ${visibleLessons.map(l => {
-          const doneCount = (state.stats[pKey].lessonCounts && state.stats[pKey].lessonCounts[l.id]) || 0;
-          const testWordsCount = Array.isArray(l.items) ? l.items.filter(it => it.testOnly).length : 0;
-          const isEqualized = eqList.includes(l.id);
-          const eqBadge = isEqualized
-            ? `<span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-900 font-extrabold text-[10px] border border-indigo-400">🧑 Poziom Huberta (6 opcji)</span>`
-            : "";
-          const testBadge = l.testOnly
-            ? `<span class="px-2 py-0.5 rounded-full bg-amber-300 text-amber-950 font-extrabold text-[10px] border border-amber-500">🧪 TESTOWA (TYLKO TATA)</span>`
-            : (state.profile === "tata" && testWordsCount > 0 ? `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 font-bold text-[10px] border border-amber-400">🧪 +${testWordsCount} słówek testowych</span>` : "");
-          return `
-            <div id="lessonCard_${l.id}" onclick="startLesson('${l.id}')" class="kid-card cursor-pointer rounded-3xl border-4 ${l.borderColor} bg-white hover:bg-slate-50 p-4 shadow-md flex flex-col justify-between">
-              <div>
-                <div class="flex justify-between items-center mb-2 gap-1 flex-wrap">
-                  <span class="text-4xl drop-shadow-sm">${l.icon}</span>
-                  <div class="flex flex-col items-end gap-1">
-                    <span class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 font-bold text-[10px] border border-emerald-200">Powtórki: ${doneCount}x</span>
-                    ${eqBadge}
-                    ${testBadge}
-                  </div>
-                </div>
-                <h3 class="text-lg font-extrabold text-slate-900 leading-tight">${l.title}</h3>
-                <p class="text-[11px] text-slate-500 mt-1">${l.subtitle}</p>
-              </div>
-              <div class="mt-3 pt-2 border-t border-slate-100 flex justify-end items-center">
-                <span class="px-4 py-1.5 rounded-xl bg-gradient-to-r ${l.color} text-white font-bold text-xs shadow drop-shadow-md">Start ▶</span>
-              </div>
-            </div>
-          `;
-        }).join("")}
-      </div>
+      ${lessonsGridHtml}
     </div>
   `;
 }
@@ -817,6 +1052,132 @@ function startHardWordsTraining() {
   renderCurrentQuestion();
 }
 
+// ------------------------------------------------------------------------
+// SMOK SOLO (OSOBNO DLA IGORA I HUBERTA — LIMIT 3 SKRZYNIE DZIENNIE NA PROFIL)
+// ------------------------------------------------------------------------
+function startSoloDragonBattle() {
+  cancelAllSpeechAndTimers();
+  resetBrothersAndOverlayState(true);
+  if (!state.profile || state.profile === "duel") return;
+
+  const isIgor = isEffectiveIgorMode();
+  const maxHp = isIgor ? 7 : 9;
+  const maxHearts = isIgor ? 3 : 4;
+
+  state.currentLessonId = "dragon_solo";
+  state.lastPlayedLessonId = "dragon_solo";
+  state.currentSubMode = "listen_pick";
+  state.isExamMode = false;
+  state.isHardWordsMode = false;
+  state.isCoopDragonMode = false;
+  state.isRobotBossMode = false;
+  state.isSoloDragonMode = true;
+  state.duelReadyWaiting = false;
+  state.roundIndex = 0;
+  state.roundScore = 0;
+  state.roundMistakes = 0;
+  state.roundResults = [];
+  state.currentQuestionMistakes = 0;
+  window._letterTargetWord = "";
+  window._letterRoundIdx = -1;
+
+  state.dragonBattle = {
+    bossType: "solo_dragon",
+    dragonHp: maxHp,
+    maxDragonHp: maxHp,
+    teamHp: maxHearts,
+    maxTeamHp: maxHearts,
+    statusText: `🐉 Smok Solo atakuje! Odpowiadaj poprawnie, aby zablokować ogień tarczą 🛡️ i zadać cios ⚔️!`,
+    animClass: ""
+  };
+
+  const pool = shuffleArray(collectWordsPoolForAge(isIgor));
+  const rawQuestions = [];
+  for (let i = 0; i < 18; i++) {
+    const item = Object.assign({}, pool[i % pool.length]);
+    item._dragonMicQuestion = false;
+    item._dragonMicTries = 0;
+    rawQuestions.push(item);
+  }
+
+  // Okazjonalny atak głosowy do mikrofonu: 1 dla Igora, 2 dla Huberta
+  const micSlots = [];
+  for (let i = 1; i < 12; i++) {
+    if (isWordEligibleForMicQuestion(rawQuestions[i]) && !rawQuestions[i].audioOnly) micSlots.push(i);
+  }
+  shuffleArray(micSlots).slice(0, isIgor ? 1 : 2).forEach(idx => {
+    rawQuestions[idx]._dragonMicQuestion = true;
+    rawQuestions[idx]._dragonMicTries = 0;
+  });
+
+  state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.3);
+  updateHeaderUI();
+  renderCurrentQuestion();
+}
+
+// ------------------------------------------------------------------------
+// POTĘŻNY ROBOT (20 HP, 5 ❤️, WE DWÓCH, RAZ DZIENNIE, NAGRODA 🥈 + 👑)
+// ------------------------------------------------------------------------
+function startRobotBossBattle() {
+  cancelAllSpeechAndTimers();
+  if (typeof clearAllDragonBattleTimers === "function") clearAllDragonBattleTimers();
+  clearTimeout(window._dragonPendingNextTimer);
+  window._dragonAnimUntil = 0;
+  if (typeof hideDragonFullscreenClash === "function") hideDragonFullscreenClash();
+
+  const isTata = state.profile === "tata" || state.returnProfileAfterBrothers === "tata";
+  const robotDaily = getDailyRobotBossStatus();
+  if (!isTata && !robotDaily.canFight) {
+    playEffect("beep");
+    speakSequence([{ lang: "pl", text: "Potężny Robot został już dzisiaj pokonany! Wróćcie jutro po kolejne wielkie skrzynie!" }]);
+    return;
+  }
+
+  if (state.profile && state.profile !== "duel") {
+    state.returnProfileAfterBrothers = state.profile;
+  }
+
+  const topH = document.getElementById("topHeader");
+  if (topH) topH.classList.remove("hidden");
+  state.currentLessonId = "robot_boss";
+  state.lastPlayedLessonId = "robot_boss";
+  state.currentSubMode = "listen_pick";
+  state.isExamMode = false;
+  state.isHardWordsMode = false;
+  state.isSoloDragonMode = false;
+  state.isCoopDragonMode = false;
+  state.isRobotBossMode = true;
+  state.robotMistakes = [];
+  state.roundIndex = 0;
+  state.roundScore = 0;
+  state.roundMistakes = 0;
+  state.roundResults = [];
+  state.currentQuestionMistakes = 0;
+  state.duelTurn = "igor";
+  state.duelReadyWaiting = true;
+  window._letterTargetWord = "";
+  window._letterRoundIdx = -1;
+
+  const bossHp = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotBossHp) ? APP_CONFIG.robotBossHp : 20;
+  const teamHp = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotTeamHp) ? APP_CONFIG.robotTeamHp : 5;
+
+  state.dragonBattle = {
+    bossType: "robot",
+    dragonHp: bossHp,
+    maxDragonHp: bossHp,
+    teamHp: teamHp,
+    maxTeamHp: teamHp,
+    statusText: "🤖⚡ POTĘŻNY ROBOT ładuje laser! Pokonajcie go wspólnie (20 HP), a każdy zgarnie Srebrną i Złotą Skrzynię!",
+    animClass: ""
+  };
+
+  // 36 pytań na zmianę (Igor dostaje 2 pytania mikrofonowe, Hubert 3)
+  const rawQuestions = buildInterleavedBrothersQuestions(36, 2, 3);
+  state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.3);
+  updateHeaderUI();
+  renderCurrentQuestion();
+}
+
 function startCoopDragonBattle() {
   cancelAllSpeechAndTimers();
   if (typeof clearAllDragonBattleTimers === "function") clearAllDragonBattleTimers();
@@ -833,12 +1194,17 @@ function startCoopDragonBattle() {
   state.currentLessonId = "dragon_coop";
   state.lastPlayedLessonId = "dragon_coop";
   state.currentSubMode = "listen_pick";
-  state.isExamMode = false; state.isHardWordsMode = false; state.isCoopDragonMode = true;
+  state.isExamMode = false;
+  state.isHardWordsMode = false;
+  state.isSoloDragonMode = false;
+  state.isRobotBossMode = false;
+  state.isCoopDragonMode = true;
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0; state.roundResults = []; state.currentQuestionMistakes = 0;
   state.duelTurn = "igor";
   state.duelReadyWaiting = true;
   window._letterTargetWord = ""; window._letterRoundIdx = -1;
   state.dragonBattle = {
+    bossType: "coop_dragon",
     dragonHp: 10,
     maxDragonHp: 10,
     teamHp: 4,
@@ -847,25 +1213,8 @@ function startCoopDragonBattle() {
     animClass: ""
   };
 
-  const all = collectAllWordsForBrothersModes();
-  const shuffled = shuffleArray(all);
-  const rawQuestions = [];
-  for (let i = 0; i < 24; i++) {
-    const item = Object.assign({}, shuffled[i % shuffled.length]);
-    item._dragonMicQuestion = false;
-    item._dragonMicTries = 0;
-    rawQuestions.push(item);
-  }
-
-  const hubertTurnIndices = [1, 3, 5, 7, 9, 11];
-  const pickedMicIndices = shuffleArray(hubertTurnIndices).slice(0, 2);
-  pickedMicIndices.forEach(idx => {
-    if (rawQuestions[idx]) {
-      rawQuestions[idx]._dragonMicQuestion = true;
-      rawQuestions[idx]._dragonMicTries = 0;
-    }
-  });
-
+  // 24 pytania na zmianę (Igor dostaje 1 pytanie mikrofonowe, Hubert 2)
+  const rawQuestions = buildInterleavedBrothersQuestions(24, 1, 2);
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.35);
   updateHeaderUI();
   renderCurrentQuestion();
@@ -907,7 +1256,7 @@ function startLesson(lessonId, subMode = null) {
   if (state.profile === "duel") initDuelBattleState();
 
   if (subMode === "pancake_cooking_game") {
-    state.roundQuestions = [{ en: "Pancakes", pl: "Pankejksy", icon: "🥞" }];
+    state.roundQuestions = [{ en: "Pancakes", pl: "Pankejki", icon: "🥞" }];
     if (typeof startPancakeCookingGame === "function") return startPancakeCookingGame(lesson);
   }
 
@@ -929,7 +1278,21 @@ function startLesson(lessonId, subMode = null) {
 
   const shuffled = shuffleArray(pool);
   const rawQuestions = [];
-  for (let i = 0; i < totalQ; i++) rawQuestions.push(Object.assign({}, shuffled[i % shuffled.length]));
+  for (let i = 0; i < totalQ; i++) rawQuestions.push(Object.assign({}, shuffled[i % shuffled.length], { _sourceLessonId: lesson.id }));
+
+  // W standardowym quizie (listen_pick) Igor (i Hubert) dostaje od czasu do czasu 1 pytanie do mikrofonu!
+  if (subMode === "listen_pick" && state.profile !== "duel" && lesson.type !== "prepositions" && !lesson.audioQuizOnly && rawQuestions.length >= 5) {
+    const micCandidates = [];
+    for (let i = 1; i < rawQuestions.length; i++) {
+      if (isWordEligibleForMicQuestion(rawQuestions[i]) && !rawQuestions[i].audioOnly) {
+        micCandidates.push(i);
+      }
+    }
+    if (micCandidates.length > 0 && Math.random() < 0.75) {
+      const pickedIdx = micCandidates[Math.floor(Math.random() * micCandidates.length)];
+      rawQuestions[pickedIdx]._occasionalMicQuestion = true;
+    }
+  }
 
   if (subMode === "audio_only_quiz") {
     const directions = shuffleArray(rawQuestions.map((_, i) => (i % 2 === 0 ? "pl_to_en" : "en_to_pl")));
@@ -960,17 +1323,14 @@ function startDuelAllWords() {
   const topH = document.getElementById("topHeader");
   if (topH) topH.classList.remove("hidden");
   state.profile = "duel"; state.currentLessonId = "duel_all"; state.lastPlayedLessonId = "duel_all"; state.currentSubMode = "listen_pick";
-  state.isExamMode = false; state.isHardWordsMode = false; state.isCoopDragonMode = false;
+  state.isExamMode = false; state.isHardWordsMode = false; state.isCoopDragonMode = false; state.isSoloDragonMode = false; state.isRobotBossMode = false;
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0;
   state.roundResults = []; state.currentQuestionMistakes = 0; state.duelScores = { igor: 0, hubert: 0 };
   state.duelTurn = "igor"; state.duelReadyWaiting = true;
   initDuelBattleState();
   window._letterTargetWord = ""; window._letterRoundIdx = -1;
 
-  const all = collectAllWordsForBrothersModes();
-  const shuffled = shuffleArray(all);
-  const rawQuestions = [];
-  for (let i = 0; i < 12; i++) rawQuestions.push(shuffled[i % shuffled.length]);
+  const rawQuestions = buildInterleavedBrothersQuestions(12, 0, 0);
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.35);
   updateHeaderUI();
   renderCurrentQuestion();
@@ -987,12 +1347,12 @@ function startGrandExam() {
   let allListen = [];
   state.lessons.filter(l => !l.testOnly || state.profile === "tata").forEach(l => {
     if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game") {
-      getVisibleLessonItems(l.items, true, l.id).forEach(it => allListen.push(it));
+      getVisibleLessonItems(l.items, true, l.id).forEach(it => allListen.push(Object.assign({}, it, { _sourceLessonId: l.id })));
     }
   });
   let allMic = [];
   const pStudio = state.lessons.find(l => l.id === "pronunciation_studio");
-  if (pStudio) getVisibleLessonItems(pStudio.items, true, pStudio.id).forEach(it => allMic.push(it));
+  if (pStudio) getVisibleLessonItems(pStudio.items, true, pStudio.id).forEach(it => allMic.push(Object.assign({}, it, { _sourceLessonId: pStudio.id })));
 
   let examList = [];
   const shuffledListen = shuffleArray(allListen);
@@ -1003,7 +1363,10 @@ function startGrandExam() {
     for (let i = 0; i < 5; i++) { let q = Object.assign({}, shuffledMic[i % shuffledMic.length]); q._examModeType = "mic_game"; examList.push(q); }
     examList = shuffleArray(examList);
   } else {
-    for (let i = 0; i < 15; i++) { let q = Object.assign({}, shuffledListen[i % shuffledListen.length]); q._examModeType = "listen_pick"; examList.push(q); }
+    // Igor w sprawdzianie: 13 pytań z wyborem (4 opcje) + 2 okazjonalne pytania do mikrofonu!
+    for (let i = 0; i < 13; i++) { let q = Object.assign({}, shuffledListen[i % shuffledListen.length]); q._examModeType = "listen_pick"; examList.push(q); }
+    for (let i = 0; i < 2; i++) { let q = Object.assign({}, shuffledMic[i % shuffledMic.length]); q._examModeType = "mic_game"; examList.push(q); }
+    examList = shuffleArray(examList);
   }
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(examList, 0.35);
   renderCurrentQuestion();

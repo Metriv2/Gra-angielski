@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/05-rewards-wardrobe.js
-   OSIĄGNIĘCIA, OSOBNY SKLEPIK ZE SKRZYNIAMI (V15.12), GARDEROBA, SPIŻARNIA, KLASER
+   OSIĄGNIĘCIA (V16.0: PASKI POSTĘPU), SKLEPIK, GARDEROBA + NAKLEJKI NA UBRANIA
    ============================================================================ */
 
 const OUTFITS_DB = {
@@ -356,7 +356,7 @@ function randomizeAvatarOutfit() {
     return pool[Math.floor(Math.random() * pool.length)].src;
   };
 
-  if (!p.avatar) p.avatar = { head: "", torso: "", legs: "", pet: "" };
+  if (!p.avatar) p.avatar = { head: "", torso: "", legs: "", pet: "", sticker: "" };
   p.avatar.head = pickOther(ownedHead, p.avatar.head);
   p.avatar.torso = pickOther(ownedTorso, p.avatar.torso);
   p.avatar.legs = pickOther(ownedLegs, p.avatar.legs);
@@ -389,7 +389,7 @@ function equipSpecificOutfitSet(setKey) {
   if (!target) return;
 
   const p = ensurePlayerStructure(state.stats[profKey]);
-  if (!p.avatar) p.avatar = { head: "", torso: "", legs: "", pet: "" };
+  if (!p.avatar) p.avatar = { head: "", torso: "", legs: "", pet: "", sticker: "" };
   p.avatar.head = target.head;
   p.avatar.torso = target.torso;
   p.avatar.legs = target.legs;
@@ -425,6 +425,28 @@ function equipNextCompleteOutfitSet() {
   equipSpecificOutfitSet(nextSet.key);
 }
 
+function equipAvatarSticker(stickerId) {
+  const profKey = getActiveProfileKey();
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  if (!p.avatar) p.avatar = { head: "", torso: "", legs: "", pet: "", sticker: "" };
+
+  const nextVal = p.avatar.sticker === stickerId ? "" : stickerId;
+  p.avatar.sticker = nextVal;
+  state.stats[profKey] = p;
+  playEffect(nextVal ? "success" : "beep");
+  saveCloudData();
+  updateAvatarPreviewWithCalibrator();
+  renderAvatarItems();
+  if (typeof updateHeaderUI === "function") updateHeaderUI();
+
+  if (nextVal) {
+    const stObj = STICKER_POOL.find(s => s.id === nextVal);
+    if (stObj) {
+      speakSequence([{ lang: "pl", text: `Super! Przyklejono naklejkę na koszulkę: ${stObj.name}!` }]);
+    }
+  }
+}
+
 function setWardrobeButtonHighlight(btnId, active) {
   const el = document.getElementById(btnId);
   if (!el) return;
@@ -447,19 +469,19 @@ function runChestShopNewPlaceTour() {
     speakSequence([
       {
         lang: "pl",
-        text: `Cześć ${kidName}! Witaj w nowym Sklepiku ze Skrzyniami! Od teraz nie musisz przewijać Garderoby – klikasz u góry złoty przycisk Sklepik i masz wszystko od razu przed sobą!`,
+        text: `Cześć ${kidName}! Witaj w Sklepiku ze Skrzyniami! Klikasz u góry złoty przycisk Sklepik i masz wszystko od razu przed sobą!`,
         onStart: () => setShopStarsHighlight(true),
         onEnd: () => setShopStarsHighlight(false)
       },
       {
         lang: "pl",
-        text: "Tutaj na samej górze świeci złoty przycisk Sówki: Ile mam gwiazdek i na co wystarczy! Kliknij go w każdej chwili, a powiem Ci dokładnie, ile brakuje Ci do skrzyń!",
+        text: "Tutaj świeci przycisk Sówki: Ile mam gwiazdek i na co wystarczy! Kliknij go w każdej chwili, a powiem Ci, ile brakuje do skrzyń!",
         onStart: () => setWardrobeButtonHighlight("shopAdvisorBtn", true),
         onEnd: () => setWardrobeButtonHighlight("shopAdvisorBtn", false)
       },
       {
         lang: "pl",
-        text: "A tu pod spodem stoją trzy skrzynie: Brązowa za 50, Srebrna za 120 i Złota za 250 gwiazdek! Możesz je kupić jednym kliknięciem!",
+        text: "A pod spodem stoją trzy skrzynie: Brązowa za 50, Srebrna za 120 i Złota za 250 gwiazdek!",
         onStart: () => setShopChestHighlight(["bronze", "silver", "gold"]),
         onEnd: () => setShopChestHighlight([])
       }
@@ -490,7 +512,7 @@ function runWardrobeNewButtonsTour() {
     speakSequence([
       {
         lang: "pl",
-        text: `Cześć ${kidName}! Zobacz na nowe, magiczne przyciski w Twojej Garderobie!`,
+        text: `Cześć ${kidName}! Zobacz na magiczne przyciski w Twojej Garderobie!`,
         onStart: () => {
           setWardrobeButtonHighlight("avatarRandomOutfitBtn", false);
           setWardrobeButtonHighlight("avatarFullSetBtn", false);
@@ -498,7 +520,7 @@ function runWardrobeNewButtonsTour() {
       },
       {
         lang: "pl",
-        text: "Tutaj pod Twoim bohaterem świeci się teraz zielony przycisk z kostką: Wylosuj strój! Kliknij go, a gra sama ubierze Cię w zabawne połączenie z Twoich ubrań!",
+        text: "Tutaj pod Twoim bohaterem świeci się zielony przycisk z kostką: Wylosuj strój!",
         onStart: () => {
           setWardrobeButtonHighlight("avatarFullSetBtn", false);
           setWardrobeButtonHighlight("avatarRandomOutfitBtn", true);
@@ -507,7 +529,7 @@ function runWardrobeNewButtonsTour() {
       },
       {
         lang: "pl",
-        text: "A teraz świeci się fioletowy przycisk z błyskawicą: Cały zestaw! Kliknij go, żeby jednym kliknięciem ubrać kompletne przebranie, na przykład całego Strażaka, Batmana albo Kosmonautę! Spróbuj teraz kliknąć któryś przycisk!",
+        text: "A obok świeci fioletowy przycisk: Cały zestaw! Jednym kliknięciem założysz pełny strój!",
         onStart: () => {
           setWardrobeButtonHighlight("avatarRandomOutfitBtn", false);
           setWardrobeButtonHighlight("avatarFullSetBtn", true);
@@ -533,7 +555,7 @@ function toggleFilenameFirstLetterCase(path) {
 
 function handleOutfitImgError(imgEl, primarySrc, fallbackSrc) {
   if (!imgEl) return;
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
   const attempt = parseInt(imgEl.dataset.retry || "0", 10);
 
   if (attempt === 0) {
@@ -718,23 +740,23 @@ function getAvatarShoppingAdvisorSummary(profKey = null) {
   let missingText = "";
 
   if (stars >= 250) {
-    canBuyText = "Możesz za to kupić każdą skrzynię: Brązową za 50, Srebrną za 120 albo najlepszą Złotą Skrzynię za 250 gwiazdek!";
+    canBuyText = "Możesz kupić każdą skrzynię: Brązową za 50, Srebrną za 120 albo najlepszą Złotą Skrzynię za 250 gwiazdek!";
     missingText = "Masz już wystarczająco dużo gwiazdek nawet na najdroższą Złotą Skrzynię!";
   } else if (stars >= 120) {
     const missGold = 250 - stars;
     canBuyText = "Możesz już kupić Brązową Skrzynię za 50 gwiazdek albo Srebrną Skrzynię za 120 gwiazdek!";
-    missingText = `Do najdroższej Złotej Skrzyni brakuje Ci jeszcze ${missGold} gwiazdek.`;
+    missingText = `Do najdroższej Złotej Skrzyni brakuje Ci jeszcze ${plGenitiveCount(missGold, "gwiazdki", "gwiazdek")}.`;
   } else if (stars >= 50) {
     const missSilver = 120 - stars;
     const missGold = 250 - stars;
     canBuyText = "Możesz już kupić Brązową Skrzynię za 50 gwiazdek!";
-    missingText = `Do Srebrnej Skrzyni brakuje Ci ${missSilver} gwiazdek, a do Złotej ${missGold} gwiazdek.`;
+    missingText = `Do Srebrnej Skrzyni brakuje Ci ${plGenitiveCount(missSilver, "gwiazdki", "gwiazdek")}, a do Złotej ${plGenitiveCount(missGold, "gwiazdki", "gwiazdek")}.`;
   } else {
     const missBronze = 50 - stars;
     const missSilver = 120 - stars;
     const missGold = 250 - stars;
     canBuyText = "Na razie zbierasz gwiazdki i jeszcze nie możesz kupić skrzyni.";
-    missingText = `Do Brązowej Skrzyni brakuje Ci ${missBronze} gwiazdek, do Srebrnej ${missSilver}, a do Złotej ${missGold} gwiazdek.`;
+    missingText = `Do Brązowej Skrzyni brakuje Ci ${plGenitiveCount(missBronze, "gwiazdki", "gwiazdek")}, do Srebrnej ${plGenitiveCount(missSilver, "gwiazdki", "gwiazdek")}, a do Złotej ${plGenitiveCount(missGold, "gwiazdki", "gwiazdek")}.`;
   }
 
   return {
@@ -742,12 +764,12 @@ function getAvatarShoppingAdvisorSummary(profKey = null) {
     stars,
     canBuyText,
     missingText,
-    fullSpeech: `Cześć ${kidName}! Masz teraz ${stars} złotych gwiazdek. ${canBuyText} ${missingText}`
+    fullSpeech: `Cześć ${kidName}! Masz teraz ${plCount(stars, "złotą gwiazdkę", "złote gwiazdki", "złotych gwiazdek")}. ${canBuyText} ${missingText}`
   };
 }
 
 // ------------------------------------------------------------------------
-// OSOBNY SKLEPIK ZE SKRZYNIAMI (SAMONAPRAWIAJĄCY + KOMPAKTOWY NA TELEFON)
+// OSOBNY SKLEPIK ZE SKRZYNIAMI (KOMPAKTOWY NA TELEFON)
 // ------------------------------------------------------------------------
 function ensureChestShopModalExists() {
   let m = document.getElementById("chestShopModal");
@@ -820,7 +842,7 @@ function renderChestShopModal() {
     <div class="p-3.5 rounded-3xl bg-gradient-to-r from-amber-50 via-yellow-50 to-orange-50 border-3 border-amber-300 shadow-sm space-y-2.5">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div id="avatarShopStarsBadge" class="px-3.5 py-1.5 rounded-2xl bg-white border-2 border-amber-400 text-amber-950 font-extrabold text-sm md:text-lg shadow-sm">
-          ⭐ Masz: ${stars} gwiazdek
+          ⭐ Masz: ${plCount(stars, "gwiazdkę", "gwiazdki", "gwiazdek")}
         </div>
         <button id="shopAdvisorBtn" onclick="speakAvatarShoppingAdvisor()" class="kid-card py-2 px-3.5 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 hover:from-amber-500 hover:to-yellow-600 text-amber-950 font-extrabold text-xs md:text-sm border-2 border-amber-600 shadow-md flex items-center gap-1.5">
           <span>🦉🔊</span> Ile mam ⭐ i na co wystarczy?
@@ -885,7 +907,7 @@ function speakAvatarShoppingAdvisor() {
   const segments = [
     {
       lang: "pl",
-      text: `Cześć ${info.kidName}! Masz teraz ${stars} złotych gwiazdek.`,
+      text: `Cześć ${info.kidName}! Masz teraz ${plCount(stars, "złotą gwiazdkę", "złote gwiazdki", "złotych gwiazdek")}.`,
       onStart: () => { setShopChestHighlight([]); setShopStarsHighlight(true); },
       onEnd: () => setShopStarsHighlight(false)
     }
@@ -907,7 +929,7 @@ function speakAvatarShoppingAdvisor() {
     });
     segments.push({
       lang: "pl",
-      text: `Do najdroższej Złotej Skrzyni brakuje Ci jeszcze ${250 - stars} gwiazdek.`,
+      text: `Do najdroższej Złotej Skrzyni brakuje Ci jeszcze ${plGenitiveCount(250 - stars, "gwiazdki", "gwiazdek")}.`,
       onStart: () => setShopChestHighlight(["gold"]),
       onEnd: () => setShopChestHighlight([])
     });
@@ -920,32 +942,32 @@ function speakAvatarShoppingAdvisor() {
     });
     segments.push({
       lang: "pl",
-      text: `Do Srebrnej Skrzyni brakuje Ci jeszcze ${120 - stars} gwiazdek.`,
+      text: `Do Srebrnej Skrzyni brakuje Ci jeszcze ${plGenitiveCount(120 - stars, "gwiazdki", "gwiazdek")}.`,
       onStart: () => setShopChestHighlight(["silver"]),
       onEnd: () => setShopChestHighlight([])
     });
     segments.push({
       lang: "pl",
-      text: `A do Złotej Skrzyni brakuje Ci ${250 - stars} gwiazdek.`,
+      text: `A do Złotej Skrzyni brakuje Ci ${plGenitiveCount(250 - stars, "gwiazdki", "gwiazdek")}.`,
       onStart: () => setShopChestHighlight(["gold"]),
       onEnd: () => setShopChestHighlight([])
     });
   } else {
     segments.push({
       lang: "pl",
-      text: `Na razie zbierasz gwiazdki. Do Brązowej Skrzyni brakuje Ci jeszcze ${50 - stars} gwiazdek.`,
+      text: `Na razie zbierasz gwiazdki. Do Brązowej Skrzyni brakuje Ci jeszcze ${plGenitiveCount(50 - stars, "gwiazdki", "gwiazdek")}.`,
       onStart: () => setShopChestHighlight(["bronze"]),
       onEnd: () => setShopChestHighlight([])
     });
     segments.push({
       lang: "pl",
-      text: `Do Srebrnej Skrzyni brakuje Ci jeszcze ${120 - stars} gwiazdek.`,
+      text: `Do Srebrnej Skrzyni brakuje Ci jeszcze ${plGenitiveCount(120 - stars, "gwiazdki", "gwiazdek")}.`,
       onStart: () => setShopChestHighlight(["silver"]),
       onEnd: () => setShopChestHighlight([])
     });
     segments.push({
       lang: "pl",
-      text: `A do Złotej Skrzyni brakuje Ci ${250 - stars} gwiazdek.`,
+      text: `A do Złotej Skrzyni brakuje Ci ${plGenitiveCount(250 - stars, "gwiazdki", "gwiazdek")}.`,
       onStart: () => setShopChestHighlight(["gold"]),
       onEnd: () => setShopChestHighlight([])
     });
@@ -1009,42 +1031,129 @@ function getAllAchievements() {
   const list = [];
   [10, 25, 50, 100, 200, 350, 500, 750, 1000].forEach(t => {
     const tier = t <= 25 ? 1 : t <= 100 ? 2 : t <= 500 ? 3 : 4;
-    list.push({ id: `stars_${t}`, cat: "stars", tier, icon: t >= 350 ? "🌟" : "⭐", name: `${t} Gwiazdek`, desc: `Zbierz łącznie ${t} złotych gwiazdek`, check: p => p.stars >= t, progress: p => `${Math.min(p.stars, t)}/${t}` });
+    list.push({
+      id: `stars_${t}`, cat: "stars", tier, icon: t >= 350 ? "🌟" : "⭐",
+      name: `${t} Gwiazdek`,
+      desc: `Zbierz łącznie ${plCount(t, "złotą gwiazdkę", "złote gwiazdki", "złotych gwiazdek")}.`,
+      targetVal: t,
+      currentVal: p => Math.min(p.stars || 0, t),
+      check: p => (p.stars || 0) >= t,
+      progress: p => `${Math.min(p.stars || 0, t)}/${t}`
+    });
   });
-  [{ d: 2, n: "2 Dni z rzędu", tier: 1 }, { d: 3, n: "3 Dni z rzędu", tier: 1 }, { d: 5, n: "5 Dni z rzędu", tier: 2 }, { d: 7, n: "Tydzień (7 dni)", tier: 2 }, { d: 14, n: "2 Tygodnie (14 dni)", tier: 3 }, { d: 21, n: "3 Tygodnie (21 dni)", tier: 3 }, { d: 30, n: "Miesiąc (30 dni)", tier: 3 }, { d: 60, n: "2 Miesiące (60 dni)", tier: 4 }, { d: 90, n: "3 Miesiące (90 dni)", tier: 4 }].forEach(st => {
-    list.push({ id: `streak_${st.d}`, cat: "streak", tier: st.tier, icon: "🔥", name: st.n, desc: `Ćwicz angielski przez ${st.d} dni pod rząd!`, check: p => (p.streakDays || 1) >= st.d, progress: p => `${Math.min(p.streakDays || 1, st.d)}/${st.d}` });
+  [
+    { d: 2, n: "2 dni z rzędu", tier: 1 },
+    { d: 3, n: "3 dni z rzędu", tier: 1 },
+    { d: 5, n: "5 dni z rzędu", tier: 2 },
+    { d: 7, n: "Tydzień (7 dni)", tier: 2 },
+    { d: 14, n: "2 tygodnie (14 dni)", tier: 3 },
+    { d: 21, n: "3 tygodnie (21 dni)", tier: 3 },
+    { d: 30, n: "Miesiąc (30 dni)", tier: 3 },
+    { d: 60, n: "2 miesiące (60 dni)", tier: 4 },
+    { d: 90, n: "3 miesiące (90 dni)", tier: 4 }
+  ].forEach(st => {
+    list.push({
+      id: `streak_${st.d}`, cat: "streak", tier: st.tier, icon: "🔥",
+      name: st.n,
+      desc: `Ćwicz angielski przez ${plCount(st.d, "dzień", "dni", "dni")} pod rząd!`,
+      targetVal: st.d,
+      currentVal: p => Math.min(p.streakDays || 0, st.d),
+      check: p => (p.streakDays || 0) >= st.d,
+      progress: p => `${Math.min(p.streakDays || 0, st.d)}/${st.d}`
+    });
   });
   const visibleLessons = (state.lessons || []).filter(l => !l.testOnly || state.profile === "tata");
   [1, 2, 3, 5, 8, 13, 21, 35].forEach(cnt => {
     const tier = cnt <= 2 ? 1 : cnt <= 5 ? 2 : cnt <= 21 ? 3 : 4;
     visibleLessons.forEach(lesson => {
       const shortTitle = lesson.title.replace(/^\d+\.\s*/, "");
-      list.push({ id: `lesson_${lesson.id}_${cnt}`, cat: "lessons", tier, icon: lesson.icon ? Array.from(lesson.icon)[0] : "📘", name: `${shortTitle} (${cnt}x)`, desc: `Ukończ lekcję „${shortTitle}” ${cnt} razy!`, check: p => ((p.lessonCounts && p.lessonCounts[lesson.id]) || 0) >= cnt, progress: p => `${Math.min((p.lessonCounts && p.lessonCounts[lesson.id]) || 0, cnt)}/${cnt}` });
+      list.push({
+        id: `lesson_${lesson.id}_${cnt}`, cat: "lessons", tier,
+        icon: lesson.icon ? Array.from(lesson.icon)[0] : "📘",
+        name: `${shortTitle} (${cnt}x)`,
+        desc: `Ukończ lekcję „${shortTitle}” ${plCount(cnt, "raz", "razy", "razy")}!`,
+        targetVal: cnt,
+        currentVal: p => Math.min((p.lessonCounts && p.lessonCounts[lesson.id]) || 0, cnt),
+        check: p => ((p.lessonCounts && p.lessonCounts[lesson.id]) || 0) >= cnt,
+        progress: p => `${Math.min((p.lessonCounts && p.lessonCounts[lesson.id]) || 0, cnt)}/${cnt}`
+      });
     });
   });
   [1, 3, 7, 15, 30].forEach(n => {
     const tier = n === 1 ? 1 : n <= 7 ? 2 : n === 15 ? 3 : 4;
-    list.push({ id: `perf_${n}`, cat: "special", tier, icon: "🎯", name: `Snajper 100% (${n}x)`, desc: `Ukończ ${n} rund bez żadnego błędu!`, check: p => p.perfectRounds >= n, progress: p => `${Math.min(p.perfectRounds, n)}/${n}` });
+    list.push({
+      id: `perf_${n}`, cat: "special", tier, icon: "🎯",
+      name: `Snajper 100% (${n}x)`,
+      desc: `Ukończ ${plCount(n, "rundę", "rundy", "rund")} bez żadnego błędu!`,
+      targetVal: n,
+      currentVal: p => Math.min(p.perfectRounds || 0, n),
+      check: p => (p.perfectRounds || 0) >= n,
+      progress: p => `${Math.min(p.perfectRounds || 0, n)}/${n}`
+    });
   });
   [5, 15, 30, 60, 100].forEach(n => {
     const tier = n === 5 ? 1 : n === 15 ? 2 : n <= 60 ? 3 : 4;
-    list.push({ id: `mic_${n}`, cat: "special", tier, icon: "🎤", name: `Mistrz Wymowy (${n}x)`, desc: `Powiedz poprawnie ${n} słówek do mikrofonu!`, check: p => p.micCount >= n, progress: p => `${Math.min(p.micCount, n)}/${n}` });
+    list.push({
+      id: `mic_${n}`, cat: "special", tier, icon: "🎤",
+      name: `Mistrz Wymowy (${n}x)`,
+      desc: `Powiedz poprawnie ${plCount(n, "słówko", "słówka", "słówek")} do mikrofonu!`,
+      targetVal: n,
+      currentVal: p => Math.min(p.micCount || 0, n),
+      check: p => (p.micCount || 0) >= n,
+      progress: p => `${Math.min(p.micCount || 0, n)}/${n}`
+    });
   });
   [1, 3, 7, 15].forEach(n => {
     const tier = n === 1 ? 1 : n === 3 ? 2 : n === 7 ? 3 : 4;
-    list.push({ id: `ex_${n}`, cat: "special", tier, icon: "🎓", name: `Bohater Sprawdzianu (${n}x)`, desc: `Ukończ Wielki Sprawdzian ${n} razy!`, check: p => p.examsDone >= n, progress: p => `${Math.min(p.examsDone, n)}/${n}` });
+    list.push({
+      id: `ex_${n}`, cat: "special", tier, icon: "🎓",
+      name: `Bohater Sprawdzianu (${n}x)`,
+      desc: `Ukończ Wielki Sprawdzian ${plCount(n, "raz", "razy", "razy")}!`,
+      targetVal: n,
+      currentVal: p => Math.min(p.examsDone || 0, n),
+      check: p => (p.examsDone || 0) >= n,
+      progress: p => `${Math.min(p.examsDone || 0, n)}/${n}`
+    });
   });
   [1, 5, 10, 20].forEach(n => {
     const tier = n === 1 ? 1 : n === 5 ? 2 : n === 10 ? 3 : 4;
-    list.push({ id: `duel_${n}`, cat: "special", tier, icon: "⚔️", name: `Mistrz Pojedynków (${n}x)`, desc: `Wygraj Pojedynek Braci ${n} razy!`, check: p => p.duelsWon >= n, progress: p => `${Math.min(p.duelsWon, n)}/${n}` });
+    list.push({
+      id: `duel_${n}`, cat: "special", tier, icon: "⚔️",
+      name: `Mistrz Pojedynków (${n}x)`,
+      desc: `Wygraj Pojedynek Braci ${plCount(n, "raz", "razy", "razy")}!`,
+      targetVal: n,
+      currentVal: p => Math.min(p.duelsWon || 0, n),
+      check: p => (p.duelsWon || 0) >= n,
+      progress: p => `${Math.min(p.duelsWon || 0, n)}/${n}`
+    });
   });
   [10, 25, 45, 60].forEach(n => {
     const tier = n === 10 ? 1 : n === 25 ? 2 : n === 45 ? 3 : 4;
-    list.push({ id: `st_${n}`, cat: "special", tier, icon: "🎁", name: `Kolekcjoner Naklejek (${n})`, desc: `Zbierz ${n} naklejek!`, check: () => (state.stats.stickers || []).length >= n, progress: () => `${Math.min((state.stats.stickers || []).length, n)}/${n}` });
+    list.push({
+      id: `st_${n}`, cat: "special", tier, icon: "🎁",
+      name: `Kolekcjoner Naklejek (${n})`,
+      desc: `Zbierz ${plCount(n, "naklejkę", "naklejki", "naklejek")}!`,
+      targetVal: n,
+      currentVal: () => Math.min((state.stats.stickers || []).length, n),
+      check: () => (state.stats.stickers || []).length >= n,
+      progress: () => `${Math.min((state.stats.stickers || []).length, n)}/${n}`
+    });
   });
-  [{ k: "stars", n: "Arcymistrz Gwiazdek", d: "Zbierz wszystkie odznaki za Gwiazdki!" }, { k: "streak", n: "Arcymistrz Systematyczności", d: "Zbierz wszystkie odznaki za Dni z rzędu!" }, { k: "lessons", n: "Arcymistrz Lekcji", d: "Zbierz wszystkie odznaki za Powtórki lekcji!" }, { k: "special", n: "Arcymistrz Wyzwań", d: "Zbierz wszystkie odznaki w kategorii Wyzwania!" }].forEach(mc => {
+  [
+    { k: "stars", n: "Arcymistrz Gwiazdek", d: "Zbierz wszystkie odznaki za Gwiazdki!" },
+    { k: "streak", n: "Arcymistrz Systematyczności", d: "Zbierz wszystkie odznaki za dni z rzędu!" },
+    { k: "lessons", n: "Arcymistrz Lekcji", d: "Zbierz wszystkie odznaki za powtórki lekcji!" },
+    { k: "special", n: "Arcymistrz Wyzwań", d: "Zbierz wszystkie odznaki w kategorii Wyzwania!" }
+  ].forEach(mc => {
     const subIds = list.filter(a => a.cat === mc.k).map(a => a.id);
-    list.push({ id: `master_${mc.k}`, cat: "masters", tier: 5, icon: "👑", name: mc.n, desc: mc.d, check: p => subIds.length > 0 && subIds.every(id => p.badges.includes(id)), progress: p => `${subIds.filter(id => p.badges.includes(id)).length}/${subIds.length}` });
+    list.push({
+      id: `master_${mc.k}`, cat: "masters", tier: 5, icon: "👑",
+      name: mc.n, desc: mc.d,
+      targetVal: Math.max(1, subIds.length),
+      currentVal: p => subIds.filter(id => (p.badges || []).includes(id)).length,
+      check: p => subIds.length > 0 && subIds.every(id => (p.badges || []).includes(id)),
+      progress: p => `${subIds.filter(id => (p.badges || []).includes(id)).length}/${subIds.length}`
+    });
   });
   return list;
 }
@@ -1089,7 +1198,7 @@ function buyChestWithStars(tier, cost) {
   if ((p.stars || 0) < cost) {
     playEffect("wrong");
     const missing = cost - (p.stars || 0);
-    speakSequence([{ lang: "pl", text: `Masz za mało gwiazdek! Masz ${p.stars || 0}, więc brakuje Ci jeszcze ${missing} gwiazdek. Rozwiąż więcej zadań!` }]);
+    speakSequence([{ lang: "pl", text: `Masz za mało gwiazdek! Masz ${plCount(p.stars || 0, "gwiazdkę", "gwiazdki", "gwiazdek")}, więc brakuje Ci jeszcze ${plGenitiveCount(missing, "gwiazdki", "gwiazdek")}. Rozwiąż więcej zadań!` }]);
     return;
   }
 
@@ -1159,7 +1268,7 @@ function renderChestOpeningInsidePopup(profKey, tier, title) {
     <div class="text-8xl my-6 float-anim cursor-pointer drop-shadow-2xl hover:scale-110 transition-transform" onclick="openChestReal('${profKey}','${tier}')">
       ${tier === 'gold' ? '🎁' : tier === 'silver' ? '🎁' : '🧰'}
     </div>
-    <p class="text-white font-bold text-lg drop-shadow">Kliknij skrzynię, aby otworzyć!</p>
+    <p class="text-white font-bold text-lg drop-shadow">Kliknij skrzynię, aby ją otworzyć!</p>
   `;
   setTimeout(() => content.classList.replace("scale-95", "scale-100"), 50);
   playEffect("success");
@@ -1217,12 +1326,12 @@ function openChestReal(profKey, tier) {
     p.wardrobeUpdatedAt = Date.now();
     const plInfo = getOutfitPolishInfo(outfit.src);
     rewardName = plInfo.display;
-    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
     rewardHtml = `<img src="${outfit.src}?v=${ver}" decoding="async" class="w-28 h-28 object-contain mx-auto my-2 drop-shadow-xl pop-correct bg-white/70 rounded-full p-2" onerror="handleOutfitImgError(this, '${outfit.src}', '${outfit.fallbackSrc}')" />`;
     speechSegments.push({ lang: "pl", text: `Gratulacje ${kidName}! Dostałeś ${plInfo.acc}!` });
   } else {
     p.stars = (p.stars || 0) + 25;
-    rewardName = "Bonus: +25 Złotych Gwiazdek!";
+    rewardName = "Bonus: +25 złotych gwiazdek!";
     rewardHtml = `<div class="my-2 drop-shadow-lg pop-correct bg-white/70 rounded-full w-28 h-28 mx-auto flex items-center justify-center" style="font-size: 62px;">⭐</div>`;
     speechSegments.push({ lang: "pl", text: `Brawo ${kidName}! Masz już całą kolekcję, więc otrzymujesz dwadzieścia pięć złotych gwiazdek!` });
   }
@@ -1242,7 +1351,7 @@ function openChestReal(profKey, tier) {
         </div>
       </div>
     `;
-    speechSegments.push({ lang: "pl", text: `Oraz dodatkowo do spiżarni wpada jedzenie dla zwierzaka: ${qty} razy ${food.pl}!` });
+    speechSegments.push({ lang: "pl", text: `Oraz dodatkowo do spiżarni wpada jedzenie dla zwierzaka: ${food.pl}, ${plCount(qty, "sztuka", "sztuki", "sztuk")}!` });
   }
 
   state.stats[profKey] = p;
@@ -1287,26 +1396,129 @@ function renderStickers() {
   grid.innerHTML = filtered.map(s => {
     const owns = ownedSet.has(s.id);
     if (owns) return `<div class="bg-white rounded-2xl p-2 flex flex-col items-center justify-center border-2 border-pink-300 shadow-sm"><div class="text-4xl drop-shadow-md float-anim">${s.icon}</div><div class="text-[9px] font-bold text-pink-800 mt-2 text-center leading-tight">${s.name}</div></div>`;
-    return `<div class="bg-slate-200/50 rounded-2xl p-2 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 opacity-60"><div class="text-3xl grayscale">❓</div><div class="text-[9px] font-bold text-slate-500 mt-2 text-center leading-tight">Nieodkryte</div></div>`;
+    return `<div class="bg-slate-200/50 rounded-2xl p-2 flex flex-col items-center justify-center border-2 border-dashed border-slate-300 opacity-60"><div class="text-3xl grayscale">❓</div><div class="text-[9px] font-bold text-slate-500 mt-2 text-center leading-tight">Nieodkryta</div></div>`;
   }).join("");
 }
 
 function openBadgesModal() { if (!state.profile || state.profile === "duel") return; state.selectedBadgeCat = "all"; document.getElementById("badgesModalPlayerName").textContent = getActiveProfileLabel(); renderBadges(); const m = document.getElementById("badgesModal"); if (m) { m.classList.remove("hidden"); m.classList.add("flex"); } }
 function closeBadgesModal() { const m = document.getElementById("badgesModal"); if (m) { m.classList.add("hidden"); m.classList.remove("flex"); } }
+
 function renderBadges() {
   const tabs = document.getElementById("badgeCategoryTabs"), grid = document.getElementById("badgesGrid");
   if (!tabs || !grid) return;
-  const p = state.stats[getActiveProfileKey()];
+  const p = ensurePlayerStructure(state.stats[getActiveProfileKey()]);
   if (!p) return;
-  const cats = [{id:"all", n:"Wszystkie"}, {id:"stars", n:"⭐ Gwiazdki"}, {id:"streak", n:"🔥 Dni"}, {id:"lessons", n:"📘 Lekcje"}, {id:"special", n:"🏆 Wyzwania"}, {id:"masters", n:"👑 Arcymistrz"}];
+
+  const cats = [
+    { id: "all", n: "Wszystkie" },
+    { id: "stars", n: "⭐ Gwiazdki" },
+    { id: "streak", n: "🔥 Dni" },
+    { id: "lessons", n: "📘 Lekcje" },
+    { id: "special", n: "🏆 Wyzwania" },
+    { id: "masters", n: "👑 Arcymistrz" }
+  ];
   tabs.innerHTML = cats.map(c => `<button onclick="state.selectedBadgeCat='${c.id}'; renderBadges();" class="px-3 py-1.5 rounded-xl font-bold text-xs border-2 ${state.selectedBadgeCat === c.id ? 'bg-amber-500 text-white border-amber-600' : 'bg-white text-amber-800 border-amber-200'} shadow-sm">${c.n}</button>`).join("");
+
   const allAch = getAllAchievements();
   const filtered = state.selectedBadgeCat === "all" ? allAch : allAch.filter(a => a.cat === state.selectedBadgeCat);
-  grid.innerHTML = filtered.map(a => {
-    const owns = p.badges.includes(a.id);
-    if (owns) return `<div onclick="speakSequence([{lang:'pl', text:'Odznaka zdobyta! ${a.name}. ${a.desc}'}])" class="cursor-pointer hover:scale-105 transition-transform bg-gradient-to-br from-amber-100 to-yellow-50 rounded-2xl p-3 border-2 border-amber-400 shadow-sm flex items-center gap-3"><div class="text-4xl drop-shadow-md float-anim">${a.icon}</div><div><div class="font-extrabold text-amber-900 text-sm leading-tight">${a.name}</div><div class="text-[10px] text-amber-700 mt-0.5 leading-tight">${a.desc}</div></div></div>`;
-    return `<div onclick="speakSequence([{lang:'pl', text:'Zablokowana odznaka. Co musisz zrobić? ${a.desc}'}])" class="cursor-pointer hover:scale-105 transition-transform bg-slate-100 rounded-2xl p-3 border-2 border-dashed border-slate-300 opacity-70 flex items-center gap-3"><div class="text-3xl grayscale opacity-50">🔒</div><div><div class="font-bold text-slate-600 text-sm leading-tight">${a.name}</div><div class="text-[10px] text-slate-500 mt-0.5 leading-tight">Postęp: ${a.progress(p)}</div></div></div>`;
-  }).join("");
+  const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
+
+  // Starszy widok dla chłopców przed zatwierdzeniem V16.0 przez Tatę
+  if (!v16On) {
+    grid.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${filtered.map(a => {
+      const owns = p.badges.includes(a.id);
+      if (owns) return `<div onclick="speakSequence([{lang:'pl', text:'Odznaka zdobyta! ${a.name}. ${a.desc}'}])" class="cursor-pointer hover:scale-105 transition-transform bg-gradient-to-br from-amber-100 to-yellow-50 rounded-2xl p-3 border-2 border-amber-400 shadow-sm flex items-center gap-3"><div class="text-4xl drop-shadow-md float-anim">${a.icon}</div><div><div class="font-extrabold text-amber-900 text-sm leading-tight">${a.name}</div><div class="text-[10px] text-amber-700 mt-0.5 leading-tight">${a.desc}</div></div></div>`;
+      return `<div onclick="speakSequence([{lang:'pl', text:'Zablokowana odznaka. Co musisz zrobić? ${a.desc}'}])" class="cursor-pointer hover:scale-105 transition-transform bg-slate-100 rounded-2xl p-3 border-2 border-dashed border-slate-300 opacity-70 flex items-center gap-3"><div class="text-3xl grayscale opacity-50">🔒</div><div><div class="font-bold text-slate-600 text-sm leading-tight">${a.name}</div><div class="text-[10px] text-slate-500 mt-0.5 leading-tight">Postęp: ${a.progress(p)}</div></div></div>`;
+    }).join("")}</div>`;
+    return;
+  }
+
+  // NOWY WIDOK V16.0: bez zdobytych — na górze zaczęte (z paskiem postępu), niżej czekające
+  const totalEarnedAll = allAch.filter(a => p.badges.includes(a.id)).length;
+  const remaining = filtered
+    .filter(a => !p.badges.includes(a.id))
+    .map(a => {
+      const cur = typeof a.currentVal === "function" ? a.currentVal(p) : 0;
+      const target = Math.max(1, a.targetVal || 1);
+      const pct = Math.min(99, Math.round((cur / target) * 100));
+      return { ach: a, cur, target, pct };
+    });
+
+  const started = remaining
+    .filter(x => x.cur > 0)
+    .sort((a, b) => b.pct - a.pct || (a.target - a.cur) - (b.target - b.cur));
+  const waiting = remaining.filter(x => x.cur === 0);
+
+  const renderBadgeProgressCard = (item, isStarted) => {
+    const a = item.ach;
+    const safeSpeak = `${a.name}. ${a.desc} Twój postęp to ${item.cur} z ${item.target}.`.replace(/'/g, "\\'");
+    const barCls = item.pct >= 75 ? "bg-emerald-500" : (item.pct >= 40 ? "bg-amber-500" : "bg-sky-500");
+    return `
+      <div onclick="speakSequence([{lang:'pl', text:'${safeSpeak}'}])"
+           class="cursor-pointer hover:scale-[1.02] transition-transform rounded-2xl p-3 border-2 shadow-sm flex flex-col justify-between gap-2 ${
+             isStarted ? 'bg-white border-amber-400' : 'bg-slate-50/90 border-dashed border-slate-300 opacity-85'
+           }">
+        <div class="flex items-start gap-2.5">
+          <div class="text-3xl shrink-0 ${isStarted ? '' : 'grayscale opacity-55'}">${isStarted ? a.icon : '🔒'}</div>
+          <div class="flex-1 min-w-0">
+            <div class="font-extrabold text-sm leading-tight ${isStarted ? 'text-slate-900' : 'text-slate-600'}">${a.name}</div>
+            <div class="text-[11px] text-slate-600 mt-0.5 leading-snug">${a.desc}</div>
+          </div>
+        </div>
+        <div>
+          <div class="flex justify-between items-center text-[10px] font-extrabold mb-1 ${isStarted ? 'text-amber-900' : 'text-slate-500'}">
+            <span>Postęp: ${item.cur} / ${item.target}</span>
+            <span>${item.pct}%</span>
+          </div>
+          <div class="w-full h-2.5 bg-slate-200 rounded-full overflow-hidden">
+            <div class="${isStarted ? barCls : 'bg-slate-300'} h-full rounded-full transition-all" style="width:${item.pct}%"></div>
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  let html = `
+    <div class="mb-3 px-3.5 py-2 rounded-2xl bg-white border-2 border-amber-300 flex flex-wrap items-center justify-between gap-2 text-xs font-extrabold text-amber-950 shadow-sm">
+      <span>🏆 Masz już zdobytych odznak: <strong>${totalEarnedAll} / ${allAch.length}</strong></span>
+      <span class="text-slate-600">Zaczęte: ${started.length} • Czekają: ${waiting.length}</span>
+    </div>
+  `;
+
+  if (remaining.length === 0) {
+    html += `
+      <div class="p-6 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-center font-extrabold text-emerald-900">
+        👑 Brawo! Wszystkie odznaki w tej kategorii zostały już zdobyte!
+      </div>
+    `;
+  } else {
+    if (started.length > 0) {
+      html += `
+        <div class="mb-4">
+          <div class="text-xs font-extrabold uppercase tracking-wide text-emerald-800 mb-2 flex items-center gap-1.5">
+            <span>🚀</span> Już zaczęte — blisko nagrody! (${started.length})
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${started.map(it => renderBadgeProgressCard(it, true)).join("")}
+          </div>
+        </div>
+      `;
+    }
+    if (waiting.length > 0) {
+      html += `
+        <div>
+          <div class="text-xs font-extrabold uppercase tracking-wide text-slate-600 mb-2 flex items-center gap-1.5">
+            <span>⏳</span> Jeszcze czekają na start (${waiting.length})
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+            ${waiting.map(it => renderBadgeProgressCard(it, false)).join("")}
+          </div>
+        </div>
+      `;
+    }
+  }
+
+  grid.innerHTML = html;
 }
 
 function openAvatarModal() { if (!state.profile || state.profile === "duel") return; document.getElementById("avatarModalPlayerName").textContent = getActiveProfileLabel(); updateAvatarPreviewWithCalibrator(); renderAvatarItems(); const m = document.getElementById("avatarModal"); if (m) { m.classList.remove("hidden"); m.classList.add("flex"); } }
@@ -1318,6 +1530,7 @@ function updateAvatarPreviewWithCalibrator() {
   const profKey = getActiveProfileKey();
   const cal = getAvatarCalibration(), activeKey = window._calibActiveType || "shirt", cfg = cal[activeKey];
   const ownedSets = getAvailableCompleteSets(profKey);
+  const isTataProfile = state.profile === "tata";
 
   box.innerHTML = `
     <div class="flex flex-col items-center w-full">
@@ -1349,16 +1562,18 @@ function updateAvatarPreviewWithCalibrator() {
         </div>
       ` : ""}
 
-      <button onclick="window._calibOpen=!window._calibOpen;updateAvatarPreviewWithCalibrator();" class="mt-3 px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs border border-indigo-300">🔧 ${window._calibOpen ? "Ukryj suwaki dopasowania" : "Dopasuj wymiary (Suwaki)"}</button>
-      ${window._calibOpen ? `
-        <div class="w-full mt-2 p-2.5 bg-white rounded-2xl border-2 border-indigo-300 text-left text-[11px] space-y-1.5 shadow-sm">
-          <div class="font-extrabold text-indigo-950 mb-1">Wybierz typ ubrania do regulacji:</div>
-          <select onchange="window._calibActiveType=this.value;updateAvatarPreviewWithCalibrator();" class="w-full p-1 rounded-lg border border-slate-300 font-bold text-xs mb-1 bg-slate-50">${Object.keys(cal).map(k => `<option value="${k}" ${k === activeKey ? "selected" : ""}>${cal[k].label}</option>`).join("")}</select>
-          <div><div class="flex justify-between font-bold"><span>⬆️⬇️ Pozycja Góra/Dół (top):</span><span>${cfg.top}%</span></div><input type="range" min="-15" max="75" step="1" value="${cfg.top}" oninput="changeCalibVal('${activeKey}','top',this.value)" class="w-full accent-indigo-600" /></div>
-          <div><div class="flex justify-between font-bold"><span>↔️ Szerokość (scaleX):</span><span>${cfg.scaleX}</span></div><input type="range" min="0.45" max="1.60" step="0.02" value="${cfg.scaleX}" oninput="changeCalibVal('${activeKey}','scaleX',this.value)" class="w-full accent-indigo-600" /></div>
-          <div><div class="flex justify-between font-bold"><span>↕️ Wysokość (scaleY):</span><span>${cfg.scaleY}</span></div><input type="range" min="0.50" max="1.60" step="0.02" value="${cfg.scaleY}" oninput="changeCalibVal('${activeKey}','scaleY',this.value)" class="w-full accent-indigo-600" /></div>
-          <div class="pt-1 flex justify-between gap-1"><button onclick="resetCalibDefaults()" class="px-2 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold rounded-lg text-[10px]">Resetuj wymiary</button><span class="text-[10px] text-emerald-700 font-bold self-center">✓ Zapisano w chmurze</span></div>
-        </div>
+      ${isTataProfile ? `
+        <button onclick="window._calibOpen=!window._calibOpen;updateAvatarPreviewWithCalibrator();" class="mt-3 px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs border border-indigo-300">🔧 ${window._calibOpen ? "Ukryj suwaki dopasowania" : "Dopasuj wymiary (Suwaki Taty)"}</button>
+        ${window._calibOpen ? `
+          <div class="w-full mt-2 p-2.5 bg-white rounded-2xl border-2 border-indigo-300 text-left text-[11px] space-y-1.5 shadow-sm">
+            <div class="font-extrabold text-indigo-950 mb-1">Wybierz typ ubrania do regulacji:</div>
+            <select onchange="window._calibActiveType=this.value;updateAvatarPreviewWithCalibrator();" class="w-full p-1 rounded-lg border border-slate-300 font-bold text-xs mb-1 bg-slate-50">${Object.keys(cal).map(k => `<option value="${k}" ${k === activeKey ? "selected" : ""}>${cal[k].label}</option>`).join("")}</select>
+            <div><div class="flex justify-between font-bold"><span>⬆️⬇️ Pozycja Góra/Dół (top):</span><span>${cfg.top}%</span></div><input type="range" min="-15" max="75" step="1" value="${cfg.top}" oninput="changeCalibVal('${activeKey}','top',this.value)" class="w-full accent-indigo-600" /></div>
+            <div><div class="flex justify-between font-bold"><span>↔️ Szerokość (scaleX):</span><span>${cfg.scaleX}</span></div><input type="range" min="0.45" max="1.60" step="0.02" value="${cfg.scaleX}" oninput="changeCalibVal('${activeKey}','scaleX',this.value)" class="w-full accent-indigo-600" /></div>
+            <div><div class="flex justify-between font-bold"><span>↕️ Wysokość (scaleY):</span><span>${cfg.scaleY}</span></div><input type="range" min="0.50" max="1.60" step="0.02" value="${cfg.scaleY}" oninput="changeCalibVal('${activeKey}','scaleY',this.value)" class="w-full accent-indigo-600" /></div>
+            <div class="pt-1 flex justify-between gap-1"><button onclick="resetCalibDefaults()" class="px-2 py-1 bg-rose-100 hover:bg-rose-200 text-rose-800 font-bold rounded-lg text-[10px]">Resetuj wymiary</button><span class="text-[10px] text-emerald-700 font-bold self-center">✓ Zapisano w chmurze</span></div>
+          </div>
+        ` : ""}
       ` : ""}
     </div>
   `;
@@ -1385,7 +1600,7 @@ function feedCompanionPet(foodId) {
   if (typeof advanceDailyQuestProgress === "function") advanceDailyQuestProgress(profKey, "feed_pet", 1);
   saveCloudData(); playEffect("success");
   updateAvatarPreviewWithCalibrator(); renderAvatarItems(); if (typeof updateHeaderUI === "function") updateHeaderUI();
-  const segs = [{ lang: "pl", text: `Mniam mniam! ${petObj.pl} zjada ze smakiem: ${foodObj.pl}!` }, { lang: "en", text: `Yummy ${foodObj.en}!` }];
+  const segs = [{ lang: "pl", text: `Mniam, mniam! ${petObj.pl} zjada ze smakiem: ${foodObj.pl}!` }, { lang: "en", text: `Yummy ${foodObj.en}!` }];
   if (newLvInfo.level > oldLv) segs.push({ lang: "pl", text: `Brawo! ${petObj.pl} awansuje na poziom przyjaźni ${newLvInfo.level}!` });
   speakSequence(segs);
 }
@@ -1396,7 +1611,7 @@ function renderAvatarItems() {
   const container = document.getElementById("avatarItemsContainer");
   if (!container) return;
   const all131 = typeof getAll131OutfitsFlat === "function" ? getAll131OutfitsFlat() : [];
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
   const countOwned = list => list.filter(it => p.unlockedItems.includes(it.src)).length;
   const tierTabs = [
     { id: "all", label: `Wszystkie (${countOwned(all131)}/${all131.length})` },
@@ -1405,7 +1620,38 @@ function renderAvatarItems() {
     { id: "gold", label: `👑 Złota (${countOwned(all131.filter(i => i.tier === "gold"))}/${all131.filter(i => i.tier === "gold").length})` }
   ];
 
-  let html = `<div class="flex flex-wrap gap-1.5 mb-3 pb-2 border-b border-indigo-100">${tierTabs.map(t => `<button onclick="setWardrobeTierFilter('${t.id}')" class="px-3 py-1.5 rounded-xl font-bold text-xs border-2 ${state.selectedWardrobeTier === t.id ? 'bg-indigo-600 text-white border-indigo-800' : 'bg-white text-slate-700 border-slate-200'}">${t.label}</button>`).join("")}</div>`;
+  // SEKCJA V16.0: NAKLEJKA NA KOSZULKĘ (1 NAKLEJKA Z KLASERA)
+  const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
+  let stickerOnClothesHtml = "";
+  if (v16On) {
+    const ownedStickerIds = new Set(state.stats.stickers || []);
+    const ownedStickers = STICKER_POOL.filter(s => ownedStickerIds.has(s.id));
+    const currentStickerId = (p.avatar && p.avatar.sticker) || "";
+    const activeStickerObj = ownedStickers.find(s => s.id === currentStickerId);
+
+    stickerOnClothesHtml = `
+      <div id="wardrobeStickerSection" class="mb-4 p-3 rounded-2xl bg-pink-50/90 border-2 border-pink-300 shadow-sm">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <h3 class="text-xs md:text-sm font-extrabold text-pink-900">✨ Naklejka na ubranie (1 sztuka) ${activeStickerObj ? `• Przyklejona: ${activeStickerObj.icon} ${activeStickerObj.name}` : ""}</h3>
+          <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-white text-pink-800 border border-pink-300">W klaserze: ${ownedStickers.length}/100</span>
+        </div>
+        ${ownedStickers.length === 0
+          ? `<div class="text-[11px] font-bold text-slate-500 bg-white/80 p-2.5 rounded-xl border border-pink-200">Otwieraj skrzynie, aby zdobyć naklejki — potem przykleisz ulubioną na koszulkę bohatera!</div>`
+          : `<div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+               <button type="button" onclick="equipAvatarSticker('')" class="kid-card px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold ${!currentStickerId ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-600'}">❌ Bez naklejki</button>
+               ${ownedStickers.map(st => {
+                 const isOn = currentStickerId === st.id;
+                 return `<button type="button" onclick="equipAvatarSticker('${st.id}')" class="kid-card px-2 py-1 rounded-xl border-2 flex items-center gap-1 text-xs font-bold ${isOn ? 'border-pink-600 bg-pink-200 text-pink-950 ring-2 ring-pink-400' : 'border-pink-200 bg-white hover:bg-pink-100 text-slate-800'}" title="${st.name}">
+                   <span class="text-lg">${st.icon}</span>
+                   <span class="text-[10px]">${st.name}</span>
+                 </button>`;
+               }).join("")}
+             </div>`}
+      </div>
+    `;
+  }
+
+  let html = `${stickerOnClothesHtml}<div class="flex flex-wrap gap-1.5 mb-3 pb-2 border-b border-indigo-100">${tierTabs.map(t => `<button onclick="setWardrobeTierFilter('${t.id}')" class="px-3 py-1.5 rounded-xl font-bold text-xs border-2 ${state.selectedWardrobeTier === t.id ? 'bg-indigo-600 text-white border-indigo-800' : 'bg-white text-slate-700 border-slate-200'}">${t.label}</button>`).join("")}</div>`;
   const categories = [{ key: "head", title: "🧢 Nakrycia głowy i Hełmy" }, { key: "torso", title: "👕 Koszulki, Kurtki i Zbroje" }, { key: "legs", title: "👖 Spodnie i Szorty" }];
   const filteredOutfits = state.selectedWardrobeTier === "all" ? all131 : all131.filter(it => it.tier === state.selectedWardrobeTier);
   categories.forEach(cat => {
@@ -1450,7 +1696,7 @@ function renderAvatarItems() {
 
 function equipAvatarItem(category, itemSrc) {
   const profKey = getActiveProfileKey(), p = ensurePlayerStructure(state.stats[profKey]);
-  if (!p.avatar) p.avatar = { head: "", torso: "", legs: "", pet: "" };
+  if (!p.avatar) p.avatar = { head: "", torso: "", legs: "", pet: "", sticker: "" };
   p.avatar[category] = p.avatar[category] === itemSrc ? "" : itemSrc;
   state.stats[profKey] = p;
   if (typeof classifyHeadItem === "function" && category !== "pet") {
@@ -1497,7 +1743,7 @@ function lockAllOutfitsAfterTesting() {
     const p = ensurePlayerStructure(state.stats[k]);
     p.unlockedItems = [];
     p.memoryAnimals = [];
-    p.avatar = { head: "", torso: "", legs: "", pet: "" };
+    p.avatar = { head: "", torso: "", legs: "", pet: "", sticker: "" };
     p.wardrobeUpdatedAt = Date.now();
     state.stats[k] = p;
   });

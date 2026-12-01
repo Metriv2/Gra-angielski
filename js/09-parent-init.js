@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/09-parent-init.js
-   PANEL RODZICA (V15.0): AKTYWNOŚĆ 7 DNI, AUTO-BACKUP 14 DNI, POTWIERDZENIA, %
+   PANEL RODZICA (V16.0): ZATWIERDZANIE V16, AKTYWNOŚĆ 7 DNI, BACKUP 14 DNI, POTWIERDZENIA
    ============================================================================ */
 
 let _pendingPinAction = "dashboard";
@@ -11,6 +11,11 @@ let _selectedWardrobeAdminCat = "all";
 
 function confirmParentAction(actionDescription) {
   return window.confirm(`⚠️ Panel Rodzica – potwierdzenie:\n\n${actionDescription}\n\nCzy na pewno chcesz to zrobić?`);
+}
+
+function fmtPlCount(n, one, few, many) {
+  if (typeof plCount === "function") return plCount(n, one, few, many);
+  return `${n} ${many}`;
 }
 
 const AUTO_LESSON_TOPICS_DB = [
@@ -438,7 +443,9 @@ function getLessonShortNameForReport(lessonId) {
   const specials = {
     grand_exam: "🎓 Wielki Sprawdzian",
     hard_words_training: "🎯 Trudne słówka",
-    dragon_coop: "🐉 Walka ze Smokiem",
+    dragon_coop: "🐉 Smok we Dwóch",
+    dragon_solo: "🐉 Smok Solo",
+    robot_boss: "🤖 Potężny Robot",
     duel: "⚔️ Pojedynek Braci"
   };
   if (specials[lessonId]) return specials[lessonId];
@@ -464,8 +471,11 @@ function renderParentWeeklyActivityBox() {
   for (let offset = 6; offset >= 0; offset--) {
     const d = new Date();
     d.setDate(d.getDate() - offset);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
     last7Days.push({
-      iso: d.toISOString().slice(0, 10),
+      iso: `${y}-${m}-${day}`,
       shortDay: dayNamesPl[d.getDay()],
       dayNum: d.getDate()
     });
@@ -515,14 +525,14 @@ function renderParentWeeklyActivityBox() {
         <div class="flex flex-wrap items-center justify-between gap-1">
           <span class="font-extrabold text-xs md:text-sm text-slate-900">${label}</span>
           <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-900 border border-indigo-200">
-            7 dni: ${totalRounds} rund • ${activeDays}/7 dni • 🔥 seria: ${p.streakDays || 0}
+            7 dni: ${fmtPlCount(totalRounds, "runda", "rundy", "rund")} • ${activeDays}/7 dni • 🔥 seria: ${p.streakDays || 0}
           </span>
         </div>
         <div class="grid grid-cols-7 gap-1">${dayPills}</div>
         <div class="text-[11px] text-slate-700">
           ${topLessons.length > 0
             ? `<div><strong class="text-emerald-800">Ćwiczone:</strong> ${topLessons.map(([lid, c]) => `${getLessonShortNameForReport(lid)} (${c}x)`).join(", ")}</div>`
-            : `<div class="text-slate-400 font-bold">Brak zapisanych rund w ostatnich 7 dniach (zbieranie rusza od v15.0).</div>`}
+            : `<div class="text-slate-400 font-bold">Brak zapisanych rund w ostatnich 7 dniach.</div>`}
           ${skippedLessons.length > 0
             ? `<div class="text-[10px] text-amber-800 mt-0.5"><strong>Warto przypomnieć:</strong> ${skippedLessons.join(", ")}</div>`
             : ""}
@@ -564,7 +574,7 @@ function renderParentDailyBackupsBox() {
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div>
         <h4 class="font-extrabold text-sky-950 text-sm md:text-base">🗓️ Automatyczne codzienne kopie (ostatnie 14 dni)</h4>
-        <div class="text-[11px] text-sky-800">Gra sama zapisuje 1 kopię dziennie w pamięci tego urządzenia. Możesz ją pobrać jako .json lub przywrócić same ubrania / całość.</div>
+        <div class="text-[11px] text-sky-800">Gra sama zapisuje 1 kopię dziennie w pamięci tego urządzenia. Możesz ją pobrać jako .json lub przywrócić same ubrania albo całość.</div>
       </div>
       <button type="button" onclick="parentForceDailyBackupNow()" class="kid-card px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow">
         📸 Zapisz migawkę teraz
@@ -607,6 +617,7 @@ function parentForceDailyBackupNow() {
 }
 
 function parentDownloadDailyBackup(dateStr) {
+  if (!confirmParentAction(`Pobierzesz automatyczną kopię zapasową z dnia ${dateStr} jako plik .json.`)) return;
   const backups = typeof getLocalDailyBackups === "function" ? getLocalDailyBackups() : [];
   const snap = backups.find(b => b.date === dateStr);
   if (!snap || !snap.data) {
@@ -744,7 +755,7 @@ function renderGeneratedLessonPreview(finalWords, sourceLabel = "Gemini AI") {
   previewBox.classList.remove("hidden");
   previewBox.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <span class="text-xs font-extrabold text-emerald-900">✅ Wygenerowano ${finalWords.length} słówek (${sourceLabel})! Gotowe do wszystkich trybów (Fiszki, Quiz, 🎧 Ze słuchu, Literki, Wymowa, Memory, Sprawdzian, VS i Smok):</span>
+      <span class="text-xs font-extrabold text-emerald-900">✅ Wygenerowano ${fmtPlCount(finalWords.length, "słówko", "słówka", "słówek")} (${sourceLabel})! Gotowe do wszystkich trybów (Fiszki, Quiz, 🎧 Ze słuchu, Literki, Wymowa, Memory, Sprawdzian, VS, Smok i Robot):</span>
     </div>
     <div class="flex flex-wrap gap-1.5">
       ${finalWords.map(w => `<span class="px-2.5 py-1 rounded-xl bg-emerald-50 border border-emerald-300 text-xs font-bold text-slate-800">${w.icon} ${w.en} (${w.pl}) <span class="text-[10px] text-indigo-700">[${w.age.join(",")}]</span></span>`).join("")}
@@ -856,7 +867,7 @@ Zwróć wyłącznie czysty obiekt JSON w formacie:
           linesArea.value = formatWordsToLessonLines(finalWords);
         }
         renderGeneratedLessonPreview(finalWords, "🤖 Gemini AI");
-        showParentStatus(`🤖✨ Gemini AI wygenerowało ${finalWords.length} słówek! Zapisz do testów na koncie TATA lub udostępnij od razu synom.`);
+        showParentStatus(`🤖✨ Gemini AI wygenerowało ${fmtPlCount(finalWords.length, "słówko", "słówka", "słówek")}! Zapisz do testów na koncie TATA lub udostępnij od razu synom.`);
         return;
       }
     } catch (err) {
@@ -924,7 +935,7 @@ Zwróć wyłącznie czysty obiekt JSON w formacie:
   }
 
   renderGeneratedLessonPreview(finalWords, "📦 Baza wbudowana");
-  showParentStatus(`✅ Wygenerowano ${finalWords.length} słówek z bazy tematycznej! Zapisz najpierw na koncie TATA do testów lub udostępnij synom.`);
+  showParentStatus(`✅ Wygenerowano ${fmtPlCount(finalWords.length, "słówko", "słówka", "słówek")} z bazy tematycznej! Zapisz najpierw na koncie TATA do testów lub udostępnij synom.`);
 }
 
 function parentCreateNewLesson(publishImmediately = false) {
@@ -947,9 +958,10 @@ function parentCreateNewLesson(publishImmediately = false) {
     return;
   }
 
+  const wordsCntLabel = fmtPlCount(items.length, "słówko", "słówka", "słówek");
   const modeMsg = publishImmediately
-    ? `Zapiszesz lekcję „${title}” (${items.length} słówek) i od razu udostępnisz ją Igorowi i Hubertowi.`
-    : `Zapiszesz lekcję „${title}” (${items.length} słówek) jako lekcję testową (tylko na koncie TATA).`;
+    ? `Zapiszesz lekcję „${title}” (${wordsCntLabel}) i od razu udostępnisz ją Igorowi i Hubertowi.`
+    : `Zapiszesz lekcję „${title}” (${wordsCntLabel}) jako lekcję testową (tylko na koncie TATA).`;
   if (!confirmParentAction(modeMsg)) return;
 
   const palettes = [
@@ -994,7 +1006,7 @@ function parentCreateNewLesson(publishImmediately = false) {
   }
 
   if (publishImmediately) {
-    showParentStatus(`✅ Lekcja „${title}” (${items.length} słówek) została zapisana i jest już widoczna we wszystkich trybach dla Igora i Huberta!`);
+    showParentStatus(`✅ Lekcja „${title}” (${wordsCntLabel}) została zapisana i jest już widoczna we wszystkich trybach dla Igora i Huberta!`);
   } else {
     showParentStatus(`🧪 Zapisano lekcję testową „${title}” (widoczna wyłącznie na koncie TATA). Po sprawdzeniu zatwierdź ją w Centrum Testowym. <button onclick="parentApproveTestLesson('${newId}')" class="ml-2 px-3 py-1 rounded-xl bg-emerald-600 text-white font-extrabold text-xs shadow">🚀 Zatwierdź teraz dla chłopców</button>`);
   }
@@ -1075,6 +1087,21 @@ function parentApproveTestLesson(lessonId) {
   showParentStatus(`✅ Lekcja „${lesson.title}” została zatwierdzona i jest już dostępna dla Igora i Huberta!`);
 }
 
+function parentToggleV16ForKids() {
+  const currentVal = typeof isV16PublishedForKids === "function" ? isV16PublishedForKids() : false;
+  const nextVal = !currentVal;
+  const msg = nextVal
+    ? "Zatwierdzisz i udostępnisz wszystkie nowości Wersji 16.0 (Nowe Menu z Areną Walk, Potężnego Robota 20 HP, Smoka Solo, naklejki na ubraniach, nowe Odznaki i powiadomienie „Co nowego?”) dla Igora i Huberta."
+    : "Wycofasz nowości Wersji 16.0 do trybu testowego (będą widoczne wyłącznie na koncie TATA).";
+  if (!confirmParentAction(msg)) return;
+  if (typeof setV16PublishedForKids === "function") setV16PublishedForKids(nextVal);
+  renderParentTestCenter();
+  if (state.profile && typeof showLessonMenu === "function") showLessonMenu();
+  showParentStatus(nextVal
+    ? "🚀 Wersja 16.0 została zatwierdzona! Igor i Hubert zobaczą teraz wszystkie nowości oraz komunikat „Co nowego?”!"
+    : "🧪 Wersja 16.0 została wycofana do trybu testowego (widoczna wyłącznie na koncie TATA).");
+}
+
 function parentToggleFortuneWheelForKids() {
   const nextVal = !isFortuneWheelPublishedForKids();
   const msg = nextVal
@@ -1114,8 +1141,9 @@ function renderParentTestCenter() {
   const badge = document.getElementById("parentMenuPendingBadge");
   const testLessons = state.lessons.filter(l => l.testOnly);
   const fwPublished = isFortuneWheelPublishedForKids();
-  const pendingCount = testLessons.length + (fwPublished ? 0 : 1);
-  if (badge) badge.textContent = `${pendingCount} oczekujących`;
+  const v16Published = typeof isV16PublishedForKids === "function" ? isV16PublishedForKids() : false;
+  const pendingCount = testLessons.length + (fwPublished ? 0 : 1) + (v16Published ? 0 : 1);
+  if (badge) badge.textContent = fmtPlCount(pendingCount, "oczekująca", "oczekujące", "oczekujących");
   if (!box) return;
 
   const eqSet = new Set(Array.isArray(state.equalizedLessonsForIgor) ? state.equalizedLessonsForIgor : []);
@@ -1124,8 +1152,23 @@ function renderParentTestCenter() {
   box.innerHTML = `
     <h3 class="font-extrabold text-teal-950 text-lg mb-2">🧪 Centrum Testowe i Poziomy</h3>
 
-    <div class="mb-4">
-      <div class="text-xs font-extrabold text-teal-900 uppercase mb-1.5">Nowe funkcje w testach (widoczne najpierw tylko u Taty):</div>
+    <div class="mb-4 space-y-2">
+      <div class="text-xs font-extrabold text-teal-900 uppercase mb-1">Nowe funkcje w testach (widoczne najpierw tylko u Taty):</div>
+
+      <div class="p-3.5 rounded-2xl bg-white border-3 ${v16Published ? "border-emerald-400" : "border-rose-400"} flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div class="flex-1 min-w-[200px]">
+          <div class="font-extrabold text-sm text-slate-900">🚀 Pakiet Wersji 16.0: Nowe Menu + Arena Walk, 🤖 Robot (20 HP), 🐉 Smok Solo, ✨ Naklejki na ubrania, 🏅 Nowe Odznaki</div>
+          <div class="text-[11px] font-bold ${v16Published ? "text-emerald-700" : "text-rose-700"} mt-0.5">
+            ${v16Published
+              ? "✅ Zatwierdzone — aktywne u Igora i Huberta (razem z oknem „Co nowego?” v16.0)"
+              : "🧪 Obecnie widoczne wyłącznie na koncie TATA do sprawdzenia przed udostępnieniem synom"}
+          </div>
+        </div>
+        <button onclick="parentToggleV16ForKids()" class="kid-card px-4 py-2 rounded-xl font-extrabold text-xs shadow ${v16Published ? "bg-slate-200 text-slate-800" : "bg-emerald-600 hover:bg-emerald-700 text-white"}">
+          ${v16Published ? "Cofnij do testów Taty" : "✅ Zatwierdź Wersję 16.0 dla synów"}
+        </button>
+      </div>
+
       <div class="p-3 rounded-2xl bg-white border-2 ${fwPublished ? "border-emerald-300" : "border-amber-300"} flex flex-wrap items-center justify-between gap-2">
         <div>
           <div class="font-extrabold text-sm text-slate-900">🎡 Codzienne Koło Fortuny (10–200 ⭐ raz dziennie)</div>
@@ -1144,7 +1187,7 @@ function renderParentTestCenter() {
         : `<div class="space-y-2">${testLessons.map(l => `
             <div class="p-3 rounded-2xl bg-white border-2 border-amber-300 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <div class="font-extrabold text-sm text-slate-900">${l.icon} ${l.title} (${(l.items || []).length} słówek)</div>
+                <div class="font-extrabold text-sm text-slate-900">${l.icon} ${l.title} (${fmtPlCount((l.items || []).length, "słówko", "słówka", "słówek")})</div>
                 <div class="text-[11px] text-slate-500">${l.subtitle || ""}</div>
               </div>
               <div class="flex gap-2">
@@ -1390,7 +1433,7 @@ function renderParentWardrobeManager() {
 
   const all131 = typeof getAll131OutfitsFlat === "function" ? getAll131OutfitsFlat() : [];
   const allPets = typeof COMPANION_PETS !== "undefined" ? COMPANION_PETS : [];
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
 
   const activeStats = getPlayerWardrobeProgressStats(profKey);
   const igStats = getPlayerWardrobeProgressStats("igor");
@@ -1688,18 +1731,18 @@ function renderRoundLengthButtons() {
   const lengths = [5, 8, 10, 12, 15];
   box.innerHTML = lengths.map(n => `
     <button onclick="parentSetRoundLength(${n})" class="kid-card px-4 py-2 rounded-xl font-extrabold text-xs border-2 ${state.questionsPerRound === n ? "bg-amber-500 text-white border-amber-700" : "bg-white text-slate-800 border-slate-300"}">
-      ${n} pytań
+      ${fmtPlCount(n, "pytanie", "pytania", "pytań")}
     </button>
   `).join("");
 }
 
 function parentSetRoundLength(n) {
   if (state.questionsPerRound === n) return;
-  if (!confirmParentAction(`Zmienisz długość rundy z ${state.questionsPerRound} na ${n} pytań.`)) return;
+  if (!confirmParentAction(`Zmienisz długość rundy z ${state.questionsPerRound} na ${fmtPlCount(n, "pytanie", "pytania", "pytań")}.`)) return;
   state.questionsPerRound = n;
   saveCloudData();
   renderRoundLengthButtons();
-  showParentStatus(`✅ Ustawiono długość rundy: ${n} pytań.`);
+  showParentStatus(`✅ Ustawiono długość rundy: ${fmtPlCount(n, "pytanie", "pytania", "pytań")}.`);
 }
 
 function parentGiveTestChest(profKey, tier) {
@@ -1717,7 +1760,7 @@ function parentGiveTestChest(profKey, tier) {
   const openNowBtn = isCurrentUser
     ? ` <button onclick="closeParentDashboard()" class="ml-2 px-3 py-1 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs shadow">🎁 Otwórz teraz!</button>`
     : "";
-  showParentStatus(`🎁 Wysłano ${names[tier] || ""} Skrzynię do ${playerName}! ${isCurrentUser ? "Zamknij panel lub kliknij obok, aby otworzyć:" : "Otworzy ją po wejściu na swój profil."}${openNowBtn}`);
+  showParentStatus(`🎁 Wysłano ${names[tier] || ""} Skrzynię do: ${playerName}! ${isCurrentUser ? "Zamknij panel lub kliknij obok, aby otworzyć:" : "Otworzy ją po wejściu na swój profil."}${openNowBtn}`);
 }
 
 function parentScanWorksheetAI(inputEl) {
@@ -1780,7 +1823,7 @@ Zwróć wyłącznie czysty obiekt JSON:
         if (descEl && customNote) descEl.value = customNote;
         if (linesEl) linesEl.value = formatWordsToLessonLines(parsed.words);
         renderGeneratedLessonPreview(parsed.words, "📷🤖 Skaner AI");
-        showParentStatus(`✅ Skaner AI rozpoznał ${parsed.words.length} słówek! Zapisz do testów na koncie TATA lub udostępnij synom.`);
+        showParentStatus(`✅ Skaner AI rozpoznał ${fmtPlCount(parsed.words.length, "słówko", "słówka", "słówek")}! Zapisz do testów na koncie TATA lub udostępnij synom.`);
       })
       .catch(() => showParentStatus("❌ Błąd połączenia z Gemini API.", true));
   };
@@ -1788,6 +1831,7 @@ Zwróć wyłącznie czysty obiekt JSON:
 }
 
 function parentExportBackupJson() {
+  if (!confirmParentAction("Pobierzesz plik kopii zapasowej postępów wszystkich profili (.json).")) return;
   const payload = {
     version: CURRENT_GAME_VERSION,
     exportedAt: new Date().toISOString(),
@@ -1850,10 +1894,16 @@ function resetEverythingAll() {
   localStorage.removeItem("akademia_save_v10");
   localStorage.removeItem("akademia_approved_lessons_v1");
   localStorage.removeItem("akademia_fw_published_v1");
+  localStorage.removeItem("akademia_v16_published_v1");
+  localStorage.removeItem("akademia_robot_boss_defeated");
+  localStorage.removeItem("akademia_snowman_chest_igor");
+  localStorage.removeItem("akademia_snowman_chest_hubert");
+  localStorage.removeItem("akademia_snowman_chest_tata");
   state.lessons = JSON.parse(JSON.stringify(FULL_LESSONS_DATABASE));
   state.approvedLessonIds = [];
   state.equalizedLessonsForIgor = [];
   state.fortuneWheelPublishedForKids = false;
+  state.v16PublishedForKids = false;
   const nowTs = Date.now();
   state.stats = {
     igor: { ...createDefaultPlayerStats(), wardrobeUpdatedAt: nowTs, pendingChestsUpdatedAt: nowTs },

@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/07-games-core.js
-   WALKA ZE SMOKIEM (KOMUNIKATY BŁĘDÓW), COMBO ⭐, BLOKADA KLIKU I DOGRYWKA (V15.0)
+   SMOK SOLO, POTĘŻNY ROBOT (20 HP), 50% Z TEJ SAMEJ LEKCJI, 4 OPCJE IGORA (V16.0)
    ============================================================================ */
 
 (function ensureDragonFullscreenStyles() {
@@ -21,12 +21,25 @@
       86%  { transform: scale(1.08) rotate(-3deg); filter: brightness(1.15); }
       100% { transform: scale(1.0) rotate(0deg); filter: brightness(1); }
     }
+    @keyframes robotClashSparkHit {
+      0%   { transform: scale(1.04); filter: brightness(1); }
+      20%  { transform: scale(1.28) rotate(6deg); filter: brightness(1.8) drop-shadow(0 0 38px rgba(34,211,238,1)); }
+      45%  { transform: scale(1.12) rotate(-8deg); filter: hue-rotate(150deg) brightness(1.4); }
+      72%  { transform: scale(1.18) rotate(5deg); filter: drop-shadow(0 0 30px rgba(250,204,21,1)); }
+      100% { transform: scale(1.0) rotate(0deg); filter: brightness(1); }
+    }
     @keyframes dragonClashLungeFire {
       0%   { transform: scale(1.04); }
       28%  { transform: scale(1.52) translateY(10px); filter: drop-shadow(0 0 46px rgba(249,115,22,1)); }
       52%  { transform: scale(1.40) rotate(-6deg); filter: drop-shadow(0 0 38px rgba(239,68,68,1)); }
       76%  { transform: scale(1.48) rotate(6deg); }
       100% { transform: scale(1.28) rotate(0deg); }
+    }
+    @keyframes robotLaserBeamLunge {
+      0%   { transform: scale(1.04); filter: drop-shadow(0 0 18px rgba(34,211,238,0.8)); }
+      30%  { transform: scale(1.48) translateY(8px); filter: drop-shadow(0 0 52px rgba(239,68,68,1)); }
+      65%  { transform: scale(1.36) rotate(-4deg); filter: drop-shadow(0 0 44px rgba(239,68,68,0.95)); }
+      100% { transform: scale(1.22) rotate(0deg); }
     }
     @keyframes dragonOverlayShake {
       0%, 100% { transform: translate(0, 0); }
@@ -47,7 +60,9 @@
     }
     .dragon-fs-appear { animation: dragonStageAppear 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .dragon-fs-zoom-hit { animation: dragonClashZoomHit 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .robot-fs-spark-hit { animation: robotClashSparkHit 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .dragon-fs-lunge-fire { animation: dragonClashLungeFire 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
+    .robot-fs-laser-fire { animation: robotLaserBeamLunge 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     .dragon-fs-shake { animation: dragonOverlayShake 1.7s ease-in-out; }
     .dragon-weapon-slow { animation: dragonWeaponSlow 2.1s ease-out forwards; }
   `;
@@ -55,8 +70,26 @@
 })();
 
 // ------------------------------------------------------------------------
-// POMOCNIKI V15.0: BLOKADA KLIKU, COMBO I DOGRYWKA Z BŁĘDÓW
+// POMOCNIKI V16.0: TRYBY BOSSÓW, BLOKADA KLIKU, COMBO, DOGRYWKA I 50% Z LEKCJI
 // ------------------------------------------------------------------------
+function isTeamBossBattle() {
+  return Boolean(state.isCoopDragonMode || state.isRobotBossMode);
+}
+
+function isAnyBossBattle() {
+  return Boolean(state.isCoopDragonMode || state.isSoloDragonMode || state.isRobotBossMode);
+}
+
+function isAnyBattleWithAnim() {
+  return Boolean(isAnyBossBattle() || state.profile === "duel");
+}
+
+function getCurrentBattleAnimMode() {
+  if (state.isRobotBossMode) return "robot";
+  if (state.isCoopDragonMode || state.isSoloDragonMode) return "dragon";
+  return "duel";
+}
+
 function lockQuestionInputBriefly(ms = 650) {
   state.inputLockedUntil = Date.now() + ms;
 }
@@ -70,7 +103,7 @@ function resetRoundCombo() {
 }
 
 function recordMistakeForRematch(q) {
-  if (!q || state.isRematchPhase || state.isExamMode || state.isCoopDragonMode || state.profile === "duel") return;
+  if (!q || state.isRematchPhase || state.isExamMode || isAnyBattleWithAnim()) return;
   if (!Array.isArray(state.rematchQueue)) state.rematchQueue = [];
   const key = String(q.id || q.en || "").toLowerCase();
   if (!key) return;
@@ -78,6 +111,110 @@ function recordMistakeForRematch(q) {
   if (!alreadyIn && state.rematchQueue.length < 4) {
     state.rematchQueue.push(q);
   }
+}
+
+function recordRobotBossMistake(q) {
+  if (!state.isRobotBossMode || !q || !q.en) return;
+  if (!Array.isArray(state.robotMistakes)) state.robotMistakes = [];
+  const key = String(q.en).trim().toLowerCase();
+  if (!state.robotMistakes.some(x => String(x.en || "").trim().toLowerCase() === key)) {
+    state.robotMistakes.push({ en: q.en, pl: q.pl || "", icon: q.icon || "⭐" });
+  }
+}
+
+function findNativeLessonForWord(q) {
+  if (!q || !q.en || !Array.isArray(state.lessons)) return null;
+  if (q._sourceLessonId) {
+    const byId = state.lessons.find(l => l && l.id === q._sourceLessonId);
+    if (byId) return byId;
+  }
+  const targetEn = String(q.en).trim().toLowerCase();
+  if (typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(q)) {
+    return state.lessons.find(l => l.id === "days_of_week") || null;
+  }
+  return state.lessons.find(l =>
+    l && l.type !== "memory_game" && l.type !== "mic_only" &&
+    Array.isArray(l.items) && l.items.some(it => String(it.en || "").trim().toLowerCase() === targetEn)
+  ) || null;
+}
+
+function isMixedMultiLessonRound(lesson) {
+  const lid = (lesson && lesson.id) || state.currentLessonId || "";
+  return Boolean(
+    state.isExamMode ||
+    state.isHardWordsMode ||
+    isAnyBattleWithAnim() ||
+    ["mix", "grand_exam", "hard_words_training", "duel_all", "dragon_coop", "dragon_solo", "robot_boss"].includes(lid)
+  );
+}
+
+// 50% wszystkich opcji z tej samej lekcji w trybach mieszanych (Sprawdzian, Smok, Robot, VS, Trudne słówka)
+function buildQuizChoicesWithHalfSameLesson(q, lesson, numChoices, filterFn) {
+  const seenEn = new Set([String(q.en || "").trim().toLowerCase()]);
+  const isTataCtx = isBrothersTestSandbox();
+  const mixedMode = isMixedMultiLessonRound(lesson);
+
+  const nativeLesson = mixedMode
+    ? findNativeLessonForWord(q)
+    : (lesson && Array.isArray(lesson.items) ? lesson : findNativeLessonForWord(q));
+
+  const sameLessonItems = nativeLesson
+    ? getVisibleLessonItems(nativeLesson.items || [], true, nativeLesson.id).filter(filterFn)
+    : [];
+  const sameLessonAllAges = nativeLesson
+    ? getVisibleLessonItems(nativeLesson.items || [], false, nativeLesson.id).filter(filterFn)
+    : [];
+
+  const otherLessonsPool = [];
+  state.lessons.filter(l => !l.testOnly || isTataCtx).forEach(l => {
+    if (l.type === "prepositions" || l.type === "mic_only" || l.type === "memory_game" || l.audioQuizOnly) return;
+    if (nativeLesson && l.id === nativeLesson.id) return;
+    getVisibleLessonItems(l.items, true, l.id).forEach(it => {
+      if (filterFn(it)) otherLessonsPool.push(it);
+    });
+  });
+
+  const neededWrong = Math.max(0, numChoices - 1);
+  // 50% wszystkich odpowiedzi (razem z poprawną) z tej samej lekcji:
+  // dla 4 opcji: 1 poprawna + 1 błędna z tej samej lekcji (= 2/4 = 50%) + 2 z innych lekcji
+  // dla 6 opcji: 1 poprawna + 2 błędne z tej samej lekcji (= 3/6 = 50%) + 3 z innych lekcji
+  const targetSameLessonWrong = mixedMode
+    ? Math.max(1, Math.floor(numChoices / 2) - 1)
+    : neededWrong;
+
+  const pickedWrong = [];
+  const pushUnique = (sourceArr, maxToAdd) => {
+    let added = 0;
+    for (const it of shuffleArray(sourceArr)) {
+      if (added >= maxToAdd || pickedWrong.length >= neededWrong) break;
+      const key = String(it.en || "").trim().toLowerCase();
+      if (!key || seenEn.has(key)) continue;
+      seenEn.add(key);
+      pickedWrong.push(it);
+      added++;
+    }
+    return added;
+  };
+
+  // 1. Najpierw dokładnie tyle błędnych z tej samej lekcji, ile potrzeba do 50% (lub 100% w zwykłej lekcji)
+  const addedSame = pushUnique(sameLessonItems, targetSameLessonWrong);
+  if (addedSame < targetSameLessonWrong) {
+    pushUnique(sameLessonAllAges, targetSameLessonWrong - addedSame);
+  }
+
+  // 2. Reszta z innych lekcji
+  if (pickedWrong.length < neededWrong) {
+    pushUnique(otherLessonsPool, neededWrong - pickedWrong.length);
+  }
+
+  // 3. Ostateczny fallback z tej samej lekcji, gdyby brakło innych
+  if (pickedWrong.length < neededWrong) {
+    pushUnique(sameLessonAllAges, neededWrong - pickedWrong.length);
+  }
+
+  return shuffleArray([q, ...pickedWrong]).map(it =>
+    typeof normalizeCustomIconForWord === "function" ? normalizeCustomIconForWord(Object.assign({}, it), false) : it
+  );
 }
 
 function highlightCorrectCardAfterError(prefix, labelPrefix, q, showEnglishAndPolish = false) {
@@ -139,13 +276,23 @@ function showBattleFullscreenClash(type, mode = "dragon") {
 
   const isHit = type === "hit";
   const isDuel = mode === "duel";
-  const isIgor = state.duelTurn === "igor";
-  const heroKey = isIgor ? "igor" : "hubert";
-  const heroName = isIgor ? "IGOR" : "HUBERT";
-  const heroGenitive = isIgor ? "Igora" : "Huberta";
-  const defenderKey = isIgor ? "hubert" : "igor";
-  const defenderName = isIgor ? "HUBERT" : "IGOR";
-  const defenderGenitive = isIgor ? "Huberta" : "Igora";
+  const isRobot = mode === "robot";
+  const isSolo = Boolean(state.isSoloDragonMode);
+
+  let heroKey, heroName, heroGenitive;
+  if (isSolo) {
+    heroKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
+    heroName = PROFILE_META[heroKey] ? PROFILE_META[heroKey].name : "IGOR";
+    heroGenitive = heroKey === "hubert" ? "Huberta" : (heroKey === "tata" ? "Taty" : "Igora");
+  } else {
+    const isIgor = state.duelTurn === "igor";
+    heroKey = isIgor ? "igor" : "hubert";
+    heroName = isIgor ? "IGOR" : "HUBERT";
+    heroGenitive = isIgor ? "Igora" : "Huberta";
+  }
+  const defenderKey = heroKey === "igor" ? "hubert" : "igor";
+  const defenderName = defenderKey === "hubert" ? "HUBERT" : "IGOR";
+  const defenderGenitive = defenderKey === "hubert" ? "Huberta" : "Igora";
 
   let startHp, endHp, maxTargetHp, startHearts, endHearts, stageSpriteHtml, initialBadge, targetBarLabel, bottomLabel, initialNote;
 
@@ -167,6 +314,23 @@ function showBattleFullscreenClash(type, mode = "dragon") {
     bottomLabel = `Życie: ${heroName}`;
     initialNote = isHit ? `⚔️ ${heroName} szykuje atak!` : `⚡ ${defenderName} szykuje kontratak!`;
     if (typeof playEffect === "function") playEffect("beep");
+  } else if (isRobot) {
+    const db = state.dragonBattle || { dragonHp: 20, maxDragonHp: 20, teamHp: 5, maxTeamHp: 5 };
+    maxTargetHp = db.maxDragonHp;
+    endHp = db.dragonHp;
+    startHp = isHit ? Math.min(maxTargetHp, endHp + 1) : endHp;
+
+    const endTeamHp = db.teamHp;
+    const startTeamHp = !isHit ? Math.min(db.maxTeamHp, endTeamHp + 1) : endTeamHp;
+    startHearts = formatHeartsHtml(startTeamHp, db.maxTeamHp);
+    endHearts = formatHeartsHtml(endTeamHp, db.maxTeamHp);
+
+    stageSpriteHtml = `<div id="dragonFsSprite" class="text-[126px] leading-none select-none dragon-fs-appear">🤖</div>`;
+    initialBadge = `🤖⚡ POTĘŻNY ROBOT URUCHAMIA SYSTEMY!`;
+    targetBarLabel = `🤖 Pancerz Robota`;
+    bottomLabel = `Życie Braci`;
+    initialNote = isHit ? `⚡ ${heroName} szykuje elektro-cios!` : `🚨 Uwaga! Robot ładuje laser!`;
+    if (typeof playEffect === "function") playEffect("robot_alarm");
   } else {
     const db = state.dragonBattle || { dragonHp: 10, maxDragonHp: 10, teamHp: 4, maxTeamHp: 4 };
     maxTargetHp = db.maxDragonHp;
@@ -181,7 +345,7 @@ function showBattleFullscreenClash(type, mode = "dragon") {
     stageSpriteHtml = `<div id="dragonFsSprite" class="text-[126px] leading-none select-none dragon-fs-appear">🐉</div>`;
     initialBadge = `🐉 GROŹNY SMOK POJAWIA SIĘ NA ARENIE!`;
     targetBarLabel = `🐉 Życie Smoka`;
-    bottomLabel = `Życie Braci`;
+    bottomLabel = isSolo ? `Życie: ${heroName}` : `Życie Braci`;
     initialNote = isHit ? `🛡️ ${heroName} szykuje atak!` : `⚠️ Uwaga! Smok bierze oddech!`;
     if (typeof playEffect === "function") playEffect("dragon_roar");
   }
@@ -189,11 +353,13 @@ function showBattleFullscreenClash(type, mode = "dragon") {
   const startPct = Math.max(0, Math.round((startHp / maxTargetHp) * 100));
   const endPct = Math.max(0, Math.round((endHp / maxTargetHp) * 100));
 
-  ov.className = "fixed inset-0 z-[70] flex flex-col items-center justify-center p-4 backdrop-blur-sm bg-gradient-to-b from-slate-950/94 via-purple-950/90 to-slate-950/96 transition-colors duration-500";
+  ov.className = isRobot
+    ? "fixed inset-0 z-[70] flex flex-col items-center justify-center p-4 backdrop-blur-sm bg-gradient-to-b from-slate-950/95 via-cyan-950/92 to-indigo-950/96 transition-colors duration-500"
+    : "fixed inset-0 z-[70] flex flex-col items-center justify-center p-4 backdrop-blur-sm bg-gradient-to-b from-slate-950/94 via-purple-950/90 to-slate-950/96 transition-colors duration-500";
 
   ov.innerHTML = `
-    <div id="dragonFsCard" class="max-w-md w-full rounded-3xl border-4 border-amber-400 bg-slate-900/90 p-5 text-center text-white shadow-2xl relative overflow-hidden transition-colors duration-500">
-      <div id="dragonFsBadge" class="inline-block px-4 py-1.5 rounded-full font-extrabold text-xs uppercase tracking-wider mb-3 bg-amber-400 text-slate-950">
+    <div id="dragonFsCard" class="max-w-md w-full rounded-3xl border-4 ${isRobot ? 'border-cyan-400 bg-slate-950/92' : 'border-amber-400 bg-slate-900/90'} p-5 text-center text-white shadow-2xl relative overflow-hidden transition-colors duration-500">
+      <div id="dragonFsBadge" class="inline-block px-4 py-1.5 rounded-full font-extrabold text-xs uppercase tracking-wider mb-3 ${isRobot ? 'bg-cyan-400 text-slate-950' : 'bg-amber-400 text-slate-950'}">
         ${initialBadge}
       </div>
 
@@ -203,12 +369,12 @@ function showBattleFullscreenClash(type, mode = "dragon") {
       </div>
 
       <div class="mb-3">
-        <div class="flex justify-between text-xs font-extrabold text-amber-300 mb-1">
+        <div class="flex justify-between text-xs font-extrabold ${isRobot ? 'text-cyan-300' : 'text-amber-300'} mb-1">
           <span>${targetBarLabel}</span>
           <span id="dragonFsHpText">${startHp} / ${maxTargetHp} HP</span>
         </div>
-        <div class="w-full h-4 bg-slate-800 rounded-full overflow-hidden border-2 border-amber-400">
-          <div id="dragonFsHpBar" class="h-full bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400 transition-all duration-1000 ease-out" style="width:${startPct}%"></div>
+        <div class="w-full h-4 bg-slate-800 rounded-full overflow-hidden border-2 ${isRobot ? 'border-cyan-400' : 'border-amber-400'}">
+          <div id="dragonFsHpBar" class="h-full ${isRobot ? 'bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-500' : 'bg-gradient-to-r from-red-500 via-amber-400 to-emerald-400'} transition-all duration-1000 ease-out" style="width:${startPct}%"></div>
         </div>
       </div>
 
@@ -220,7 +386,7 @@ function showBattleFullscreenClash(type, mode = "dragon") {
             <div id="dragonFsHearts" class="text-base tracking-wider transition-all duration-500">${startHearts}</div>
           </div>
         </div>
-        <div id="dragonFsActionNote" class="text-xs font-extrabold text-amber-300">
+        <div id="dragonFsActionNote" class="text-xs font-extrabold ${isRobot ? 'text-cyan-300' : 'text-amber-300'}">
           ${initialNote}
         </div>
       </div>
@@ -232,14 +398,23 @@ function showBattleFullscreenClash(type, mode = "dragon") {
     if (!currentOv || currentOv.classList.contains("hidden")) return;
 
     if (typeof playEffect === "function") {
-      playEffect(isHit ? "sword_hit" : "dragon_fire");
+      if (isRobot) playEffect(isHit ? "robot_hit" : "robot_laser");
+      else playEffect(isHit ? "sword_hit" : "dragon_fire");
     }
 
-    currentOv.className = `fixed inset-0 z-[70] flex flex-col items-center justify-center p-4 backdrop-blur-sm transition-colors duration-300 ${
-      isHit
-        ? "bg-gradient-to-b from-red-950/94 via-rose-900/90 to-slate-950/96"
-        : "bg-gradient-to-b from-red-900/96 via-orange-950/94 to-black/96 dragon-fs-shake"
-    }`;
+    if (isRobot) {
+      currentOv.className = `fixed inset-0 z-[70] flex flex-col items-center justify-center p-4 backdrop-blur-sm transition-colors duration-300 ${
+        isHit
+          ? "bg-gradient-to-b from-cyan-950/95 via-indigo-900/92 to-slate-950/96"
+          : "bg-gradient-to-b from-red-950/96 via-fuchsia-950/94 to-black/96 dragon-fs-shake"
+      }`;
+    } else {
+      currentOv.className = `fixed inset-0 z-[70] flex flex-col items-center justify-center p-4 backdrop-blur-sm transition-colors duration-300 ${
+        isHit
+          ? "bg-gradient-to-b from-red-950/94 via-rose-900/90 to-slate-950/96"
+          : "bg-gradient-to-b from-red-900/96 via-orange-950/94 to-black/96 dragon-fs-shake"
+      }`;
+    }
 
     const card = document.getElementById("dragonFsCard");
     const badge = document.getElementById("dragonFsBadge");
@@ -249,29 +424,39 @@ function showBattleFullscreenClash(type, mode = "dragon") {
 
     if (card) {
       card.className = `max-w-md w-full rounded-3xl border-4 ${
-        isHit ? "border-amber-400 bg-rose-950/90" : "border-red-500 bg-red-950/92"
+        isRobot
+          ? (isHit ? "border-cyan-400 bg-indigo-950/92" : "border-rose-500 bg-rose-950/92")
+          : (isHit ? "border-amber-400 bg-rose-950/90" : "border-red-500 bg-red-950/92")
       } p-5 text-center text-white shadow-2xl relative overflow-hidden transition-colors duration-300`;
     }
     if (badge) {
       badge.className = `inline-block px-4 py-1.5 rounded-full font-extrabold text-xs uppercase tracking-wider mb-3 ${
         isHit ? "bg-emerald-500 text-slate-950" : "bg-red-600 text-white animate-pulse"
       }`;
-      badge.textContent = isDuel
-        ? (isHit ? `⚔️ TRAFIENIE! ${heroName} UDERZA ${defenderGenitive.toUpperCase()}!` : `⚡ KONTRATAK! ${defenderName} TRAFIA ${heroGenitive.toUpperCase()}!`)
-        : (isHit ? `⚔️ TRAFIENIE! ${heroName} UDERZA W SMOKA!` : `🔥 SMOK ZIONIE OGNIEM NA DRUŻYNĘ!`);
+      if (isDuel) {
+        badge.textContent = isHit ? `⚔️ TRAFIENIE! ${heroName} UDERZA ${defenderGenitive.toUpperCase()}!` : `⚡ KONTRATAK! ${defenderName} TRAFIA ${heroGenitive.toUpperCase()}!`;
+      } else if (isRobot) {
+        badge.textContent = isHit ? `⚡💥 ZWARCIE! ${heroName} USZKADZA PANCERZ ROBOTA!` : `🔴⚡ LASER! POTĘŻNY ROBOT STRZELA DO DRUŻYNY!`;
+      } else {
+        badge.textContent = isHit ? `⚔️ TRAFIENIE! ${heroName} UDERZA W SMOKA!` : (isSolo ? `🔥 SMOK ZIONIE OGNIEM NA ${heroGenitive.toUpperCase()}!` : `🔥 SMOK ZIONIE OGNIEM NA DRUŻYNĘ!`);
+      }
     }
     if (sprite) {
       sprite.classList.remove("dragon-fs-appear");
-      sprite.classList.add(isHit ? "dragon-fs-zoom-hit" : "dragon-fs-lunge-fire");
+      if (isRobot) sprite.classList.add(isHit ? "robot-fs-spark-hit" : "robot-fs-laser-fire");
+      else sprite.classList.add(isHit ? "dragon-fs-zoom-hit" : "dragon-fs-lunge-fire");
     }
     if (weaponFx) {
-      weaponFx.innerHTML = `<span class="text-7xl dragon-weapon-slow">${isHit ? "⚔️💥" : (isDuel ? "⚡💥" : "🔥🔥🔥")}</span>`;
+      const fxEmoji = isRobot
+        ? (isHit ? "⚡💥🔧" : "🔴⚡⚡🔴")
+        : (isHit ? "⚔️💥" : (isDuel ? "⚡💥" : "🔥🔥🔥"));
+      weaponFx.innerHTML = `<span class="text-7xl dragon-weapon-slow">${fxEmoji}</span>`;
     }
     if (actionNote) {
       actionNote.className = `text-xs font-extrabold ${isHit ? "text-emerald-300" : "text-rose-300"}`;
-      actionNote.textContent = isDuel
-        ? (isHit ? `-1 HP (${defenderName})!` : `-1 ❤️ (${heroName})!`)
-        : (isHit ? "-1 HP Smoka!" : "-1 ❤️ Drużyny!");
+      if (isDuel) actionNote.textContent = isHit ? `-1 HP (${defenderName})!` : `-1 ❤️ (${heroName})!`;
+      else if (isRobot) actionNote.textContent = isHit ? "-1 HP Robota!" : "-1 ❤️ Drużyny!";
+      else actionNote.textContent = isHit ? "-1 HP Smoka!" : (isSolo ? `-1 ❤️ (${heroName})!` : "-1 ❤️ Drużyny!");
     }
   }, 1450);
 
@@ -295,16 +480,17 @@ function triggerBattleAnimation(type, mode = "dragon") {
 }
 
 function triggerDragonBattleAnimation(type) {
-  triggerBattleAnimation(type, "dragon");
+  triggerBattleAnimation(type, getCurrentBattleAnimMode());
 }
 
-function playBattleAttackSequence(type, speechPayload, mode = "dragon") {
+function playBattleAttackSequence(type, speechPayload, mode = null) {
+  const animMode = mode || getCurrentBattleAnimMode();
   clearAllDragonBattleTimers();
   const capturedRoundIndex = state.roundIndex;
   let animStarted = false;
   let nextQuestionTriggered = false;
 
-  const isActiveBattle = () => (state.isCoopDragonMode || state.profile === "duel") && state.roundIndex === capturedRoundIndex;
+  const isActiveBattle = () => isAnyBattleWithAnim() && state.roundIndex === capturedRoundIndex;
 
   const finishAndGoNext = () => {
     if (nextQuestionTriggered) return;
@@ -323,7 +509,7 @@ function playBattleAttackSequence(type, speechPayload, mode = "dragon") {
     if (!isActiveBattle()) return;
 
     cancelAllSpeechAndTimers();
-    triggerBattleAnimation(type, mode);
+    triggerBattleAnimation(type, animMode);
 
     window._dragonPostAnimTimer = setTimeout(() => {
       finishAndGoNext();
@@ -353,7 +539,7 @@ function playBattleAttackSequence(type, speechPayload, mode = "dragon") {
 }
 
 function playDragonAttackSequence(type, speechPayload) {
-  playBattleAttackSequence(type, speechPayload, "dragon");
+  playBattleAttackSequence(type, speechPayload, getCurrentBattleAnimMode());
 }
 
 function renderTopGameBar(lesson) {
@@ -361,7 +547,7 @@ function renderTopGameBar(lesson) {
   const isFlashcards = state.currentSubMode === "flashcards";
   let subModesHtml = "";
 
-  if (!state.isExamMode && !state.isHardWordsMode && !state.isCoopDragonMode && lesson && state.profile !== "duel") {
+  if (!state.isExamMode && !state.isHardWordsMode && !isAnyBossBattle() && lesson && state.profile !== "duel") {
     const micBtn = `<button onclick="startLesson('${lesson.id}','mic_game')" class="px-2.5 py-1 rounded-xl font-bold text-xs border-2 ${state.currentSubMode === 'mic_game' ? 'bg-rose-600 text-white border-rose-700' : 'bg-white text-slate-700'}">🎤 Wymowa</button>`;
     const flashBtn = `<button onclick="startFlashcards('${lesson.id}')" class="px-2.5 py-1 rounded-xl font-bold text-xs border-2 ${isFlashcards ? 'bg-indigo-600 text-white border-indigo-700' : 'bg-indigo-50 text-indigo-800 border-indigo-300'}">🃏 Fiszki</button>`;
     const audioOnlyBtn = (lesson.type !== "memory_game")
@@ -408,46 +594,69 @@ function renderTopGameBar(lesson) {
 
   const isSandbox = isBrothersTestSandbox();
 
-  let dragonHud = "";
-  if (state.isCoopDragonMode) {
+  let bossHud = "";
+  if (isAnyBossBattle()) {
     const db = state.dragonBattle;
+    const isRobot = Boolean(state.isRobotBossMode);
+    const isSolo = Boolean(state.isSoloDragonMode);
     const hearts = formatHeartsHtml(db.teamHp, db.maxTeamHp);
-    const dragonPct = Math.max(0, Math.round((db.dragonHp / db.maxDragonHp) * 100));
-    const dailySt = getDailySpecialChestStatus("dragon");
-    const chestBadge = isSandbox ? "🧪 TRYB TESTOWY TATY" : `Skrzynie dziś: ${dailySt.remaining}/${dailySt.limit}`;
-    dragonHud = `
-      <div id="dragonBattleHudBox" class="mb-3 p-3 rounded-3xl bg-gradient-to-r from-slate-900 via-rose-950 to-slate-900 text-white border-4 border-amber-400 shadow-xl">
+    const bossPct = Math.max(0, Math.round((db.dragonHp / db.maxDragonHp) * 100));
+
+    let chestBadge = "";
+    let turnBadgeHtml = "";
+    let leftTitle = isSolo ? "Twoje Życie" : "Życie Braci";
+    let leftIcon = isSolo ? "🛡️" : "👦🧑🛡️";
+
+    if (isRobot) {
+      chestBadge = isSandbox ? "🧪 TRYB TESTOWY TATY" : "🎁 Nagroda: 🥈 + 👑 dla każdego!";
+      turnBadgeHtml = `<div class="px-3 py-1 rounded-xl font-extrabold text-xs ${state.duelTurn === 'igor' ? 'bg-amber-500 text-slate-950' : 'bg-sky-500 text-white'}">Teraz walczy: ${state.duelTurn === 'igor' ? '👦 IGOR' : '🧑 HUBERT'}</div>`;
+    } else if (isSolo) {
+      const pKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
+      const soloSt = getDailySoloDragonChestStatus(pKey);
+      chestBadge = state.profile === "tata" ? "🧪 TRYB TESTOWY TATY" : `Skrzynie dziś: ${soloSt.remaining}/${soloSt.limit}`;
+      turnBadgeHtml = `<div class="px-3 py-1 rounded-xl font-extrabold text-xs bg-orange-500 text-white">🐉 WALKА SOLO: ${PROFILE_META[pKey] ? PROFILE_META[pKey].name : 'BOHATER'}</div>`;
+    } else {
+      const dailySt = getDailySpecialChestStatus("dragon");
+      chestBadge = isSandbox ? "🧪 TRYB TESTOWY TATY" : `Skrzynie dziś: ${dailySt.remaining}/${dailySt.limit}`;
+      turnBadgeHtml = `<div class="px-3 py-1 rounded-xl font-extrabold text-xs ${state.duelTurn === 'igor' ? 'bg-amber-500 text-slate-950' : 'bg-sky-500 text-white'}">Teraz walczy: ${state.duelTurn === 'igor' ? '👦 IGOR' : '🧑 HUBERT'}</div>`;
+    }
+
+    const hudBg = isRobot
+      ? "from-slate-950 via-indigo-950 to-cyan-950 border-cyan-400"
+      : "from-slate-900 via-rose-950 to-slate-900 border-amber-400";
+    const barColor = isRobot ? "from-cyan-400 to-indigo-400 border-cyan-300" : "from-rose-500 to-amber-400 border-rose-400";
+
+    bossHud = `
+      <div id="dragonBattleHudBox" class="mb-3 p-3 rounded-3xl bg-gradient-to-r ${hudBg} text-white border-4 shadow-xl">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-2xl">
-            <span class="text-xl">👦🧑🛡️</span>
+            <span class="text-xl">${leftIcon}</span>
             <div>
-              <div class="text-[10px] font-bold text-amber-300 uppercase">Życie Braci</div>
+              <div class="text-[10px] font-bold ${isRobot ? 'text-cyan-300' : 'text-amber-300'} uppercase">${leftTitle}</div>
               <div class="text-sm tracking-widest">${hearts}</div>
             </div>
           </div>
           <div class="flex flex-col items-center gap-1">
-            <div class="px-3 py-1 rounded-xl font-extrabold text-xs ${state.duelTurn === 'igor' ? 'bg-amber-500 text-slate-950' : 'bg-sky-500 text-white'}">
-              Teraz walczy: ${state.duelTurn === 'igor' ? '👦 IGOR' : '🧑 HUBERT'}
-            </div>
-            <span class="text-[10px] font-bold text-amber-200">${chestBadge}</span>
+            ${turnBadgeHtml}
+            <span class="text-[10px] font-bold ${isRobot ? 'text-cyan-200' : 'text-amber-200'}">${chestBadge}</span>
           </div>
           <div class="flex items-center gap-2 bg-white/10 px-3 py-1.5 rounded-2xl">
             <div class="text-right">
-              <div class="text-[10px] font-bold text-rose-300 uppercase">Groźny Smok (${db.dragonHp}/${db.maxDragonHp} HP)</div>
-              <div class="w-28 sm:w-32 h-3 bg-slate-700 rounded-full overflow-hidden border border-rose-400 mt-0.5">
-                <div class="h-full bg-gradient-to-r from-rose-500 to-amber-400 transition-all duration-500" style="width:${dragonPct}%"></div>
+              <div class="text-[10px] font-bold ${isRobot ? 'text-cyan-300' : 'text-rose-300'} uppercase">${isRobot ? 'Potężny Robot' : 'Groźny Smok'} (${db.dragonHp}/${db.maxDragonHp} HP)</div>
+              <div class="w-28 sm:w-36 h-3 bg-slate-700 rounded-full overflow-hidden border ${isRobot ? 'border-cyan-400' : 'border-rose-400'} mt-0.5">
+                <div class="h-full bg-gradient-to-r ${barColor} transition-all duration-500" style="width:${bossPct}%"></div>
               </div>
             </div>
-            <span class="text-3xl inline-block">🐉</span>
+            <span class="text-3xl inline-block">${isRobot ? '🤖' : '🐉'}</span>
           </div>
         </div>
-        <div class="text-center text-xs font-extrabold text-amber-200 bg-black/30 py-1.5 px-3 rounded-xl">${db.statusText}</div>
+        <div class="text-center text-xs font-extrabold ${isRobot ? 'text-cyan-200' : 'text-amber-200'} bg-black/30 py-1.5 px-3 rounded-xl">${db.statusText}</div>
       </div>
     `;
   }
 
   let duelBar = "";
-  if (state.profile === "duel" && !state.isCoopDragonMode) {
+  if (state.profile === "duel" && !isAnyBossBattle()) {
     if (!state.duelBattle && typeof initDuelBattleState === "function") initDuelBattleState();
     const dvb = state.duelBattle || { igorHp: 7, hubertHp: 7, maxHp: 7, statusText: "" };
     const duelDaily = getDailySpecialChestStatus("duel");
@@ -482,7 +691,7 @@ function renderTopGameBar(lesson) {
   }
 
   let dotsHtml = "";
-  const maxDots = (state.isCoopDragonMode || state.profile === "duel") ? 12 : totalQ;
+  const maxDots = isAnyBattleWithAnim() ? 12 : totalQ;
   for (let i = 0; i < Math.min(totalQ, maxDots); i++) {
     let badgeTxt = `${i + 1}`; let bg = "bg-slate-200 text-slate-600 border-slate-300";
     if (i < state.roundIndex) {
@@ -498,11 +707,11 @@ function renderTopGameBar(lesson) {
     ? `<button onclick="toggleTataPreviewAge()" class="px-2.5 py-1 rounded-xl font-extrabold text-xs border-2 ${state.tataPreviewAsIgor ? 'bg-amber-400 text-amber-950 border-amber-600' : 'bg-sky-600 text-white border-sky-800'}">${state.tataPreviewAsIgor ? '👦 Widok: IGOR (4 l.) 🔄' : '🧑 Widok: HUBERT (6 l.) 🔄'}</button>`
     : "";
 
-  const examBar = state.isExamMode ? `<div class="mb-2 p-2 rounded-2xl bg-orange-100 border-2 border-orange-400 text-orange-950 font-extrabold text-center text-xs shadow-sm uppercase">🎓 Wielki Sprawdzian (Pytanie ${state.roundIndex+1}/15)</div>` : "";
+  const examBar = state.isExamMode ? `<div class="mb-2 p-2 rounded-2xl bg-orange-100 border-2 border-orange-400 text-orange-950 font-extrabold text-center text-xs shadow-sm uppercase">🎓 Wielki Sprawdzian (Pytanie ${state.roundIndex + 1}/15)</div>` : "";
   const hardBar = state.isHardWordsMode ? `<div class="mb-2 p-2 rounded-2xl bg-rose-100 border-2 border-rose-400 text-rose-950 font-extrabold text-center text-xs shadow-sm uppercase">🎯 Trening Trudnych Słówek • Za odpowiedź bez błędu: +2 ⭐!</div>` : "";
   const rematchBar = state.isRematchPhase ? `<div class="mb-2 p-2 rounded-2xl bg-indigo-100 border-2 border-indigo-400 text-indigo-950 font-extrabold text-center text-xs shadow-sm uppercase">🦉🎯 Szybka dogrywka! Poprawiamy pomylone słówka (${state.roundIndex + 1}/${totalQ})</div>` : "";
 
-  const comboBadge = (state.roundCombo >= 2 && !isFlashcards && !state.isRematchPhase && state.profile !== "duel" && !state.isCoopDragonMode)
+  const comboBadge = (state.roundCombo >= 2 && !isFlashcards && !state.isRematchPhase && !isAnyBattleWithAnim())
     ? `<span class="ml-2 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold text-xs shadow animate-pulse">🔥 Seria x${state.roundCombo}</span>`
     : "";
 
@@ -511,13 +720,13 @@ function renderTopGameBar(lesson) {
     : `<button onclick="advanceNextQuestion(true)" class="px-3 py-1 rounded-xl bg-slate-100 text-xs font-bold hover:bg-slate-200">Pomiń ⏭️</button>`;
 
   return `
-    ${dragonHud} ${duelBar} ${examBar} ${hardBar} ${rematchBar}
+    ${bossHud} ${duelBar} ${examBar} ${hardBar} ${rematchBar}
     <div class="bg-white/95 rounded-2xl p-3 mb-3 border-2 border-sky-200 flex flex-col gap-2 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap gap-1.5 items-center">${subModesHtml}${tataSwitchBar}</div>
         ${rightActionBtn}
       </div>
-      ${!isFlashcards ? `
+      ${!isFlashcards && !state.isRobotBossMode ? `
         <div class="flex flex-wrap items-center justify-center gap-1.5 pt-2 border-t border-slate-100">
           <span class="text-[10px] font-bold text-slate-500 mr-2 uppercase">Postęp:</span>${dotsHtml}${comboBadge}
         </div>
@@ -541,7 +750,7 @@ function renderRematchIntroScreen() {
       <div class="text-6xl mb-2 float-anim">🦉🎯</div>
       <h2 class="text-2xl md:text-3xl font-extrabold text-indigo-950 mb-2">Szybka dogrywka!</h2>
       <p class="text-slate-700 font-bold text-sm md:text-base mb-4">
-        Świetnie Ci poszło! Zanim odbierzesz puchar, spróbuj poprawić <strong>${count}</strong> ${count === 1 ? "słówko" : (count <= 4 ? "słówka" : "słówek")}, w których była mała pomyłka:
+        Świetnie Ci poszło! Zanim odbierzesz puchar, spróbuj poprawić <strong>${plCount(count, "słówko", "słówka", "słówek")}</strong>, w których była mała pomyłka:
       </p>
       <div class="flex flex-wrap justify-center gap-2 mb-5">${wordsPreview}</div>
       <div class="flex flex-col gap-2.5">
@@ -556,7 +765,7 @@ function renderRematchIntroScreen() {
   `;
 
   speakSequence([
-    { lang: "pl", text: `Świetna robota! Zanim odbierzesz puchar, zróbmy szybką dogrywkę! Poprawimy ${count === 1 ? "jedno pomylone słówko" : count + " pomylone słówka"}! Kliknij Rozpocznij dogrywkę!` }
+    { lang: "pl", text: `Świetna robota! Zanim odbierzesz puchar, zróbmy szybką dogrywkę! Poprawimy ${plCount(count, "pomylone słówko", "pomylone słówka", "pomylonych słówek")}! Kliknij Rozpocznij dogrywkę!` }
   ]);
 }
 
@@ -595,7 +804,6 @@ function renderCurrentQuestion() {
   cancelAllSpeechAndTimers();
   hideDragonFullscreenClash();
 
-  // Wykrywanie startu nowej rundy (reset Combo i Dogrywki bez ingerencji w 06-menu-modes.js)
   if (state.isRematchPhase && state._rematchQuestionsRef !== state.roundQuestions) {
     state.isRematchPhase = false;
     state._rematchQuestionsRef = null;
@@ -613,27 +821,31 @@ function renderCurrentQuestion() {
   state.riddleHintShown = false;
   state.riddleHintStep = 0;
 
-  if (state.isCoopDragonMode && (state.dragonBattle.dragonHp <= 0 || state.dragonBattle.teamHp <= 0)) {
+  if (isAnyBossBattle() && (state.dragonBattle.dragonHp <= 0 || state.dragonBattle.teamHp <= 0)) {
     return renderEndRoundScreen();
   }
-  if (state.profile === "duel" && state.duelBattle && (state.duelBattle.igorHp <= 0 || state.duelBattle.hubertHp <= 0)) {
+  if (state.profile === "duel" && !isAnyBossBattle() && state.duelBattle && (state.duelBattle.igorHp <= 0 || state.duelBattle.hubertHp <= 0)) {
     return renderEndRoundScreen();
   }
   if (state.roundIndex >= state.roundQuestions.length) {
-    if (!state.isRematchPhase && !state.isExamMode && !state.isCoopDragonMode && state.profile !== "duel" && Array.isArray(state.rematchQueue) && state.rematchQueue.length > 0) {
+    if (!state.isRematchPhase && !state.isExamMode && !isAnyBattleWithAnim() && Array.isArray(state.rematchQueue) && state.rematchQueue.length > 0) {
       return renderRematchIntroScreen();
     }
     return renderEndRoundScreen();
   }
 
-  if ((state.profile === "duel" || state.isCoopDragonMode) && state.duelReadyWaiting) {
+  if ((state.profile === "duel" || isTeamBossBattle()) && state.duelReadyWaiting) {
     const isIgor = state.duelTurn === "igor";
     const mc = document.getElementById("mainContainer");
     if (!mc) return;
     const dvb = state.duelBattle || { igorHp: 7, hubertHp: 7, maxHp: 7 };
-    const modeSubHtml = state.isCoopDragonMode
-      ? `<p class="text-sm font-bold text-slate-700 mb-5">🐉 Smok ma jeszcze ${state.dragonBattle.dragonHp} HP • Drużyna: ${formatHeartsHtml(state.dragonBattle.teamHp, state.dragonBattle.maxTeamHp)}</p>`
-      : `<div class="mb-5 w-full space-y-2">
+    let modeSubHtml = "";
+    if (state.isRobotBossMode) {
+      modeSubHtml = `<p class="text-sm font-bold text-slate-700 mb-5">🤖 Potężny Robot ma jeszcze <strong>${state.dragonBattle.dragonHp}/${state.dragonBattle.maxDragonHp} HP</strong> • Drużyna: ${formatHeartsHtml(state.dragonBattle.teamHp, state.dragonBattle.maxTeamHp)}</p>`;
+    } else if (state.isCoopDragonMode) {
+      modeSubHtml = `<p class="text-sm font-bold text-slate-700 mb-5">🐉 Smok ma jeszcze <strong>${state.dragonBattle.dragonHp} HP</strong> • Drużyna: ${formatHeartsHtml(state.dragonBattle.teamHp, state.dragonBattle.maxTeamHp)}</p>`;
+    } else {
+      modeSubHtml = `<div class="mb-5 w-full space-y-2">
           <div class="inline-block px-3 py-1 rounded-full bg-purple-100 text-purple-900 font-extrabold text-xs">Pytanie ${state.roundIndex + 1} z 12</div>
           <div class="flex flex-wrap items-center justify-center gap-2.5 text-xs sm:text-sm font-extrabold text-slate-800">
             <div class="px-3 py-1.5 rounded-2xl bg-white border-2 border-amber-300 shadow-sm flex items-center gap-1.5">
@@ -644,6 +856,7 @@ function renderCurrentQuestion() {
             </div>
           </div>
         </div>`;
+    }
     mc.innerHTML = `
       <div class="bg-white rounded-3xl shadow-xl border-4 ${isIgor ? 'border-amber-400 bg-amber-50' : 'border-sky-400 bg-sky-50'} p-6 text-center max-w-xl mx-auto flex flex-col items-center">
         ${renderBoyAvatarSvg(isIgor ? 'igor' : 'hubert', 115)}
@@ -657,12 +870,23 @@ function renderCurrentQuestion() {
   }
 
   const q = state.roundQuestions[state.roundIndex];
-  const isDragonHubertMic = state.isCoopDragonMode && state.duelTurn === "hubert" && q._dragonMicQuestion;
-  const activeMode = isDragonHubertMic
+  if (typeof normalizeCustomIconForWord === "function") {
+    normalizeCustomIconForWord(q, false);
+  }
+  if (typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(q)) {
+    q.audioOnly = true;
+    q._audioOnlyQuestion = true;
+  }
+
+  const isBossMic = isAnyBossBattle() && q._dragonMicQuestion;
+  const isOccasionalMic = Boolean(q._occasionalMicQuestion && !state.isRematchPhase);
+  const activeMode = (isBossMic || isOccasionalMic)
     ? "mic_game"
     : (state.isExamMode && q._examModeType ? q._examModeType : state.currentSubMode);
 
   const lesson = state.lessons.find(l => l.id === state.currentLessonId) || { id: "mix", type: "vocab", items: state.roundQuestions };
+
+  if (activeMode === "mic_game" && typeof renderMicGame === "function") return renderMicGame(lesson);
 
   if (q._audioOnlyQuestion || q.audioOnly || activeMode === "audio_only_quiz") {
     return renderAudioOnlyQuiz(lesson);
@@ -674,13 +898,16 @@ function renderCurrentQuestion() {
       window._letterTargetWord = "";
       window._letterRoundIdx = -1;
     }
+    if (typeof renderLettersGame === "function") return renderLettersGame(lesson);
   }
 
   if (activeMode === "prep_explain" && typeof startPrepositionExplain === "function") return startPrepositionExplain(lesson);
   if (activeMode === "prep_choose_word" && typeof renderPrepChooseWord === "function") return renderPrepChooseWord(lesson);
   if (activeMode === "prep_choose_pic" && typeof renderPrepChoosePic === "function") return renderPrepChoosePic(lesson);
-  if (activeMode === "mic_game" && typeof renderMicGame === "function") return renderMicGame(lesson);
-  if (activeMode === "letters_game" && typeof renderLettersGame === "function") return renderLettersGame(lesson);
+
+  if (q.prep && q.container && typeof renderPrepChoosePic === "function") return renderPrepChoosePic(lesson);
+  if (q.colorEn && q.objEn) return renderColorMixGame(lesson);
+
   if (activeMode === "shop_cart_game") return renderShopCartGame(lesson);
   if (activeMode === "doctor_game") return renderDoctorGame(lesson);
   if (activeMode === "riddles_game") return renderRiddlesGame(lesson);
@@ -690,7 +917,7 @@ function renderCurrentQuestion() {
 }
 
 // ------------------------------------------------------------------------
-// PYTANIA ZE SŁUCHU (PL ➔ EN ORAZ EN ➔ PL – SAMO SŁUCHANIE Z GŁOŚNIKÓW)
+// PYTANIA ZE SŁUCHU (IGOR: 4 OPCJE, HUBERT: 6 OPCJI, 50% Z DANEJ LEKCJI)
 // ------------------------------------------------------------------------
 function playAudioOnlyChoice(idx) {
   const q = state.roundQuestions[state.roundIndex];
@@ -710,40 +937,35 @@ function renderAudioOnlyQuiz(lesson) {
   }
   const isEnToPl = q._audioDirection === "en_to_pl";
   const isIgorTurn = isEffectiveIgorMode();
-  const numChoices = !isIgorTurn ? 6 : (state.isCoopDragonMode ? 4 : 3);
-  const gridColsClass = numChoices === 3
-    ? "grid-cols-2 sm:grid-cols-3 max-w-3xl mx-auto"
-    : (numChoices === 4 ? "grid-cols-2 max-w-2xl mx-auto" : "grid-cols-2 sm:grid-cols-3");
+  const numChoices = !isIgorTurn ? 6 : 4;
+  const gridColsClass = numChoices === 4 ? "grid-cols-2 max-w-2xl mx-auto" : "grid-cols-2 sm:grid-cols-3";
 
-  let allPool = [];
-  const isTataCtx = isBrothersTestSandbox();
-  state.lessons.filter(l => !l.testOnly || isTataCtx).forEach(l => {
-    if (l.type !== "memory_game") {
-      getVisibleLessonItems(l.items, true, l.id).forEach(it => {
-        if (it && it.en && it.pl) allPool.push(it);
+  const isDaysQuestion = (typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(q)) || (lesson && lesson.id === "days_of_week");
+  let choices = [];
+
+  if (isDaysQuestion) {
+    const seenEn = new Set([String(q.en || "").trim().toLowerCase()]);
+    const uniqueOthers = [];
+    const daysLesson = state.lessons.find(l => l.id === "days_of_week");
+    const daysItemsAge = daysLesson ? getVisibleLessonItems(daysLesson.items || [], true, "days_of_week") : [];
+    const daysItemsAll = daysLesson ? getVisibleLessonItems(daysLesson.items || [], false, "days_of_week") : [];
+
+    shuffleArray(daysItemsAge).forEach(it => {
+      const key = String(it.en || "").trim().toLowerCase();
+      if (key && !seenEn.has(key)) { seenEn.add(key); uniqueOthers.push(it); }
+    });
+    if (uniqueOthers.length < numChoices - 1) {
+      shuffleArray(daysItemsAll).forEach(it => {
+        const key = String(it.en || "").trim().toLowerCase();
+        if (key && !seenEn.has(key)) { seenEn.add(key); uniqueOthers.push(it); }
       });
     }
-  });
-  const visLessonItems = getVisibleLessonItems(lesson.items || [], true, lesson.id).filter(it => it && it.en && it.pl);
-  const seenEn = new Set([q.en.toLowerCase()]);
-  const uniqueOthers = [];
-  shuffleArray(visLessonItems).forEach(it => {
-    const key = it.en.toLowerCase();
-    if (!seenEn.has(key)) {
-      seenEn.add(key);
-      uniqueOthers.push(it);
-    }
-  });
-  if (uniqueOthers.length < numChoices - 1) {
-    shuffleArray(allPool).forEach(it => {
-      const key = it.en.toLowerCase();
-      if (!seenEn.has(key)) {
-        seenEn.add(key);
-        uniqueOthers.push(it);
-      }
-    });
+    choices = shuffleArray([q, ...uniqueOthers.slice(0, numChoices - 1)]);
+  } else {
+    const audioFilter = it => Boolean(it && it.en && it.pl && !(typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(it)));
+    choices = buildQuizChoicesWithHalfSameLesson(q, lesson, numChoices, audioFilter);
   }
-  const choices = shuffleArray([q, ...uniqueOthers.slice(0, numChoices - 1)]);
+
   window._currentChoices = choices;
 
   const promptPl = q.pl.toLowerCase();
@@ -772,7 +994,7 @@ function renderAudioOnlyQuiz(lesson) {
           <div class="text-xs font-bold text-teal-800">${promptLabel}</div>
           <div class="text-xl md:text-3xl font-extrabold text-slate-900 tracking-wide">${promptWord}</div>
         </div>
-        <span class="px-2.5 py-1.5 rounded-xl bg-white text-xs font-bold border border-teal-300 text-teal-900">${numChoices} głośniki</span>
+        <span class="px-2.5 py-1.5 rounded-xl bg-white text-xs font-bold border border-teal-300 text-teal-900">${plCount(numChoices, "głośnik", "głośniki", "głośników")}</span>
       </div>
       <div id="feedbackBanner" class="min-h-[34px] font-bold text-base mb-2 flex items-center justify-center"></div>
       <div class="grid ${gridColsClass} gap-3.5">
@@ -804,6 +1026,93 @@ function renderAudioOnlyQuiz(lesson) {
   }
 }
 
+function handleBossOrDuelResultAfterAnswer(isCorrect, q, chosen, fb, isAudioOnly = false) {
+  const isEnToPl = isAudioOnly && q && q._audioDirection === "en_to_pl";
+  const prefix = isAudioOnly ? "aCard_" : "vCard_";
+  const lblPrefix = isAudioOnly ? "aLabel_" : "vLabel_";
+
+  if (isCorrect) {
+    if (isAnyBossBattle()) {
+      const isRobot = Boolean(state.isRobotBossMode);
+      const isSolo = Boolean(state.isSoloDragonMode);
+      state.dragonBattle.dragonHp = Math.max(0, state.dragonBattle.dragonHp - 1);
+      if (isRobot) {
+        state.dragonBattle.statusText = `⚡💥 ZWARCIE! Uszkodzono pancerz Robota! (Zostało mu ${state.dragonBattle.dragonHp} HP)`;
+        if (fb) fb.innerHTML = `<span class="text-emerald-600 font-extrabold">⚡💥 Brawo! "${q.en}" = "${q.pl}"! Atakujemy Robota!</span>`;
+        awardCorrectAnswer();
+        playBattleAttackSequence("hit", "Super! Zadajemy cios Potężnemu Robotowi!", "robot");
+      } else {
+        state.dragonBattle.statusText = `🛡️⚔️ TARCZA I CIOS! Zablokowano ogień Smoka i zadano mu 1 obrażenie! (Smok ma ${state.dragonBattle.dragonHp} HP)`;
+        if (fb) fb.innerHTML = `<span class="text-emerald-600 font-extrabold">🛡️⚔️ Brawo! "${q.en}" = "${q.pl}"! ${isSolo ? "Atakujesz Smoka!" : "Atakujemy Smoka!"}</span>`;
+        awardCorrectAnswer();
+        playBattleAttackSequence("hit", isSolo ? "Super! Atakujesz teraz smoka!" : "Super! Zaatakujemy teraz smoka!", "dragon");
+      }
+      return true;
+    }
+
+    if (state.profile === "duel") {
+      if (!state.duelBattle && typeof initDuelBattleState === "function") initDuelBattleState();
+      const attackerName = state.duelTurn === "igor" ? "Igor" : "Hubert";
+      const defenderKey = state.duelTurn === "igor" ? "hubert" : "igor";
+      const defenderGenitive = state.duelTurn === "igor" ? "Huberta" : "Igora";
+      state.duelBattle[`${defenderKey}Hp`] = Math.max(0, state.duelBattle[`${defenderKey}Hp`] - 1);
+      state.duelBattle.statusText = `⚔️ TRAFIENIE! ${attackerName.toUpperCase()} zadaje cios i odbiera 1 serduszko!`;
+      if (fb) fb.innerHTML = `<span class="text-emerald-600 font-extrabold">⚔️ Brawo ${attackerName}! "${q.en}" = "${q.pl}"!</span>`;
+      awardCorrectAnswer();
+      playBattleAttackSequence("hit", `Super ${attackerName}! Zaatakujesz teraz ${defenderGenitive}!`, "duel");
+      return true;
+    }
+    return false;
+  }
+
+  // Błędna odpowiedź w walce
+  if (isAnyBossBattle()) {
+    const isRobot = Boolean(state.isRobotBossMode);
+    const isSolo = Boolean(state.isSoloDragonMode);
+    state.answeredCurrent = true;
+    highlightCorrectCardAfterError(prefix, lblPrefix, q, isAudioOnly);
+    if (isRobot) recordRobotBossMistake(q);
+    state.dragonBattle.teamHp = Math.max(0, state.dragonBattle.teamHp - 1);
+
+    if (isRobot) {
+      state.dragonBattle.statusText = `🔴⚡ LASER ROBOTA! Zaznaczono: ${chosen.pl}. Poprawnie: ${q.en} (${q.pl}). Zostało: ${state.dragonBattle.teamHp} ❤️`;
+      if (fb) fb.innerHTML = `<span class="text-rose-600 font-extrabold">🔴⚡ Zaznaczono: ${chosen.pl}, a poprawnie to "${q.en}" (${q.pl})! Robot strzela laserem!</span>`;
+      const errSpeech = isEnToPl
+        ? [{ lang: "pl", text: `Ojej! Zaznaczono ${chosen.pl}, a słowo` }, { lang: "en", text: q.en }, { lang: "pl", text: `oznacza ${q.pl}! Niestety, Robot strzela laserem!` }]
+        : [{ lang: "pl", text: `Ojej! Zaznaczono ${chosen.pl}, a szukaliśmy:` }, { lang: "en", text: q.en }, { lang: "pl", text: `czyli ${q.pl}! Niestety, Robot strzela laserem!` }];
+      playBattleAttackSequence("fire", errSpeech, "robot");
+    } else {
+      state.dragonBattle.statusText = `🔥💥 ZIONIĘCIE OGNIEM! Zaznaczono: ${chosen.pl}. Poprawnie: ${q.en} (${q.pl}). Zostało: ${state.dragonBattle.teamHp} ❤️`;
+      if (fb) fb.innerHTML = `<span class="text-rose-600 font-extrabold">🔥💥 Zaznaczono: ${chosen.pl}, a poprawnie to "${q.en}" (${q.pl})! Smok atakuje!</span>`;
+      const errSpeech = isEnToPl
+        ? [{ lang: "pl", text: `Ojej! Zaznaczono ${chosen.pl}, a słowo` }, { lang: "en", text: q.en }, { lang: "pl", text: `oznacza ${q.pl}! Niestety, smok atakuje ${isSolo ? "Cię" : "nas"}!` }]
+        : [{ lang: "pl", text: `Ojej! Zaznaczono ${chosen.pl}, a szukaliśmy:` }, { lang: "en", text: q.en }, { lang: "pl", text: `czyli ${q.pl}! Niestety, smok atakuje ${isSolo ? "Cię" : "nas"}!` }];
+      playBattleAttackSequence("fire", errSpeech, "dragon");
+    }
+    return true;
+  }
+
+  if (state.profile === "duel") {
+    if (!state.duelBattle && typeof initDuelBattleState === "function") initDuelBattleState();
+    state.answeredCurrent = true;
+    highlightCorrectCardAfterError(prefix, lblPrefix, q, isAudioOnly);
+    const attackerKey = state.duelTurn;
+    const attackerName = state.duelTurn === "igor" ? "Igor" : "Hubert";
+    const defenderName = state.duelTurn === "igor" ? "Hubert" : "Igor";
+    state.duelBattle[`${attackerKey}Hp`] = Math.max(0, state.duelBattle[`${attackerKey}Hp`] - 1);
+    state.duelBattle.statusText = `⚡ KONTRATAK! Zaznaczono: ${chosen.pl}. Poprawnie: "${q.en}" (${q.pl})`;
+    if (fb) fb.innerHTML = `<span class="text-rose-600 font-extrabold">⚡ Pudło! Zaznaczono ${chosen.pl}, a poprawnie to "${q.en}" (${q.pl})!</span>`;
+    playBattleAttackSequence("fire", [
+      { lang: "pl", text: `Ojej ${attackerName}! Zaznaczono ${chosen.pl}, a szukaliśmy:` },
+      { lang: "en", text: q.en },
+      { lang: "pl", text: `czyli ${q.pl}! ${defenderName} kontratakuje!` }
+    ], "duel");
+    return true;
+  }
+
+  return false;
+}
+
 function checkAudioOnlyAnswer(idx) {
   if (state.answeredCurrent || isQuestionInputLocked()) return;
   const q = state.roundQuestions[state.roundIndex];
@@ -818,30 +1127,14 @@ function checkAudioOnlyAnswer(idx) {
     if (card) card.classList.add("pop-correct");
     if (lbl) lbl.textContent = `✅ ${chosen.en} (${chosen.pl})`;
 
-    if (state.isCoopDragonMode) {
-      state.dragonBattle.dragonHp = Math.max(0, state.dragonBattle.dragonHp - 1);
-      state.dragonBattle.statusText = `🛡️⚔️ TARCZA I CIOS! Zablokowano ogień Smoka i zadano mu 1 obrażenie! (Smok ma ${state.dragonBattle.dragonHp} HP)`;
-      if (fb) fb.innerHTML = `<span class="text-emerald-600 font-extrabold">🛡️⚔️ Brawo! "${q.en}" = "${q.pl}"! Atakujemy Smoka!</span>`;
-      awardCorrectAnswer();
-      playDragonAttackSequence("hit", "Super! Zaatakujemy teraz smoka!");
-    } else if (state.profile === "duel") {
-      if (!state.duelBattle && typeof initDuelBattleState === "function") initDuelBattleState();
-      const attackerName = state.duelTurn === "igor" ? "Igor" : "Hubert";
-      const defenderKey = state.duelTurn === "igor" ? "hubert" : "igor";
-      const defenderGenitive = state.duelTurn === "igor" ? "Huberta" : "Igora";
-      state.duelBattle[`${defenderKey}Hp`] = Math.max(0, state.duelBattle[`${defenderKey}Hp`] - 1);
-      state.duelBattle.statusText = `⚔️ TRAFIENIE! ${attackerName.toUpperCase()} zadaje cios i odbiera 1 serduszko!`;
-      if (fb) fb.innerHTML = `<span class="text-emerald-600 font-extrabold">⚔️ Brawo ${attackerName}! "${q.en}" = "${q.pl}"!</span>`;
-      awardCorrectAnswer();
-      playBattleAttackSequence("hit", `Super ${attackerName}! Zaatakujesz teraz ${defenderGenitive}!`, "duel");
-    } else {
-      playEffect("success");
-      const comboInfo = awardCorrectAnswer();
-      if (fb) fb.innerHTML = `<span class="text-emerald-600 drop-shadow-sm">🌟 Brawo! "${q.en}" znaczy "${q.pl}"!${comboInfo && comboInfo.bonusText ? " " + comboInfo.bonusText : ""}</span>`;
-      const speechSegs = [{ lang: "en", text: q.en }, { lang: "pl", text: `Brawo! ${q.en} to po polsku ${q.pl}!` }];
-      if (comboInfo && comboInfo.bonusSpeech) speechSegs.push({ lang: "pl", text: comboInfo.bonusSpeech });
-      speakSequence(speechSegs, () => advanceNextQuestion());
-    }
+    if (handleBossOrDuelResultAfterAnswer(true, q, chosen, fb, true)) return;
+
+    playEffect("success");
+    const comboInfo = awardCorrectAnswer();
+    if (fb) fb.innerHTML = `<span class="text-emerald-600 drop-shadow-sm">🌟 Brawo! "${q.en}" znaczy "${q.pl}"!${comboInfo && comboInfo.bonusText ? " " + comboInfo.bonusText : ""}</span>`;
+    const speechSegs = [{ lang: "en", text: q.en }, { lang: "pl", text: `Brawo! ${q.en} to po polsku ${q.pl}!` }];
+    if (comboInfo && comboInfo.bonusSpeech) speechSegs.push({ lang: "pl", text: comboInfo.bonusSpeech });
+    speakSequence(speechSegs, () => advanceNextQuestion());
   } else {
     state.roundMistakes++;
     state.currentQuestionMistakes++;
@@ -851,49 +1144,15 @@ function checkAudioOnlyAnswer(idx) {
     recordHardWordForActivePlayer(q);
     if (lbl) lbl.textContent = isEnToPl ? `❌ ${chosen.en}` : `❌ ${chosen.pl}`;
 
-    if (state.isCoopDragonMode) {
-      state.answeredCurrent = true;
-      highlightCorrectCardAfterError("aCard_", "aLabel_", q, true);
-      state.dragonBattle.teamHp = Math.max(0, state.dragonBattle.teamHp - 1);
-      state.dragonBattle.statusText = `🔥💥 ZIONIĘCIE OGNIEM! Zaznaczono: ${chosen.pl}. Poprawnie: ${q.en} (${q.pl}). Zostało: ${state.dragonBattle.teamHp} ❤️`;
-      if (fb) fb.innerHTML = `<span class="text-rose-600 font-extrabold">🔥💥 Zaznaczono: "${chosen.pl}". Poprawna odpowiedź to: "${q.en}" (${q.pl})! Smok atakuje!</span>`;
-      const errSpeech = isEnToPl
-        ? [
-            { lang: "pl", text: `Ojej! Zaznaczono ${chosen.pl}, a słowo` },
-            { lang: "en", text: q.en },
-            { lang: "pl", text: `oznacza ${q.pl}! Niestety, smok atakuje nas!` }
-          ]
-        : [
-            { lang: "pl", text: `Ojej! Zaznaczono ${chosen.pl}, a po angielsku ${q.pl} to:` },
-            { lang: "en", text: q.en },
-            { lang: "pl", text: "Niestety, smok atakuje nas!" }
-          ];
-      playDragonAttackSequence("fire", errSpeech);
-    } else if (state.profile === "duel") {
-      if (!state.duelBattle && typeof initDuelBattleState === "function") initDuelBattleState();
-      state.answeredCurrent = true;
-      highlightCorrectCardAfterError("aCard_", "aLabel_", q, true);
-      const attackerKey = state.duelTurn;
-      const attackerName = state.duelTurn === "igor" ? "Igor" : "Hubert";
-      const defenderName = state.duelTurn === "igor" ? "Hubert" : "Igor";
-      state.duelBattle[`${attackerKey}Hp`] = Math.max(0, state.duelBattle[`${attackerKey}Hp`] - 1);
-      state.duelBattle.statusText = `⚡ KONTRATAK! Zaznaczono: ${chosen.pl}. Poprawnie: "${q.en}" (${q.pl})`;
-      if (fb) fb.innerHTML = `<span class="text-rose-600 font-extrabold">⚡ Pudło! Zaznaczono "${chosen.pl}", a poprawnie to "${q.en}" (${q.pl})!</span>`;
-      const duelErrSpeech = [
-        { lang: "pl", text: `Ojej ${attackerName}! Zaznaczono ${chosen.pl}, a szukaliśmy:` },
-        { lang: "en", text: q.en },
-        { lang: "pl", text: `czyli ${q.pl}! ${defenderName} kontratakuje!` }
-      ];
-      playBattleAttackSequence("fire", duelErrSpeech, "duel");
+    if (handleBossOrDuelResultAfterAnswer(false, q, chosen, fb, true)) return;
+
+    playEffect("wrong");
+    if (isEnToPl) {
+      if (fb) fb.innerHTML = `<span class="text-rose-600">❌ Ten głośnik mówił "${chosen.pl}" (${chosen.en}). Posłuchaj pozostałych!</span>`;
+      speakSequence([{ lang: "pl", text: `Oj nie! To znaczy ${chosen.en}. Posłuchaj pozostałych głośników i znajdź tłumaczenie słowa:` }, { lang: "en", text: q.en }]);
     } else {
-      playEffect("wrong");
-      if (isEnToPl) {
-        if (fb) fb.innerHTML = `<span class="text-rose-600">❌ Ten głośnik mówił "${chosen.pl}" (${chosen.en}). Posłuchaj pozostałych!</span>`;
-        speakSequence([{ lang: "pl", text: `Oj nie! To znaczy ${chosen.en}. Posłuchaj pozostałych głośników i znajdź tłumaczenie słowa:` }, { lang: "en", text: q.en }]);
-      } else {
-        if (fb) fb.innerHTML = `<span class="text-rose-600">❌ Ten głośnik mówił "${chosen.pl}". Posłuchaj pozostałych i znajdź "${q.pl}"!</span>`;
-        speakSequence([{ lang: "pl", text: `Oj nie! To znaczy ${chosen.pl}. Posłuchaj pozostałych głośników i znajdź jak będzie po angielsku: ${q.pl.toLowerCase()}!` }]);
-      }
+      if (fb) fb.innerHTML = `<span class="text-rose-600">❌ Ten głośnik mówił "${chosen.pl}". Posłuchaj pozostałych i znajdź "${q.pl}"!</span>`;
+      speakSequence([{ lang: "pl", text: `Oj nie! To znaczy ${chosen.pl}. Posłuchaj pozostałych głośników i znajdź, jak będzie po angielsku: ${q.pl.toLowerCase()}!` }]);
     }
   }
 }
@@ -935,7 +1194,7 @@ function renderColorMixGame(lesson) {
 }
 
 // ------------------------------------------------------------------------
-// GABINET MAŁEGO LEKARZA: SUWAKI KALIBRACJI STREF
+// GABINET MAŁEGO LEKARZA: SUWAKI KALIBRACJI WIDOCZNE TYLKO NA KONCIE TATA
 // ------------------------------------------------------------------------
 const DEFAULT_DOCTOR_CALIB = {
   Head:    { label: "👦 Głowa / Włosy (Head)",     en: "Head",  pl: "Głowa",  paired: false, top: 7.0,  left: 50.0, w: 30.0, h: 9.0,  z: 30 },
@@ -1011,8 +1270,9 @@ function getDoctorZonesForActivePlayer() {
 function renderDoctorZonesInnerHtml() {
   const activeZones = getDoctorZonesForActivePlayer();
   const activeKey = window._docCalibKey || "Head";
+  const allowCalib = state.profile === "tata" && window._docCalibOpen;
   return activeZones.map(z => {
-    const isCalibSelected = window._docCalibOpen && z.groupKey === activeKey;
+    const isCalibSelected = allowCalib && z.groupKey === activeKey;
     const borderCls = isCalibSelected
       ? "border-sky-600 bg-sky-300/50 ring-2 ring-sky-500"
       : (z.en === "Knee" ? "border-amber-500/85 hover:bg-rose-300/40" : "border-rose-500/75 hover:bg-rose-300/40");
@@ -1030,7 +1290,7 @@ function renderDoctorZonesInnerHtml() {
 }
 
 function renderDoctorCalibSlidersHtml() {
-  if (!window._docCalibOpen) return "";
+  if (state.profile !== "tata" || !window._docCalibOpen) return "";
   const cal = getDoctorCalibration();
   const activeKey = window._docCalibKey || "Head";
   const cfg = cal[activeKey] || cal.Head;
@@ -1049,7 +1309,7 @@ function renderDoctorCalibSlidersHtml() {
   `;
 }
 
-function toggleDocCalibPanel() { window._docCalibOpen = !window._docCalibOpen; refreshDoctorZonesAndSliders(); }
+function toggleDocCalibPanel() { if (state.profile !== "tata") return; window._docCalibOpen = !window._docCalibOpen; refreshDoctorZonesAndSliders(); }
 function refreshDoctorZonesAndSliders() {
   const zCont = document.getElementById("doctorZonesLayer"); if (zCont) zCont.innerHTML = renderDoctorZonesInnerHtml();
   const sCont = document.getElementById("doctorCalibSlidersBox"); if (sCont) sCont.innerHTML = renderDoctorCalibSlidersHtml();
@@ -1072,6 +1332,7 @@ function renderDoctorGame(lesson) {
   const q = state.roundQuestions[state.roundIndex];
   const phrase = q.hurtPhrase || `Ouch! My ${q.en.toLowerCase()} hurts!`;
   const isAdvanced = !isEffectiveIgorMode();
+  const isTata = state.profile === "tata";
   const mc = document.getElementById("mainContainer");
   if (!mc) return;
 
@@ -1104,7 +1365,7 @@ function renderDoctorGame(lesson) {
             </div>
             <p class="text-[11px] font-bold text-slate-600 mt-3 leading-snug">Przeciągnij plasterek na bolącą część ciała lub dotknij jej bezpośrednio na chłopcu!</p>
           </div>
-          <button onclick="toggleDocCalibPanel()" class="mt-3 px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs border border-indigo-300">🔧 Dopasuj ramki części ciała (Suwaki)</button>
+          ${isTata ? `<button onclick="toggleDocCalibPanel()" class="mt-3 px-3 py-1.5 rounded-xl bg-indigo-100 hover:bg-indigo-200 text-indigo-900 font-bold text-xs border border-indigo-300">🔧 Dopasuj ramki części ciała (Suwaki Taty)</button>` : ``}
         </div>
       </div>
       <div id="doctorCalibSlidersBox">${renderDoctorCalibSlidersHtml()}</div>
@@ -1188,8 +1449,8 @@ function handleRiddleHintClick() {
 function renderRiddlesGame(lesson) {
   const q = state.roundQuestions[state.roundIndex];
   const pool = typeof RIDDLES_POOL !== "undefined" ? RIDDLES_POOL : lesson.items;
-  const numChoices = !isEffectiveIgorMode() ? 6 : 3;
-  const gridColsClass = numChoices === 3 ? "grid-cols-2 sm:grid-cols-3 max-w-3xl mx-auto" : "grid-cols-2 sm:grid-cols-3";
+  const numChoices = !isEffectiveIgorMode() ? 6 : 4;
+  const gridColsClass = numChoices === 4 ? "grid-cols-2 max-w-2xl mx-auto" : "grid-cols-2 sm:grid-cols-3";
   const choices = shuffleArray([q, ...shuffleArray(pool.filter(it => it.en !== q.en)).slice(0, numChoices - 1)]);
   window._currentChoices = choices; state.riddleHintStep = 0;
 
@@ -1219,8 +1480,8 @@ function renderRiddlesGame(lesson) {
 function renderShopCartGame(lesson) {
   const q = state.roundQuestions[state.roundIndex];
   const products = getVisibleLessonItems(lesson.items, true, lesson.id).filter(i => i.isProduct);
-  const numChoices = !isEffectiveIgorMode() ? 5 : 3;
-  const gridColsClass = numChoices === 3 ? "grid-cols-2 sm:grid-cols-3 max-w-3xl mx-auto" : "grid-cols-2 sm:grid-cols-3";
+  const numChoices = !isEffectiveIgorMode() ? 5 : 4;
+  const gridColsClass = numChoices === 4 ? "grid-cols-2 max-w-2xl mx-auto" : "grid-cols-2 sm:grid-cols-3";
   const choices = shuffleArray([q, ...shuffleArray(products.filter(it => it.en !== q.en)).slice(0, numChoices - 1)]);
   window._currentChoices = choices;
   const cartIcons = (state.shopCart && state.shopCart.length > 0) ? state.shopCart.map(ic => `<span class="text-2xl pop-correct">${ic}</span>`).join(" ") : `<span class="text-xs text-amber-700">Koszyk jest jeszcze pusty...</span>`;
@@ -1248,44 +1509,30 @@ function renderShopCartGame(lesson) {
 
 function renderUniversalVisualQuiz(lesson) {
   const q = state.roundQuestions[state.roundIndex];
-  if (q && (q._audioOnlyQuestion || q.audioOnly || (lesson && lesson.audioQuizOnly))) {
+  if (typeof normalizeCustomIconForWord === "function") normalizeCustomIconForWord(q, false);
+  if (q && (q._audioOnlyQuestion || q.audioOnly || (typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(q)) || (lesson && lesson.audioQuizOnly))) {
     return renderAudioOnlyQuiz(lesson);
   }
-  const isIgorTurn = isEffectiveIgorMode();
-  const numChoices = !isIgorTurn ? 6 : (state.isCoopDragonMode ? 4 : 3);
-  const gridColsClass = numChoices === 3
-    ? "grid-cols-2 sm:grid-cols-3 max-w-3xl mx-auto"
-    : (numChoices === 4 ? "grid-cols-2 max-w-2xl mx-auto" : "grid-cols-2 sm:grid-cols-3");
-
-  let allPool = [];
-  const isTataCtx = isBrothersTestSandbox();
-  state.lessons.filter(l => !l.testOnly || isTataCtx).forEach(l => {
-    if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game") {
-      getVisibleLessonItems(l.items, true, l.id).forEach(it => {
-        if (it && it.en) allPool.push(it);
-      });
-    }
-  });
-  const visLessonItems = getVisibleLessonItems(lesson.items || [], true, lesson.id).filter(it => it && it.en);
-  const seenEn = new Set([q.en.toLowerCase()]);
-  const uniqueOthers = [];
-  shuffleArray(visLessonItems).forEach(it => {
-    const key = it.en.toLowerCase();
-    if (!seenEn.has(key)) {
-      seenEn.add(key);
-      uniqueOthers.push(it);
-    }
-  });
-  if (uniqueOthers.length < numChoices - 1) {
-    shuffleArray(allPool).forEach(it => {
-      const key = it.en.toLowerCase();
-      if (!seenEn.has(key)) {
-        seenEn.add(key);
-        uniqueOthers.push(it);
-      }
-    });
+  if (q && q.prep && q.container && typeof renderPrepChoosePic === "function") {
+    return renderPrepChoosePic(lesson);
   }
-  const choices = shuffleArray([q, ...uniqueOthers.slice(0, numChoices - 1)]);
+  if (q && q.colorEn && q.objEn) {
+    return renderColorMixGame(lesson);
+  }
+
+  const isIgorTurn = isEffectiveIgorMode();
+  // Igor ma teraz wszędzie 4 odpowiedzi, Hubert 6
+  const numChoices = !isIgorTurn ? 6 : 4;
+  const gridColsClass = numChoices === 4 ? "grid-cols-2 max-w-2xl mx-auto" : "grid-cols-2 sm:grid-cols-3";
+
+  const isVisualDistractorOk = (it) => {
+    if (!it || !it.en) return false;
+    if (it.audioOnly || (typeof isDaysOfWeekWord === "function" && isDaysOfWeekWord(it))) return false;
+    if (it.prep || (it.colorEn && it.objEn)) return false;
+    return true;
+  };
+
+  const choices = buildQuizChoicesWithHalfSameLesson(q, lesson, numChoices, isVisualDistractorOk);
   window._currentChoices = choices;
   const mc = document.getElementById("mainContainer"); if (!mc) return;
   mc.innerHTML = `
@@ -1294,7 +1541,7 @@ function renderUniversalVisualQuiz(lesson) {
       <div class="flex items-center justify-between bg-sky-50 p-3 rounded-2xl border border-sky-200 mb-3 drop-shadow-sm">
         <button onclick="speakSequence([{lang:'en',text:'${q.en.replace(/'/g,"\\'")}'}])" class="kid-card w-12 h-12 rounded-2xl bg-sky-500 text-white text-2xl shadow flex items-center justify-center">🔊</button>
         <div class="text-xl md:text-3xl font-extrabold text-slate-900 flex-1 px-2 tracking-wide">"${q.en}" ${q.phonetic ? '[' + q.phonetic + ']' : ''}</div>
-        <span class="px-2.5 py-1.5 rounded-xl bg-white text-xs font-bold border border-sky-300 text-slate-600">${!isIgorTurn ? '🧑 6 opcji' : `👦 ${numChoices} opcje`}</span>
+        <span class="px-2.5 py-1.5 rounded-xl bg-white text-xs font-bold border border-sky-300 text-slate-600">${!isIgorTurn ? '🧑 6 opcji' : '👦 4 opcje'}</span>
       </div>
       <div id="feedbackBanner" class="min-h-[34px] font-bold text-base mb-2 flex items-center justify-center"></div>
       <div class="grid ${gridColsClass} gap-3.5">
@@ -1317,33 +1564,17 @@ function checkUniversalAnswer(idx, isShopCart = false) {
     if (isShopCart) { if (!Array.isArray(state.shopCart)) state.shopCart = []; state.shopCart.push(chosen.icon || "🥐"); }
     lbl.textContent = `✅ ${chosen.pl}`;
 
-    if (state.isCoopDragonMode) {
-      state.dragonBattle.dragonHp = Math.max(0, state.dragonBattle.dragonHp - 1);
-      state.dragonBattle.statusText = `🛡️⚔️ TARCZA I CIOS! Zablokowano ogień Smoka i zadano mu 1 obrażenie! (Smok ma ${state.dragonBattle.dragonHp} HP)`;
-      fb.innerHTML = `<span class="text-emerald-600 font-extrabold">🛡️⚔️ Brawo! Zaraz zaatakujemy Smoka!</span>`;
-      awardCorrectAnswer();
-      playDragonAttackSequence("hit", "Super! Zaatakujemy teraz smoka!");
-    } else if (state.profile === "duel") {
-      if (!state.duelBattle && typeof initDuelBattleState === "function") initDuelBattleState();
-      const attackerName = state.duelTurn === "igor" ? "Igor" : "Hubert";
-      const defenderKey = state.duelTurn === "igor" ? "hubert" : "igor";
-      const defenderGenitive = state.duelTurn === "igor" ? "Huberta" : "Igora";
-      state.duelBattle[`${defenderKey}Hp`] = Math.max(0, state.duelBattle[`${defenderKey}Hp`] - 1);
-      state.duelBattle.statusText = `⚔️ TRAFIENIE! ${attackerName.toUpperCase()} zadaje cios i odbiera 1 serduszko!`;
-      fb.innerHTML = `<span class="text-emerald-600 font-extrabold">⚔️ Brawo ${attackerName}! Zaraz zaatakujesz ${defenderGenitive}!</span>`;
-      awardCorrectAnswer();
-      playBattleAttackSequence("hit", `Super ${attackerName}! Zaatakujesz teraz ${defenderGenitive}!`, "duel");
-    } else {
-      playEffect("success");
-      const comboInfo = awardCorrectAnswer();
-      const mainMsg = state.isRematchPhase
-        ? "Dogrywka zaliczona (+1 ⭐)!"
-        : (state.isHardWordsMode && state.currentQuestionMistakes === 0 ? "Opanowano trudne słówko (+2 ⭐)!" : "O to chodziło!");
-      fb.innerHTML = `<span class="text-emerald-600 drop-shadow-sm">🌟 Brawo! ${mainMsg}${comboInfo && comboInfo.bonusText ? " " + comboInfo.bonusText : ""}</span>`;
-      const speechSegs = [{ lang: "en", text: q.en }, { lang: "pl", text: `Brawo! To znaczy ${q.pl}!` }];
-      if (comboInfo && comboInfo.bonusSpeech) speechSegs.push({ lang: "pl", text: comboInfo.bonusSpeech });
-      speakSequence(speechSegs, () => advanceNextQuestion());
-    }
+    if (handleBossOrDuelResultAfterAnswer(true, q, chosen, fb, false)) return;
+
+    playEffect("success");
+    const comboInfo = awardCorrectAnswer();
+    const mainMsg = state.isRematchPhase
+      ? "Dogrywka zaliczona (+1 ⭐)!"
+      : (state.isHardWordsMode && state.currentQuestionMistakes === 0 ? "Opanowano trudne słówko (+2 ⭐)!" : "O to chodziło!");
+    fb.innerHTML = `<span class="text-emerald-600 drop-shadow-sm">🌟 Brawo! ${mainMsg}${comboInfo && comboInfo.bonusText ? " " + comboInfo.bonusText : ""}</span>`;
+    const speechSegs = [{ lang: "en", text: q.en }, { lang: "pl", text: `Brawo! To znaczy ${q.pl}!` }];
+    if (comboInfo && comboInfo.bonusSpeech) speechSegs.push({ lang: "pl", text: comboInfo.bonusSpeech });
+    speakSequence(speechSegs, () => advanceNextQuestion());
   } else {
     state.roundMistakes++; state.currentQuestionMistakes++;
     resetRoundCombo();
@@ -1352,44 +1583,18 @@ function checkUniversalAnswer(idx, isShopCart = false) {
     recordHardWordForActivePlayer(q);
     lbl.textContent = `❌ ${chosen.pl}`;
 
-    if (state.isCoopDragonMode) {
-      state.answeredCurrent = true;
-      highlightCorrectCardAfterError("vCard_", "vLabel_", q, false);
-      state.dragonBattle.teamHp = Math.max(0, state.dragonBattle.teamHp - 1);
-      state.dragonBattle.statusText = `🔥💥 ZIONIĘCIE OGNIEM! Zaznaczono: ${chosen.pl}. Szukaliśmy: ${q.en} (${q.pl})! Zostało: ${state.dragonBattle.teamHp} ❤️`;
-      fb.innerHTML = `<span class="text-rose-600 font-extrabold">🔥💥 Zaznaczono: ${chosen.pl}, a szukaliśmy: "${q.en}" (${q.pl})! Smok atakuje!</span>`;
-      playDragonAttackSequence("fire", [
-        { lang: "pl", text: `Ojej! Zaznaczono ${chosen.pl}, a szukaliśmy:` },
-        { lang: "en", text: q.en },
-        { lang: "pl", text: `czyli ${q.pl}! Niestety, smok atakuje nas!` }
-      ]);
-    } else if (state.profile === "duel") {
-      if (!state.duelBattle && typeof initDuelBattleState === "function") initDuelBattleState();
-      state.answeredCurrent = true;
-      highlightCorrectCardAfterError("vCard_", "vLabel_", q, false);
-      const attackerKey = state.duelTurn;
-      const attackerName = state.duelTurn === "igor" ? "Igor" : "Hubert";
-      const defenderName = state.duelTurn === "igor" ? "Hubert" : "Igor";
-      state.duelBattle[`${attackerKey}Hp`] = Math.max(0, state.duelBattle[`${attackerKey}Hp`] - 1);
-      state.duelBattle.statusText = `⚡ KONTRATAK! Zaznaczono: ${chosen.pl}. Szukaliśmy: ${q.en} (${q.pl})`;
-      fb.innerHTML = `<span class="text-rose-600 font-extrabold">⚡ Pudło! Zaznaczono: ${chosen.pl}, a szukaliśmy: "${q.en}" (${q.pl})!</span>`;
-      playBattleAttackSequence("fire", [
-        { lang: "pl", text: `Ojej ${attackerName}! Zaznaczono ${chosen.pl}, a szukaliśmy:` },
-        { lang: "en", text: q.en },
-        { lang: "pl", text: `czyli ${q.pl}! ${defenderName} kontratakuje!` }
-      ], "duel");
-    } else {
-      playEffect("wrong");
-      fb.innerHTML = `<span class="text-rose-600">❌ To jest ${chosen.pl}. Spróbuj jeszcze raz!</span>`;
-      speakSequence([{ lang: "pl", text: `Oj nie! To jest ${chosen.pl}. Szukamy:` }, { lang: "en", text: q.en }]);
-    }
+    if (handleBossOrDuelResultAfterAnswer(false, q, chosen, fb, false)) return;
+
+    playEffect("wrong");
+    fb.innerHTML = `<span class="text-rose-600">❌ To jest ${chosen.pl}. Spróbuj jeszcze raz!</span>`;
+    speakSequence([{ lang: "pl", text: `Oj nie! To jest ${chosen.pl}. Szukamy:` }, { lang: "en", text: q.en }]);
   }
 }
 
 function awardCorrectAnswer() {
   state.roundScore++;
   const q = state.roundQuestions[state.roundIndex];
-  const isSolo = state.profile !== "duel" && !state.isCoopDragonMode;
+  const isSolo = !isTeamBossBattle() && state.profile !== "duel";
   const isFirstTry = state.currentQuestionMistakes === 0;
   const starBonus = (state.isHardWordsMode && isFirstTry && !state.isRematchPhase) ? 2 : 1;
 
@@ -1406,7 +1611,7 @@ function awardCorrectAnswer() {
   let bonusText = "";
   let bonusSpeech = "";
 
-  if (isSolo && !state.isRematchPhase) {
+  if (isSolo && !state.isRematchPhase && !state.isSoloDragonMode) {
     if (isFirstTry) {
       state.roundCombo = (state.roundCombo || 0) + 1;
       if (state.roundCombo === 3) {
@@ -1433,7 +1638,15 @@ function awardCorrectAnswer() {
 
   const totalStarsAwarded = starBonus + comboBonus;
 
-  if (state.profile === "igor") {
+  if (isTeamBossBattle() || state.profile === "duel") {
+    if (isBrothersTestSandbox()) {
+      if (state.duelTurn === "igor") state.duelScores.igor++;
+      else state.duelScores.hubert++;
+    } else {
+      if (state.duelTurn === "igor") { state.duelScores.igor++; state.stats.igor.stars++; advanceDailyQuestProgress("igor", "stars", 1); }
+      else { state.duelScores.hubert++; state.stats.hubert.stars++; advanceDailyQuestProgress("hubert", "stars", 1); }
+    }
+  } else if (state.profile === "igor") {
     state.stats.igor.stars += totalStarsAwarded;
     advanceDailyQuestProgress("igor", "stars", totalStarsAwarded);
   } else if (state.profile === "hubert") {
@@ -1442,18 +1655,10 @@ function awardCorrectAnswer() {
   } else if (state.profile === "tata") {
     state.stats.tata.stars += totalStarsAwarded;
     advanceDailyQuestProgress("tata", "stars", totalStarsAwarded);
-  } else if (state.profile === "duel" || state.isCoopDragonMode) {
-    if (isBrothersTestSandbox()) {
-      if (state.duelTurn === "igor") state.duelScores.igor++;
-      else state.duelScores.hubert++;
-    } else {
-      if (state.duelTurn === "igor") { state.duelScores.igor++; state.stats.igor.stars++; advanceDailyQuestProgress("igor", "stars", 1); }
-      else { state.duelScores.hubert++; state.stats.hubert.stars++; advanceDailyQuestProgress("hubert", "stars", 1); }
-    }
   }
 
   if (typeof updateHeaderUI === "function") updateHeaderUI();
-  if (!isBrothersTestSandbox() || (state.profile !== "duel" && !state.isCoopDragonMode)) {
+  if (!isBrothersTestSandbox() || (!isTeamBossBattle() && state.profile !== "duel")) {
     saveCloudData();
   }
 
@@ -1461,7 +1666,7 @@ function awardCorrectAnswer() {
 }
 
 function advanceNextQuestion(forceSkip = false) {
-  if (!forceSkip && (state.isCoopDragonMode || state.profile === "duel") && window._dragonAnimUntil && Date.now() < window._dragonAnimUntil) {
+  if (!forceSkip && isAnyBattleWithAnim() && window._dragonAnimUntil && Date.now() < window._dragonAnimUntil) {
     const waitMs = window._dragonAnimUntil - Date.now();
     clearTimeout(window._dragonPendingNextTimer);
     window._dragonPendingNextTimer = setTimeout(() => {
@@ -1479,14 +1684,14 @@ function advanceNextQuestion(forceSkip = false) {
   if (!state.answeredCurrent) {
     state.roundResults.push("wrong"); state.roundMistakes++;
     resetRoundCombo();
-    if (state.isCoopDragonMode) state.dragonBattle.teamHp = Math.max(0, state.dragonBattle.teamHp - 1);
-    if (state.profile === "duel" && state.duelBattle) {
+    if (isAnyBossBattle()) state.dragonBattle.teamHp = Math.max(0, state.dragonBattle.teamHp - 1);
+    if (state.profile === "duel" && !isAnyBossBattle() && state.duelBattle) {
       state.duelBattle[`${state.duelTurn}Hp`] = Math.max(0, state.duelBattle[`${state.duelTurn}Hp`] - 1);
     }
   }
-  if (state.isCoopDragonMode && (state.dragonBattle.dragonHp <= 0 || state.dragonBattle.teamHp <= 0)) return renderEndRoundScreen();
-  if (state.profile === "duel" && state.duelBattle && (state.duelBattle.igorHp <= 0 || state.duelBattle.hubertHp <= 0)) return renderEndRoundScreen();
-  if (state.profile === "duel" || state.isCoopDragonMode) {
+  if (isAnyBossBattle() && (state.dragonBattle.dragonHp <= 0 || state.dragonBattle.teamHp <= 0)) return renderEndRoundScreen();
+  if (state.profile === "duel" && !isAnyBossBattle() && state.duelBattle && (state.duelBattle.igorHp <= 0 || state.duelBattle.hubertHp <= 0)) return renderEndRoundScreen();
+  if (state.profile === "duel" || isTeamBossBattle()) {
     state.duelTurn = state.duelTurn === "igor" ? "hubert" : "igor";
     state.duelReadyWaiting = true;
   }
@@ -1508,6 +1713,8 @@ function playAgainCurrentLesson() {
   if (lid === "hard_words_training") return startHardWordsTraining();
   if (lid === "duel_all") return startDuelAllWords();
   if (lid === "dragon_coop") return startCoopDragonBattle();
+  if (lid === "dragon_solo") return startSoloDragonBattle();
+  if (lid === "robot_boss") return startRobotBossBattle();
   if (lid) return startLesson(lid, sub);
   showLessonMenu();
 }
@@ -1551,214 +1758,131 @@ function renderEndRoundScreen() {
   const mc = document.getElementById("mainContainer");
   if (!mc) return;
 
-  if (state.isCoopDragonMode) {
-    const dragonDefeated = state.dragonBattle.dragonHp <= 0 && state.dragonBattle.teamHp > 0;
-    if (dragonDefeated) {
+  // =========================================================================
+  // KONIEC WALKI: POTĘŻNY ROBOT (20 HP — NAGRODA: 🥈 + 👑 DLA KAŻDEGO BRATA!)
+  // =========================================================================
+  if (state.isRobotBossMode) {
+    const robotDefeated = state.dragonBattle.dragonHp <= 0 && state.dragonBattle.teamHp > 0;
+    const missedReviewHtml = (Array.isArray(state.robotMistakes) && state.robotMistakes.length > 0)
+      ? `<div class="mb-4 p-3 rounded-2xl bg-indigo-50 border-2 border-indigo-200 text-left">
+           <div class="text-xs font-extrabold text-indigo-950 uppercase mb-1.5">🔊 Szybka powtórka słówek z walki z Robotem (kliknij, aby posłuchać):</div>
+           <div class="flex flex-wrap gap-1.5">
+             ${state.robotMistakes.slice(0, 5).map(w => `
+               <button onclick="speakSequence([{lang:'en',text:'${String(w.en).replace(/'/g,"\\'")}'} ,{lang:'pl',text:'${String(w.pl).replace(/'/g,"\\'")}'}])" class="kid-card px-2.5 py-1.5 rounded-xl bg-white border border-indigo-300 text-xs font-extrabold text-slate-800 flex items-center gap-1 shadow-sm">
+                 <span>🔊</span><span>${w.en} (${w.pl})</span>
+               </button>
+             `).join("")}
+           </div>
+         </div>`
+      : "";
+
+    if (robotDefeated) {
       playEffect("fanfare");
       if (isSandbox) {
         mc.innerHTML = `
-          <div class="bg-white rounded-3xl shadow-2xl border-4 border-emerald-400 p-6 text-center max-w-xl mx-auto">
-            <div class="text-6xl mb-2">🐉🏳️🧪</div>
-            <h2 class="text-3xl font-extrabold text-emerald-900 mb-2">SMOK POKONANY! (TEST TATY)</h2>
+          <div class="bg-white rounded-3xl shadow-2xl border-4 border-cyan-400 p-6 text-center max-w-xl mx-auto">
+            <div class="text-6xl mb-2">🤖💥🧪</div>
+            <h2 class="text-3xl font-extrabold text-cyan-950 mb-2">POTĘŻNY ROBOT POKONANY! (TEST)</h2>
             <p class="text-slate-700 font-bold mb-3">Zostało: ${formatHeartsHtml(state.dragonBattle.teamHp, state.dragonBattle.maxTeamHp)}</p>
+            ${missedReviewHtml}
             <div class="mb-4 p-3 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-xs md:text-sm font-extrabold text-emerald-950">
-              🧪 Tryb testowy Taty: walka zakończona pomyślnie bez wpływu na gwiazdki, puchary ani dzienny limit skrzyń Igora i Huberta.
+              🧪 Tryb testowy Taty: walka zakończona pomyślnie bez wpływu na konta chłopców i dzienny limit Robota.
             </div>
             <div class="flex flex-col gap-2">
-              <button onclick="startCoopDragonBattle()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-lg text-base">🔄 Przetestuj jeszcze raz</button>
+              <button onclick="startRobotBossBattle()" class="w-full py-3 rounded-2xl bg-cyan-600 hover:bg-cyan-700 text-white font-extrabold shadow-lg text-base">🔄 Przetestuj jeszcze raz</button>
               <button onclick="showLessonMenu()" class="w-full py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-base">🏠 Wróć do Menu Taty</button>
             </div>
           </div>
         `;
-        speakSequence([{ lang: "pl", text: "Test walki ze smokiem zakończony! Konta chłopców pozostały nietknięte." }]);
+        speakSequence([{ lang: "pl", text: "Test walki z Potężnym Robotem zakończony! Konta chłopców pozostały nietknięte." }]);
         return;
       }
 
+      recordDailyRobotBossDefeated();
       state.stats.igor.cups++; state.stats.hubert.cups++;
       if (typeof recordPlayerActivity === "function") {
-        recordPlayerActivity("igor", "dragon_coop");
-        recordPlayerActivity("hubert", "dragon_coop");
+        recordPlayerActivity("igor", "robot_boss");
+        recordPlayerActivity("hubert", "robot_boss");
       }
-      const dailyDragon = getDailySpecialChestStatus("dragon");
 
-      if (dailyDragon.canEarn) {
-        recordDailySpecialChestAwarded("dragon");
-        const updatedDragon = getDailySpecialChestStatus("dragon");
-        const chestType = state.dragonBattle.teamHp >= 3 ? "gold" : "silver";
-        const chestNamePl = chestType === "gold" ? "Złotą Skrzynię" : "Srebrną Skrzynię";
-        const chestBadgeLabel = chestType === "gold" ? "👑 Złota Skrzynia" : "🥈 Srebrna Skrzynia";
+      // Każdy z braci dostaje Srebrną ORAZ Złotą Skrzynię!
+      state.rewardQueue.push({ profKey: "igor", achievement: { name: "Pogromca Robota — Srebrna (Igor)" }, chestType: "silver" });
+      state.rewardQueue.push({ profKey: "igor", achievement: { name: "Pogromca Robota — Złota (Igor)" }, chestType: "gold" });
+      state.rewardQueue.push({ profKey: "hubert", achievement: { name: "Pogromca Robota — Srebrna (Hubert)" }, chestType: "silver" });
+      state.rewardQueue.push({ profKey: "hubert", achievement: { name: "Pogromca Robota — Złota (Hubert)" }, chestType: "gold" });
+      saveCloudData();
 
-        state.rewardQueue.push({ profKey: "igor", achievement: { name: "Pogromca Smoka (Igor)" }, chestType });
-        state.rewardQueue.push({ profKey: "hubert", achievement: { name: "Pogromca Smoka (Hubert)" }, chestType });
-        saveCloudData();
-
-        mc.innerHTML = `
-          <div class="bg-white rounded-3xl shadow-2xl border-4 border-emerald-400 p-6 text-center max-w-xl mx-auto">
-            <div class="text-6xl mb-2">🐉🏳️🏆</div>
-            <h2 class="text-3xl font-extrabold text-emerald-900 mb-2">SMOK POKONANY!</h2>
-            <p class="text-slate-700 font-bold mb-3">Wspólnymi siłami pokonaliście Groźnego Smoka! Zostało Wam ${formatHeartsHtml(state.dragonBattle.teamHp, state.dragonBattle.maxTeamHp)}!</p>
-            <div class="mb-4 p-3 rounded-2xl bg-amber-50 border-2 border-amber-400 text-sm font-extrabold text-amber-950">
-              🎁 Nagrody za zwycięstwo (Skrzynie dziś: ${updatedDragon.used}/${updatedDragon.limit}):<br>
-              👦 IGOR otrzymuje: ${chestBadgeLabel}<br>
-              🧑 HUBERT otrzymuje: ${chestBadgeLabel}
-            </div>
-            <div class="flex flex-col gap-2">
-              <button onclick="processNextRewardInQueue()" class="w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold shadow-lg text-base">🎁 Otwórz Skrzynie!</button>
-              <button onclick="startCoopDragonBattle()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-lg text-base">🔄 Zagraj jeszcze raz</button>
-              <button onclick="showLessonMenu()" class="w-full py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-base">🏠 Wróć do Menu</button>
-            </div>
+      mc.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-2xl border-4 border-cyan-400 p-6 text-center max-w-xl mx-auto">
+          <div class="text-6xl mb-2">🤖💥🏆👑</div>
+          <h2 class="text-3xl font-extrabold text-cyan-950 mb-2">POTĘŻNY ROBOT POKONANY!</h2>
+          <p class="text-slate-700 font-bold mb-3">Niesamowita walka! Zostało Wam ${formatHeartsHtml(state.dragonBattle.teamHp, state.dragonBattle.maxTeamHp)}!</p>
+          <div class="mb-4 p-3.5 rounded-2xl bg-gradient-to-r from-amber-50 to-yellow-100 border-2 border-amber-400 text-sm font-extrabold text-amber-950">
+            🎁 Wielka Nagroda za Potężnego Robota:<br>
+            👦 IGOR otrzymuje: 🥈 Srebrną + 👑 Złotą Skrzynię!<br>
+            🧑 HUBERT otrzymuje: 🥈 Srebrną + 👑 Złotą Skrzynię!
           </div>
-        `;
-
-        speakSequence([
-          {
-            lang: "pl",
-            text: `Hurra! Smok pokonany! Gratulacje chłopaki! Nagrodę za pokonanie smoka zdobywa Igor – otrzymuje ${chestNamePl}, oraz Hubert – również otrzymuje ${chestNamePl}! Zaraz otworzycie swoje skrzynki!`
-          }
-        ], () => {
-          processNextRewardInQueue();
-        });
-      } else {
-        state.stats.igor.stars += 10;
-        state.stats.hubert.stars += 10;
-        saveCloudData();
-
-        mc.innerHTML = `
-          <div class="bg-white rounded-3xl shadow-2xl border-4 border-emerald-400 p-6 text-center max-w-xl mx-auto">
-            <div class="text-6xl mb-2">🐉🏳️⭐</div>
-            <h2 class="text-3xl font-extrabold text-emerald-900 mb-2">SMOK POKONANY!</h2>
-            <p class="text-slate-700 font-bold mb-3">Brawo chłopaki! Pokonaliście Smoka jeszcze raz!</p>
-            <div class="mb-4 p-3 rounded-2xl bg-sky-50 border-2 border-sky-300 text-xs md:text-sm font-extrabold text-sky-950">
-              ℹ️ Dzisiejszy limit skrzyń u Smoka (${dailyDragon.limit}/${dailyDragon.limit}) został już zdobyty!<br>
-              W nagrodę otrzymujecie po <strong>+10 ⭐</strong> oraz Puchar! Kolejne skrzynie u Smoka będą dostępne jutro lub teraz w lekcjach!
-            </div>
-            <div class="flex flex-col gap-2">
-              <button onclick="startCoopDragonBattle()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-lg text-base">🔄 Zagraj jeszcze raz</button>
-              <button onclick="showLessonMenu()" class="w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-base">🏠 Wróć do Lekcji</button>
-            </div>
+          ${missedReviewHtml}
+          <div class="flex flex-col gap-2">
+            <button onclick="processNextRewardInQueue()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:brightness-105 text-white font-extrabold shadow-lg text-base">🎁 Otwórz wszystkie 4 Skrzynie!</button>
+            <button onclick="showLessonMenu()" class="w-full py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-base">🏠 Wróć do Menu</button>
           </div>
-        `;
+        </div>
+      `;
 
-        speakSequence([
-          {
-            lang: "pl",
-            text: `Brawo chłopaki! Smok znów pokonany! Dzisiejszy limit trzech skrzyń u smoka został już zdobyty, więc otrzymujecie po dziesięć złotych gwiazdek! Kolejne skrzynki czekają w lekcjach lub jutro!`
-          }
-        ]);
-      }
+      speakSequence([
+        { lang: "pl", text: "Hurra! Potężny Robot pokonany! Niesamowite zwycięstwo chłopaki! Za pokonanie Robota Igor dostaje Srebrną i Złotą Skrzynię, a Hubert również dostaje Srebrną i Złotą Skrzynię! Zaraz je otworzycie!" }
+      ], () => {
+        processNextRewardInQueue();
+      });
     } else {
       playEffect("wrong");
-      mc.innerHTML = `<div class="bg-white rounded-3xl shadow-2xl border-4 border-rose-500 p-6 text-center max-w-xl mx-auto"><div class="text-6xl mb-2">🐉🔥💥</div><h2 class="text-3xl font-extrabold text-rose-900 mb-2">Smok wygrał walkę!</h2><p class="text-slate-600 font-bold mb-4">Straciliście wszystkie serduszka! Smokowi zostało jeszcze ${state.dragonBattle.dragonHp} HP. Spróbujcie jeszcze raz!</p><div class="flex flex-col gap-2"><button onclick="startCoopDragonBattle()" class="w-full px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold shadow-lg text-lg">🔄⚔️ Zagraj jeszcze raz!</button><button onclick="showLessonMenu()" class="w-full px-6 py-3 rounded-2xl bg-slate-200 text-slate-800 font-bold text-base">🏠 Wróć do Menu</button></div></div>`;
-      speakSequence([{ lang: "pl", text: "O nie! Smok okazał się zbyt silny i wygrał walkę! Kliknijcie zagraj jeszcze raz!" }]);
+      mc.innerHTML = `
+        <div class="bg-white rounded-3xl shadow-2xl border-4 border-rose-500 p-6 text-center max-w-xl mx-auto">
+          <div class="text-6xl mb-2">🤖🔴💥</div>
+          <h2 class="text-3xl font-extrabold text-rose-900 mb-2">Robot obronił się tym razem!</h2>
+          <p class="text-slate-600 font-bold mb-3">Straciliście wszystkie serduszka! Robotowi zostało jeszcze ${state.dragonBattle.dragonHp} HP. Możecie spróbować ponownie!</p>
+          ${missedReviewHtml}
+          <div class="flex flex-col gap-2">
+            <button onclick="startRobotBossBattle()" class="w-full px-6 py-3 rounded-2xl bg-cyan-600 hover:bg-cyan-700 text-white font-extrabold shadow-lg text-lg">🔄⚡ Spróbuj jeszcze raz!</button>
+            <button onclick="showLessonMenu()" class="w-full px-6 py-3 rounded-2xl bg-slate-200 text-slate-800 font-bold text-base">🏠 Wróć do Menu</button>
+          </div>
+        </div>
+      `;
+      speakSequence([{ lang: "pl", text: "O nie! Potężny Robot okazał się bardzo silny! Możecie od razu spróbować jeszcze raz!" }]);
     }
     return;
   }
 
-  playEffect("fanfare");
-  let duelChestBannerHtml = "";
-  let duelWinner = "draw";
-  if (state.profile === "duel") {
-    const dvb = state.duelBattle || { igorHp: 7, hubertHp: 7, maxHp: 7 };
-    if (dvb.igorHp <= 0 && dvb.hubertHp > 0) duelWinner = "hubert";
-    else if (dvb.hubertHp <= 0 && dvb.igorHp > 0) duelWinner = "igor";
-    else if (dvb.igorHp > dvb.hubertHp) duelWinner = "igor";
-    else if (dvb.hubertHp > dvb.igorHp) duelWinner = "hubert";
-    else if (state.duelScores.igor > state.duelScores.hubert) duelWinner = "igor";
-    else if (state.duelScores.hubert > state.duelScores.igor) duelWinner = "hubert";
+  // =========================================================================
+  // KONIEC WALKI: SMOK SOLO (OSOBNO DLA IGORA I HUBERTA — LIMIT 3 SKRZYNIE/DZIEŃ)
+  // =========================================================================
+  if (state.isSoloDragonMode) {
+    const dragonDefeated = state.dragonBattle.dragonHp <= 0 && state.dragonBattle.teamHp > 0;
+    const playerName = PROFILE_META[profKey] ? PROFILE_META[profKey].name : "BOHATER";
 
-    if (isSandbox) {
-      duelChestBannerHtml = `<div class="mt-2 p-2.5 rounded-xl bg-emerald-100 border border-emerald-400 text-xs font-extrabold text-emerald-950">🧪 Tryb testowy Taty: wynik pojedynku nie wpływa na gwiazdki, puchary ani limit skrzyń Igora i Huberta.</div>`;
-    } else {
-      state.stats.igor.cups++; state.stats.hubert.cups++;
-      if (typeof recordPlayerActivity === "function") {
-        recordPlayerActivity("igor", "duel");
-        recordPlayerActivity("hubert", "duel");
+    if (dragonDefeated) {
+      playEffect("fanfare");
+      if (state.profile === "tata") {
+        mc.innerHTML = `
+          <div class="bg-white rounded-3xl shadow-2xl border-4 border-emerald-400 p-6 text-center max-w-xl mx-auto">
+            <div class="text-6xl mb-2">🐉🏳️🧪</div>
+            <h2 class="text-3xl font-extrabold text-emerald-900 mb-2">SMOK SOLO POKONANY! (TEST)</h2>
+            <p class="text-slate-700 font-bold mb-3">Zostało: ${formatHeartsHtml(state.dragonBattle.teamHp, state.dragonBattle.maxTeamHp)}</p>
+            <div class="mb-4 p-3 rounded-2xl bg-emerald-50 border-2 border-emerald-300 text-xs md:text-sm font-extrabold text-emerald-950">
+              🧪 Tryb testowy Taty: walka ze Smokiem Solo zakończona pomyślnie.
+            </div>
+            <div class="flex flex-col gap-2">
+              <button onclick="startSoloDragonBattle()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-lg text-base">🔄 Przetestuj jeszcze raz</button>
+              <button onclick="showLessonMenu()" class="w-full py-3 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-base">🏠 Wróć do Menu Taty</button>
+            </div>
+          </div>
+        `;
+        speakSequence([{ lang: "pl", text: "Test Smoka Solo zakończony pomyślnie!" }]);
+        return;
       }
-      if (duelWinner === "igor") state.stats.igor.duelsWon++;
-      else if (duelWinner === "hubert") state.stats.hubert.duelsWon++;
-      checkAndUnlockAchievements("igor"); checkAndUnlockAchievements("hubert");
 
-      const dailyDuel = getDailySpecialChestStatus("duel");
-      if (dailyDuel.canEarn) {
-        recordDailySpecialChestAwarded("duel");
-        const updatedDuel = getDailySpecialChestStatus("duel");
-        if (duelWinner === "igor") {
-          state.rewardQueue.push({ profKey: "igor", achievement: { name: "Zwycięzca Pojedynku (Igor)" }, chestType: "silver" });
-          duelChestBannerHtml = `<div class="mt-2 p-2.5 rounded-xl bg-amber-100 border border-amber-400 text-xs font-extrabold text-amber-950">🎁 Nagroda za Pojedynek (${updatedDuel.used}/${updatedDuel.limit} dziś): 👦 IGOR zdobywa 🥈 Srebrną Skrzynię!</div>`;
-        } else if (duelWinner === "hubert") {
-          state.rewardQueue.push({ profKey: "hubert", achievement: { name: "Zwycięzca Pojedynku (Hubert)" }, chestType: "silver" });
-          duelChestBannerHtml = `<div class="mt-2 p-2.5 rounded-xl bg-amber-100 border border-amber-400 text-xs font-extrabold text-amber-950">🎁 Nagroda za Pojedynek (${updatedDuel.used}/${updatedDuel.limit} dziś): 🧑 HUBERT zdobywa 🥈 Srebrną Skrzynię!</div>`;
-        } else {
-          state.rewardQueue.push({ profKey: "igor", achievement: { name: "Remis w Pojedynku (Igor)" }, chestType: "bronze" });
-          state.rewardQueue.push({ profKey: "hubert", achievement: { name: "Remis w Pojedynku (Hubert)" }, chestType: "bronze" });
-          duelChestBannerHtml = `<div class="mt-2 p-2.5 rounded-xl bg-amber-100 border border-amber-400 text-xs font-extrabold text-amber-950">🎁 Remis (${updatedDuel.used}/${updatedDuel.limit} dziś): Obaj bracia zdobywają 📦 Brązową Skrzynię!</div>`;
-        }
-        setTimeout(processNextRewardInQueue, 450);
-      } else {
-        state.stats.igor.stars += 5;
-        state.stats.hubert.stars += 5;
-        duelChestBannerHtml = `<div class="mt-2 p-2.5 rounded-xl bg-sky-100 border border-sky-300 text-xs font-bold text-sky-950">ℹ️ Dzisiejszy limit skrzyń w Pojedynku VS (${dailyDuel.limit}/${dailyDuel.limit}) został już zdobyty! W nagrodę dostajecie po +5 ⭐!</div>`;
-      }
-      saveCloudData();
-    }
-  } else {
-    p.cups++;
-    if (typeof recordPlayerActivity === "function") {
-      recordPlayerActivity(profKey, finishedLessonId || "lesson");
-    }
-    advanceDailyQuestProgress(profKey, "rounds", 1);
-    if (finalMistakes === 0) { p.perfectRounds++; advanceDailyQuestProgress(profKey, "perfect", 1); }
-    if (state.isExamMode) p.examsDone++;
-    if (finishedLessonId && finishedLessonId !== "grand_exam" && finishedLessonId !== "hard_words_training") {
-      p.lessonCounts[finishedLessonId] = (p.lessonCounts[finishedLessonId] || 0) + 1;
-    }
-    checkAndUnlockAchievements(profKey);
-    saveCloudData();
-  }
-
-  if (state.isExamMode) {
-    const chest = finalMistakes <= 2 ? "gold" : finalMistakes <= 5 ? "silver" : "bronze";
-    if (typeof renderChestOpeningInsidePopup === "function") renderChestOpeningInsidePopup(profKey, chest, `🎓 Nagroda za Sprawdzian (Błędów: ${finalMistakes})`);
-  }
-
-  const isMemory = finishedLessonId === "memory_game";
-  const dvbFinal = state.duelBattle || { igorHp: 7, hubertHp: 7, maxHp: 7 };
-  const comboSummaryHtml = bonusStarsEarned > 0
-    ? `<div class="mb-2 inline-block px-3.5 py-1.5 rounded-2xl bg-gradient-to-r from-orange-100 to-amber-100 border-2 border-amber-400 text-amber-950 font-extrabold text-xs md:text-sm">🔥 Bonusowe gwiazdki za serię Combo: <strong>+${bonusStarsEarned} ⭐</strong>!</div>`
-    : "";
-  const rematchSummaryHtml = rematchDoneCount > 0
-    ? `<div class="mb-2 inline-block px-3.5 py-1.5 rounded-2xl bg-indigo-100 border-2 border-indigo-300 text-indigo-950 font-extrabold text-xs md:text-sm">🦉🎯 Dogrywka ukończona! Poprawiono ${rematchDoneCount} ${rematchDoneCount === 1 ? "słówko" : "słówka"}!</div>`
-    : "";
-
-  const duelInfo = state.profile === "duel"
-    ? `<div class="my-3 p-4 rounded-2xl bg-purple-50 border-2 border-purple-300 font-extrabold text-lg">
-        <div class="flex justify-center items-center gap-6 mb-2">
-          <div class="flex flex-col items-center">${renderBoyAvatarSvg('igor', 60)}<span class="text-xs mt-1">👦 Igor: ${formatHeartsHtml(dvbFinal.igorHp, dvbFinal.maxHp)}</span></div>
-          <span class="text-2xl">⚔️</span>
-          <div class="flex flex-col items-center">${renderBoyAvatarSvg('hubert', 60)}<span class="text-xs mt-1">🧑 Hubert: ${formatHeartsHtml(dvbFinal.hubertHp, dvbFinal.maxHp)}</span></div>
-        </div>
-        ${duelWinner === 'igor' ? '🏆 Zwycięża IGOR!' : duelWinner === 'hubert' ? '🏆 Zwycięża HUBERT!' : '🤝 Zasłużony REMIS!'}
-        <div class="text-xs text-slate-600 mt-1">Trafienia: Igor ${state.duelScores.igor}/6 pkt &nbsp;|&nbsp; Hubert ${state.duelScores.hubert}/6 pkt</div>
-        ${duelChestBannerHtml}
-       </div>`
-    : (isMemory
-        ? `<p class="text-slate-700 font-bold mb-4">Brawo! Znaleziono wszystkie pary (${state.memoryMatchedPairs}/${state.memoryMatchedPairs})! 🎉</p>`
-        : `<p class="text-slate-600 mb-3">Wynik: <strong>${finalScore}/${finalTotal}</strong> (Błędy: ${finalMistakes})</p><div class="flex flex-col items-center gap-1 mb-2">${comboSummaryHtml}${rematchSummaryHtml}</div>`);
-
-  const nextLessonBtnHtml = state.profile !== "duel" && !state.isExamMode
-    ? `<button onclick="startNextSequentialLesson()" class="kid-card w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold shadow-lg text-base">⏭️ Następna lekcja</button>`
-    : "";
-
-  mc.innerHTML = `
-    <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 p-6 text-center max-w-xl mx-auto">
-      <div class="text-6xl mb-2">🏆🎉</div>
-      <h2 class="text-3xl font-extrabold mb-2">Koniec Rundy!</h2>
-      ${duelInfo}
-      <div class="flex flex-col gap-2.5 mt-3">
-        <button onclick="playAgainCurrentLesson()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold shadow-lg text-base">🔄 Zagraj jeszcze raz</button>
-        ${nextLessonBtnHtml}
-        <button onclick="showLessonMenu()" class="kid-card w-full py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold shadow text-base">🏠 Wróć do Lekcji</button>
-      </div>
-    </div>
-  `;
-}
+      p.cups++;
+      if (typeof recordPlayerActivity === "function") recordPlayerActivity(profKey, "dragon_solo");
+      advanceDailyQuestProgress(profKey, "rounds", 1);
+      const dailySolo = getDailySoloDragonChestStatus

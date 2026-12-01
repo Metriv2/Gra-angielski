@@ -1,28 +1,58 @@
 /* ============================================================================
    PLIK: js/01-config.js
-   CENTRALNA KONFIGURACJA WERSJI (15.2) ORAZ WŁASNE GRAFIKI SVG (PANKEJKI I CIAŁO)
+   CENTRALNA KONFIGURACJA WERSJI (16.0), ODMIANA POLSKA ORAZ GRAFIKI SVG
    ============================================================================ */
 
-const CURRENT_GAME_VERSION = "15.2";
+const CURRENT_GAME_VERSION = "16.0";
 
 const APP_CONFIG = {
   version: CURRENT_GAME_VERSION,
   parentPin: "0608",
   dailySpecialChestLimit: 3,
+  robotBossHp: 20,
+  robotTeamHp: 5,
   gasApiUrl: "https://script.google.com/macros/s/AKfycbxgisF3IoghEU0dYhrnWX2w0uXOIqYMqo4XFYQZ6S3T48zZdHePRCOzrjejcYpIQ_bC/exec",
   whatsNewItems: [
     {
-      icon: "⛄🧣",
-      title: "Nowa lekcja i gra: Ulep i Ubierz Bałwana!",
-      desc: "W menu lekcji kliknij nowy zimowy kafelek ⛄ Bałwanek i Zima! Ulepisz bałwanka z trzech kul, założysz mu guziki (buttons), oczy (eyes), marchewkowy nos (nose), czapkę (hat) i szalik (scarf), a potem go rozgrzejesz!"
+      icon: "🤖⚡",
+      title: "Nowy Boss we Dwóch: Potężny Robot (20 HP)!",
+      desc: "Raz dziennie w zakładce ⚔️ Arena Walk czeka na Was wielki Robot! Pokonajcie go wspólnie z bratem, a każdy z Was zdobędzie aż dwie skrzynie: 🥈 Srebrną oraz 👑 Złotą!"
     },
     {
-      icon: "🛒🎁",
-      title: "Osobny Sklepik ze Skrzyniami na samej górze!",
-      desc: "Kliknij u góry złoty przycisk 🛒 Sklepik, żeby od razu sprawdzić ile masz ⭐ gwiazdek i kupić Brązową, Srebrną albo Złotą Skrzynię!"
+      icon: "🐉🛡️",
+      title: "Własny Smok Solo dla każdego bohatera!",
+      desc: "Chcesz sam powalczyć ze Smokiem? W zakładce ⚔️ Arena Walk czeka teraz Smok Solo — możesz walczyć w pojedynkę i zdobywać codziennie nawet 3 skrzynie!"
+    },
+    {
+      icon: "✨👕",
+      title: "Naklejki na ubrania w Garderobie!",
+      desc: "Wejdź w 👑 Awatar i wybierz jedną ze swoich ulubionych naklejek z Klasera, aby przykleić ją prosto na koszulkę swojego bohatera!"
+    },
+    {
+      icon: "🗺️🏅",
+      title: "Nowe, przejrzyste Menu i Odznaki z paskiem postępu!",
+      desc: "Menu ma teraz dwie wygodne zakładki: 📚 Lekcje oraz ⚔️ Arena Walk, a w Odznakach od razu widzisz na samej górze te, do których brakuje Ci już tylko chwilki!"
     }
   ]
 };
+
+// Poprawna polska odmiana rzeczowników przy liczebnikach
+function plCount(n, one, few, many) {
+  const abs = Math.abs(Math.floor(Number(n) || 0));
+  if (abs === 1) return `${n} ${one}`;
+  const mod10 = abs % 10;
+  const mod100 = abs % 100;
+  if (mod10 >= 2 && mod10 <= 4 && !(mod100 >= 12 && mod100 <= 14)) {
+    return `${n} ${few}`;
+  }
+  return `${n} ${many}`;
+}
+
+// Dopełniacz przy "brakuje Ci..." (1 gwiazdki, 2 gwiazdek, 5 gwiazdek)
+function plGenitiveCount(n, singularGen, pluralGen) {
+  const abs = Math.abs(Math.floor(Number(n) || 0));
+  return abs === 1 ? `${n} ${singularGen}` : `${n} ${pluralGen}`;
+}
 
 function syncVersionLabelsInDom() {
   document.title = `Akademia Angielskiego: Igor i Hubert - Wersja ${CURRENT_GAME_VERSION}`;

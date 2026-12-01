@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/03-state-cloud.js
-   STAN GRY (V15.1), AUTO-BACKUP 14 DNI, DZIENNIK 7 DNI, PEŁNA NORMALIZACJA SŁÓWEK
+   STAN GRY (V16.0), ZATWIERDZANIE V16, SMOK SOLO, POTĘŻNY ROBOT, NAKLEJKA NA UBRANIU
    ============================================================================ */
 
 const PROFILE_META = {
@@ -8,6 +8,14 @@ const PROFILE_META = {
   hubert: { name: "HUBERT", birthDate: "2020-08-17", icon: "🧑" },
   tata:   { name: "TATA",   birthDate: "1989-08-06", icon: "👨‍💻" }
 };
+
+function getLocalTodayDateStr() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 function getPlayerAge(profKey) {
   const meta = PROFILE_META[profKey];
@@ -40,10 +48,10 @@ function checkAndAwardBirthdayChest(profKey) {
     const name = PROFILE_META[profKey].name;
     setTimeout(() => {
       if (typeof renderChestOpeningInsidePopup === "function") {
-        renderChestOpeningInsidePopup(profKey, "gold", `🎂 Sto lat ${name}! Dziś kończysz ${age} lat! Oto Urodzinowa Złota Skrzynia!`);
+        renderChestOpeningInsidePopup(profKey, "gold", `🎂 Sto lat ${name}! Dziś kończysz ${plCount(age, "rok", "lata", "lat")}! Oto Urodzinowa Złota Skrzynia!`);
       }
       speakSequence([
-        { lang: "pl", text: `Sto lat, sto lat! Wszystkiego najlepszego z okazji ${age} urodzin ${name}! W nagrodę otrzymujesz urodzinową złotą skrzynię!` }
+        { lang: "pl", text: `Sto lat, sto lat! Wszystkiego najlepszego z okazji ${age} urodzin, ${name}! W nagrodę otrzymujesz urodzinową złotą skrzynię!` }
       ]);
     }, 550);
   }
@@ -76,9 +84,12 @@ function checkPendingDadChestsForPlayer(profKey) {
   }, 450);
 }
 
+// ------------------------------------------------------------------------
+// DZIENNE LIMITY: POJEDYNEK VS, SMOK WE DWÓCH, SMOK SOLO I POTĘŻNY ROBOT
+// ------------------------------------------------------------------------
 function getDailySpecialChestStatus(mode) {
   const limit = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.dailySpecialChestLimit) ? APP_CONFIG.dailySpecialChestLimit : 3;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayDateStr();
   const field = mode === "dragon" ? "dragonChestDaily" : "duelChestDaily";
 
   let maxUsed = 0;
@@ -100,7 +111,7 @@ function getDailySpecialChestStatus(mode) {
 }
 
 function recordDailySpecialChestAwarded(mode) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayDateStr();
   const field = mode === "dragon" ? "dragonChestDaily" : "duelChestDaily";
   const status = getDailySpecialChestStatus(mode);
   const nextCount = status.used + 1;
@@ -113,11 +124,72 @@ function recordDailySpecialChestAwarded(mode) {
   saveCloudData();
 }
 
+function getDailySoloDragonChestStatus(profKey) {
+  const key = PROFILE_META[profKey] ? profKey : "igor";
+  const limit = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.dailySpecialChestLimit) ? APP_CONFIG.dailySpecialChestLimit : 3;
+  const today = getLocalTodayDateStr();
+  const p = ensurePlayerStructure(state.stats[key]);
+  state.stats[key] = p;
+  const rec = p.soloDragonChestDaily;
+  const used = (rec && rec.date === today) ? (Number(rec.count) || 0) : 0;
+  return {
+    limit,
+    used,
+    remaining: Math.max(0, limit - used),
+    canEarn: key === "tata" ? true : used < limit
+  };
+}
+
+function recordDailySoloDragonChestAwarded(profKey) {
+  const key = PROFILE_META[profKey] ? profKey : "igor";
+  if (key === "tata") return;
+  const today = getLocalTodayDateStr();
+  const status = getDailySoloDragonChestStatus(key);
+  const p = ensurePlayerStructure(state.stats[key]);
+  p.soloDragonChestDaily = { date: today, count: status.used + 1 };
+  state.stats[key] = p;
+  saveCloudData();
+}
+
+function getDailyRobotBossStatus() {
+  const today = getLocalTodayDateStr();
+  let defeated = false;
+  try {
+    if (localStorage.getItem("akademia_robot_boss_defeated") === today) defeated = true;
+  } catch (e) {}
+  ["igor", "hubert"].forEach(k => {
+    const p = ensurePlayerStructure(state.stats[k]);
+    state.stats[k] = p;
+    if (p.robotBossDaily && p.robotBossDaily.date === today && p.robotBossDaily.defeated) {
+      defeated = true;
+    }
+  });
+  return {
+    date: today,
+    defeatedToday: defeated,
+    canFight: !defeated
+  };
+}
+
+function recordDailyRobotBossDefeated() {
+  const today = getLocalTodayDateStr();
+  try { localStorage.setItem("akademia_robot_boss_defeated", today); } catch (e) {}
+  ["igor", "hubert"].forEach(k => {
+    const p = ensurePlayerStructure(state.stats[k]);
+    p.robotBossDaily = { date: today, defeated: true };
+    state.stats[k] = p;
+  });
+  saveCloudData();
+}
+
+// ------------------------------------------------------------------------
+// KOŁO FORTUNY I PUBLIKACJA NOWOŚCI V16.0 (NAJPIERW U TATY, POTEM U SYNÓW)
+// ------------------------------------------------------------------------
 function hasSpunFortuneWheelToday(profKey) {
   if (!PROFILE_META[profKey]) return false;
   const p = ensurePlayerStructure(state.stats[profKey]);
   state.stats[profKey] = p;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayDateStr();
   return p.lastWheelSpinDate === today;
 }
 
@@ -130,7 +202,7 @@ function canSpinFortuneWheelToday(profKey) {
 function markFortuneWheelSpunToday(profKey) {
   if (!PROFILE_META[profKey]) return;
   const p = ensurePlayerStructure(state.stats[profKey]);
-  p.lastWheelSpinDate = new Date().toISOString().slice(0, 10);
+  p.lastWheelSpinDate = getLocalTodayDateStr();
   state.stats[profKey] = p;
 }
 
@@ -152,6 +224,31 @@ function setFortuneWheelPublishedForKids(published) {
   state.stats.fortuneWheelPublishedForKids = val;
   try { localStorage.setItem("akademia_fw_published_v1", val ? "true" : "false"); } catch (e) {}
   saveCloudData();
+}
+
+function getStoredV16Published() {
+  try {
+    return localStorage.getItem("akademia_v16_published_v1") === "true";
+  } catch (e) {
+    return false;
+  }
+}
+
+function isV16PublishedForKids() {
+  return Boolean(state.v16PublishedForKids || (state.stats && state.stats.v16PublishedForKids) || getStoredV16Published());
+}
+
+function setV16PublishedForKids(published) {
+  const val = Boolean(published);
+  state.v16PublishedForKids = val;
+  state.stats.v16PublishedForKids = val;
+  try { localStorage.setItem("akademia_v16_published_v1", val ? "true" : "false"); } catch (e) {}
+  saveCloudData();
+}
+
+function isV16ActiveForCurrentProfile() {
+  if (state.profile === "tata" || state.returnProfileAfterBrothers === "tata") return true;
+  return isV16PublishedForKids();
 }
 
 const DEFAULT_AVATAR_CALIBRATION = {
@@ -246,14 +343,12 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
   if (!item || !item.en) return item;
   const k = String(item.en).trim().toLowerCase();
 
-  // 1. Dni tygodnia – ZAWSZE tylko do słuchania (ikona głośnika + flaga audioOnly)
   if (DAYS_OF_WEEK_WORDS_SET.has(k)) {
     item.icon = "🔊";
     item.audioOnly = true;
     return item;
   }
 
-  // 2. Własne rysunki SVG: części ciała i składniki pankejków
   if (k === "neck" && typeof getCustomBodySvg === "function") {
     item.icon = getCustomBodySvg("neck", "1em");
     return item;
@@ -279,7 +374,6 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
     return item;
   }
 
-  // 3. Przyimki (In / On / Under) – odbudowa pełnych metadanych z bazy lekcji
   const prepMatch = k.match(/^(in|on|under)\s+the\s+([a-z]+)$/);
   if (prepMatch) {
     const prepCap = prepMatch[1] === "in" ? "In" : (prepMatch[1] === "on" ? "On" : "Under");
@@ -320,7 +414,6 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
     return item;
   }
 
-  // 4. Kolorowe przedmioty (np. "Orange carrot", "Brown whale") – odbudowa kolorowego koła
   const cmMatch = k.match(/^([a-z]+)\s+([a-z]+)$/);
   if (cmMatch && NORM_COLOR_MIX_COLORS[cmMatch[1]] && NORM_COLOR_MIX_OBJECTS[cmMatch[2]]) {
     const col = NORM_COLOR_MIX_COLORS[cmMatch[1]];
@@ -341,13 +434,15 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
 function createDefaultPlayerStats() {
   return {
     stars: 0, cups: 0, perfectRounds: 0, examsDone: 0, duelsWon: 0, streakDays: 0, lastPlayDate: "", micCount: 0,
-    lastBirthdayRewardYear: 0, lastWheelSpinDate: "", nakedStartMigrated: true, seenVersion: "",
+    lastBirthdayRewardYear: 0, lastWheelSpinDate: "", lastSnowmanChestDate: "", nakedStartMigrated: true, seenVersion: "",
     wardrobeUpdatedAt: 0, pendingChestsUpdatedAt: 0,
-    badges: [], avatar: { head: "", torso: "", legs: "", pet: "" },
+    badges: [], avatar: { head: "", torso: "", legs: "", pet: "", sticker: "" },
     unlockedItems: [], memoryAnimals: [], hardWords: [],
     pendingChests: [],
     dragonChestDaily: { date: "", count: 0 },
+    soloDragonChestDaily: { date: "", count: 0 },
     duelChestDaily: { date: "", count: 0 },
+    robotBossDaily: { date: "", defeated: false },
     petFood: {}, petXp: {},
     dailyQuest: { date: "", type: "", title: "", target: 1, progress: 0, rewardStars: 30, claimed: false },
     lessonCounts: {}, activityLog: {}, equipped: {}
@@ -384,7 +479,7 @@ function ensurePlayerStructure(p) {
     const oldStarter = ["grafiki/cap_red.png", "grafiki/shirt_blue.png", "grafiki/Shirt_blue.png", "grafiki/jeans_blue.png"];
     p.unlockedItems = (p.unlockedItems || []).filter(it => !oldStarter.includes(it));
     p.memoryAnimals = (p.memoryAnimals || []).filter(id => !["mem_dog", "mem_cat", "mem_rabbit", "mem_fox", "p_dog", "p_cat", "p_rabbit", "p_fox"].includes(id));
-    p.avatar = { head: "", torso: "", legs: "", pet: "" };
+    p.avatar = { head: "", torso: "", legs: "", pet: "", sticker: "" };
     p.nakedStartMigrated = true;
   }
 
@@ -402,6 +497,7 @@ function ensurePlayerStructure(p) {
     activityLog: (p.activityLog && typeof p.activityLog === "object") ? p.activityLog : {},
     lastBirthdayRewardYear: p.lastBirthdayRewardYear || 0,
     lastWheelSpinDate: p.lastWheelSpinDate || "",
+    lastSnowmanChestDate: p.lastSnowmanChestDate || (p.equipped && p.equipped.lastSnowmanChestDate) || "",
     nakedStartMigrated: true,
     seenVersion: p.seenVersion || "",
     wardrobeUpdatedAt: Number(p.wardrobeUpdatedAt) || 0,
@@ -412,7 +508,9 @@ function ensurePlayerStructure(p) {
     hardWords: normalizedHardWords,
     pendingChests: Array.isArray(p.pendingChests) ? p.pendingChests : [],
     dragonChestDaily: (p.dragonChestDaily && typeof p.dragonChestDaily === "object") ? { ...def.dragonChestDaily, ...p.dragonChestDaily } : def.dragonChestDaily,
+    soloDragonChestDaily: (p.soloDragonChestDaily && typeof p.soloDragonChestDaily === "object") ? { ...def.soloDragonChestDaily, ...p.soloDragonChestDaily } : def.soloDragonChestDaily,
     duelChestDaily: (p.duelChestDaily && typeof p.duelChestDaily === "object") ? { ...def.duelChestDaily, ...p.duelChestDaily } : def.duelChestDaily,
+    robotBossDaily: (p.robotBossDaily && typeof p.robotBossDaily === "object") ? { ...def.robotBossDaily, ...p.robotBossDaily } : def.robotBossDaily,
     petFood: (p.petFood && typeof p.petFood === "object") ? p.petFood : {},
     petXp: (p.petXp && typeof p.petXp === "object") ? p.petXp : {},
     dailyQuest: (p.dailyQuest && typeof p.dailyQuest === "object") ? { ...def.dailyQuest, ...p.dailyQuest } : def.dailyQuest,
@@ -420,7 +518,8 @@ function ensurePlayerStructure(p) {
       head: rawAvatar.head ? resolveOutfitPath(rawAvatar.head) : "",
       torso: rawAvatar.torso ? resolveOutfitPath(rawAvatar.torso) : "",
       legs: rawAvatar.legs ? resolveOutfitPath(rawAvatar.legs) : "",
-      pet: rawAvatar.pet ? String(rawAvatar.pet).replace(/^mem_/, "p_") : ""
+      pet: rawAvatar.pet ? String(rawAvatar.pet).replace(/^mem_/, "p_") : "",
+      sticker: rawAvatar.sticker ? String(rawAvatar.sticker) : ""
     },
     equipped: { ...def.equipped, ...(p.equipped || {}) }
   };
@@ -430,6 +529,13 @@ function mergeDailyCounterSafe(locRec, cldRec) {
   const l = locRec || { date: "", count: 0 };
   const c = cldRec || { date: "", count: 0 };
   if (l.date === c.date) return { date: l.date, count: Math.max(l.count || 0, c.count || 0) };
+  return (c.date || "") >= (l.date || "") ? c : l;
+}
+
+function mergeDailyBoolSafe(locRec, cldRec) {
+  const l = locRec || { date: "", defeated: false };
+  const c = cldRec || { date: "", defeated: false };
+  if (l.date === c.date) return { date: l.date, defeated: Boolean(l.defeated || c.defeated) };
   return (c.date || "") >= (l.date || "") ? c : l;
 }
 
@@ -460,7 +566,7 @@ function mergeActivityLogsSafe(locLog, cldLog) {
 function recordPlayerActivity(profKey, lessonId = "") {
   if (!PROFILE_META[profKey]) return;
   const p = ensurePlayerStructure(state.stats[profKey]);
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayDateStr();
   if (!p.activityLog || typeof p.activityLog !== "object") p.activityLog = {};
   if (!p.activityLog[today]) p.activityLog[today] = { rounds: 0, lessons: {} };
 
@@ -537,6 +643,7 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
     micCount: Math.max(loc.micCount || 0, cld.micCount || 0),
     lastPlayDate: (cld.lastPlayDate || "") >= (loc.lastPlayDate || "") ? cld.lastPlayDate : loc.lastPlayDate,
     lastWheelSpinDate: (cld.lastWheelSpinDate || "") >= (loc.lastWheelSpinDate || "") ? cld.lastWheelSpinDate : loc.lastWheelSpinDate,
+    lastSnowmanChestDate: (cld.lastSnowmanChestDate || "") >= (loc.lastSnowmanChestDate || "") ? cld.lastSnowmanChestDate : loc.lastSnowmanChestDate,
     lastBirthdayRewardYear: Math.max(loc.lastBirthdayRewardYear || 0, cld.lastBirthdayRewardYear || 0),
     seenVersion: cld.seenVersion || loc.seenVersion || "",
     wardrobeUpdatedAt: finalWardrobeUpdatedAt,
@@ -547,7 +654,9 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
     hardWords: (cld.hardWords && cld.hardWords.length > 0) ? cld.hardWords : (loc.hardWords || []),
     pendingChests: finalPendingChests,
     dragonChestDaily: mergeDailyCounterSafe(loc.dragonChestDaily, cld.dragonChestDaily),
+    soloDragonChestDaily: mergeDailyCounterSafe(loc.soloDragonChestDaily, cld.soloDragonChestDaily),
     duelChestDaily: mergeDailyCounterSafe(loc.duelChestDaily, cld.duelChestDaily),
+    robotBossDaily: mergeDailyBoolSafe(loc.robotBossDaily, cld.robotBossDaily),
     petFood: mergedPetFood,
     petXp: mergedPetXp,
     lessonCounts: mergedLessonCounts,
@@ -556,25 +665,28 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
       head: cld.avatar.head || loc.avatar.head || "",
       torso: cld.avatar.torso || loc.avatar.torso || "",
       legs: cld.avatar.legs || loc.avatar.legs || "",
-      pet: cld.avatar.pet || loc.avatar.pet || ""
+      pet: cld.avatar.pet || loc.avatar.pet || "",
+      sticker: cld.avatar.sticker !== undefined ? (cld.avatar.sticker || loc.avatar.sticker || "") : (loc.avatar.sticker || "")
     },
     equipped: { ...(loc.equipped || {}), ...(cld.equipped || {}) }
   };
 }
 
 var state = {
-  profile: null, tataPreviewAsIgor: false,
+  profile: null, tataPreviewAsIgor: false, activeMenuTab: "lessons",
   turtleMode: false, questionsPerRound: 8, currentLessonId: null, currentSubMode: "listen_pick",
-  isExamMode: false, isHardWordsMode: false, isCoopDragonMode: false,
+  isExamMode: false, isHardWordsMode: false, isCoopDragonMode: false, isSoloDragonMode: false, isRobotBossMode: false,
   roundIndex: 0, roundQuestions: [], roundResults: [], currentQuestionMistakes: 0,
   roundScore: 0, roundMistakes: 0, answeredCurrent: false, flashcardIndex: 0, shopCart: [], riddleHintShown: false,
   roundCombo: 0, roundBonusStars: 0, isRematchPhase: false, rematchQueue: [], inputLockedUntil: 0,
+  robotMistakes: [],
   letterBuilt: "", letterPool: [],
   duelScores: { igor: 0, hubert: 0 }, duelTurn: "igor", duelReadyWaiting: false,
   dragonBattle: { dragonHp: 10, maxDragonHp: 10, teamHp: 4, maxTeamHp: 4, statusText: "", animClass: "" },
   selectedStickerCat: "all", selectedBadgeCat: "all", selectedWardrobeTier: "all", rewardQueue: [],
   featuresPublishedForKids: true,
   fortuneWheelPublishedForKids: getStoredFortuneWheelPublished(),
+  v16PublishedForKids: getStoredV16Published(),
   approvedLessonIds: [],
   equalizedLessonsForIgor: [],
   lessons: JSON.parse(JSON.stringify(FULL_LESSONS_DATABASE)),
@@ -607,8 +719,8 @@ function getLocalDailyBackups() {
 
 function recordDailyLocalBackup() {
   try {
-    const today = new Date().toISOString().slice(0, 10);
-    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1";
+    const today = getLocalTodayDateStr();
+    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
     let list = getLocalDailyBackups();
     const snapshot = {
       date: today,
@@ -712,7 +824,7 @@ function isEffectiveIgorMode(lessonIdOverride = null) {
   if (activeLid && eqList.includes(activeLid)) {
     return false;
   }
-  if (state.profile === "duel" || state.isCoopDragonMode) {
+  if (state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode) {
     return state.duelTurn === "igor";
   }
   if (state.profile === "igor") return true;
@@ -725,7 +837,8 @@ function toggleTataPreviewAge() {
   state.tataPreviewAsIgor = !state.tataPreviewAsIgor;
   playEffect("beep");
   if (typeof updateHeaderUI === "function") updateHeaderUI();
-  if (state.currentLessonId && typeof startLesson === "function" && state.currentLessonId !== "grand_exam" && state.currentLessonId !== "hard_words_training" && state.currentLessonId !== "dragon_coop") {
+  if (state.currentLessonId && typeof startLesson === "function" &&
+      !["grand_exam", "hard_words_training", "dragon_coop", "dragon_solo", "robot_boss"].includes(state.currentLessonId)) {
     startLesson(state.currentLessonId, state.currentSubMode);
   } else if (typeof showLessonMenu === "function") {
     showLessonMenu();
@@ -766,6 +879,9 @@ function loadCloudData() {
         if (typeof parsed.stats.fortuneWheelPublishedForKids === "boolean") {
           state.fortuneWheelPublishedForKids = parsed.stats.fortuneWheelPublishedForKids;
         }
+        if (typeof parsed.stats.v16PublishedForKids === "boolean") {
+          state.v16PublishedForKids = parsed.stats.v16PublishedForKids;
+        }
         if (parsed.stats.calibration) state.calibration = mergeCalibrationWithDefaults(parsed.stats.calibration);
       }
       if (Array.isArray(parsed.lessons)) localLessonsCache = parsed.lessons;
@@ -796,6 +912,10 @@ function loadCloudData() {
         if (typeof pStats.fortuneWheelPublishedForKids === "boolean") {
           state.fortuneWheelPublishedForKids = pStats.fortuneWheelPublishedForKids;
           try { localStorage.setItem("akademia_fw_published_v1", pStats.fortuneWheelPublishedForKids ? "true" : "false"); } catch (err) {}
+        }
+        if (typeof pStats.v16PublishedForKids === "boolean") {
+          state.v16PublishedForKids = pStats.v16PublishedForKids;
+          try { localStorage.setItem("akademia_v16_published_v1", pStats.v16PublishedForKids ? "true" : "false"); } catch (err) {}
         }
 
         if (pStats.calibration) {
@@ -858,6 +978,7 @@ function loadCloudData() {
 function saveCloudData() {
   state.stats.featuresPublishedForKids = true;
   state.stats.fortuneWheelPublishedForKids = isFortuneWheelPublishedForKids();
+  state.stats.v16PublishedForKids = isV16PublishedForKids();
   state.stats.approvedLessonIds = Array.from(new Set([...(state.approvedLessonIds || []), ...getStoredApprovedLessonIds()]));
   state.stats.equalizedLessonsForIgor = Array.isArray(state.equalizedLessonsForIgor) ? state.equalizedLessonsForIgor : [];
   state.stats.calibration = state.calibration;
@@ -877,8 +998,8 @@ function saveCloudData() {
   if (!cloudSyncReady) return;
   const payload = {
     action: "save",
-    dailyBackupDate: new Date().toISOString().slice(0, 10),
-    version: typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "15.1",
+    dailyBackupDate: getLocalTodayDateStr(),
+    version: typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0",
     data: {
       stats: state.stats,
       calibration: state.calibration,
@@ -896,7 +1017,7 @@ function saveCloudData() {
 function updateDailyStreakForPlayer(profKey) {
   const p = state.stats[profKey];
   if (!p) return;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = getLocalTodayDateStr();
   if (p.lastPlayDate === today) return;
   if (!p.lastPlayDate) p.streakDays = 1;
   else {

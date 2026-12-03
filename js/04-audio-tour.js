@@ -485,6 +485,7 @@ function speakWhatsNewTour(onlyStep = 0) {
   hideModalSilently("badgesModal");
   hideModalSilently("stickersModal");
   const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
+  state.activeMenuTab = "lessons";
   if (typeof showLessonMenu === "function") showLessonMenu();
 
   const ver = getEffectiveAnnouncementVersion();
@@ -494,6 +495,16 @@ function speakWhatsNewTour(onlyStep = 0) {
     if (el) {
       el.classList.toggle("tutorial-highlight", on);
       if (on) el.scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+  };
+  const switchMenuTabSilently = (tabName) => {
+    state.activeMenuTab = tabName;
+    const origCancel = cancelAllSpeechAndTimers;
+    cancelAllSpeechAndTimers = function() {};
+    try {
+      if (typeof showLessonMenu === "function") showLessonMenu();
+    } finally {
+      cancelAllSpeechAndTimers = origCancel;
     }
   };
 
@@ -511,8 +522,7 @@ function speakWhatsNewTour(onlyStep = 0) {
       stepId: 2, lang: "pl",
       text: "Wchodzimy na Arenę Walk! Tutaj czeka raz dziennie nowy Potężny Robot we dwóch — za pokonanie go dostaniecie Srebrną i Złotą Skrzynię! A poniżej macie także Smoka Solo, z którym każdy może walczyć sam!",
       onStart: () => {
-        state.activeMenuTab = "arena";
-        if (typeof showLessonMenu === "function") showLessonMenu();
+        switchMenuTabSilently("arena");
         setOwlFloatingGuide(true, "🤖🐉 Krok 2 z 4: Potężny Robot i Smok Solo", "Pokonajcie Robota we dwóch po 🥈 + 👑, albo zmierz się ze Smokiem Solo!");
         hl("btnRobotBossArena", true);
         hl("btnSoloDragonArena", true);
@@ -521,10 +531,10 @@ function speakWhatsNewTour(onlyStep = 0) {
     },
     {
       stepId: 3, lang: "pl",
-      text: "Teraz zaglądamy do Garderoby! Możesz teraz przykleić jedną ze swoich ulubionych naklejek prosto na koszulkę bohatera!",
+      text: "Teraz zaglądamy do Garderoby! Możesz teraz wybrać jedną ze swoich ulubionych naklejek, aby wyświetlała się obok awatara!",
       onStart: () => {
         if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal();
-        setOwlFloatingGuide(true, "✨👕 Krok 3 z 4: Naklejki na ubraniach", "Wybierz naklejkę ze swojego Klasera i przyklej ją na koszulkę!");
+        setOwlFloatingGuide(true, "✨👕 Krok 3 z 4: Naklejki obok awatara", "Wybierz naklejkę ze swojego Klasera, aby wyświetlała się obok bohatera!");
         hl("wardrobeStickerSection", true);
       },
       onEnd: () => { hl("wardrobeStickerSection", false); hideModalSilently("avatarModal"); }
@@ -542,17 +552,20 @@ function speakWhatsNewTour(onlyStep = 0) {
   ] : [
     {
       stepId: 1, lang: "pl",
-      text: `Cześć ${kidName}! Kliknij u góry złoty przycisk Sklepik, żeby sprawdzić gwiazdki i kupić skrzynię!`,
+      text: `Cześć ${kidName}! Kliknij u góry złoty przycisk Skrzynki, żeby sprawdzić gwiazdki i kupić skrzynię!`,
       onStart: () => {
-        setOwlFloatingGuide(true, "🛒 Sklepik ze Skrzyniami", "Klikaj u góry złoty przycisk „🛒 Sklepik”!");
-        hl("navShopBtn", true);
+        setOwlFloatingGuide(true, "🎁🛒 Sklepik ze Skrzyniami", "Klikaj u góry złoty przycisk „🎁🛒 Skrzynki”!");
+        hl("activeProfileBadge", true);
       },
-      onEnd: () => hl("navShopBtn", false)
+      onEnd: () => hl("activeProfileBadge", false)
     }
   ];
 
   const stepsToRun = onlyStep > 0 ? allSteps.filter(s => s.stepId === onlyStep) : allSteps;
-  speakSequence(stepsToRun, () => setOwlFloatingGuide(false));
+  speakSequence(stepsToRun, () => {
+    setOwlFloatingGuide(false);
+    hideModalSilently("badgesModal");
+  });
 }
 
 function toggleTurtle() {

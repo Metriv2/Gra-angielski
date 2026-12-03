@@ -931,7 +931,7 @@ function showLessonMenu() {
             </div>
             <h3 class="text-xl md:text-2xl font-extrabold leading-tight">⚡ POTĘŻNY ROBOT (20 HP)</h3>
             <p class="text-xs md:text-sm ${robotCanClick ? 'text-cyan-100' : 'text-slate-500'} mt-1">
-              Długa, wspólna bitwa na zmianę (20 HP Robota • 5 ❤️ drużyny + ataki głosowe)!<br>
+              Długa, wspólna bitwa na zmianę (20 HP Robota • 4 ❤️ drużyny + aż 10 ataków głosowych do mikrofonu)!<br>
               <strong>Nagroda za zwycięstwo:</strong> 🥈 Srebrna + 👑 Złota Skrzynia dla każdego z braci!
             </p>
           </div>
@@ -1148,7 +1148,7 @@ function startRobotBossBattle() {
   }
 
   const robotHp = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotBossHp) ? APP_CONFIG.robotBossHp : 20;
-  const teamHp = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotTeamHp) ? APP_CONFIG.robotTeamHp : 5;
+  const teamHp = 4;
 
   state.currentLessonId = "robot_boss";
   state.lastPlayedLessonId = "robot_boss";
@@ -1185,28 +1185,34 @@ function startRobotBossBattle() {
   for (let i = 0; i < totalPool; i++) {
     const item = Object.assign({}, shuffled[i % shuffled.length]);
     item._dragonMicQuestion = false;
+    item._robotTranslateMic = false;
     item._dragonMicTries = 0;
     rawQuestions.push(item);
   }
 
+  // Ataki głosowe w walce z Robotem: 6 dla Huberta (w tym 3 z tłumaczeniem PL->EN) + 4 dla Igora
   const hubertEligible = [];
   const igorEligible = [];
   rawQuestions.forEach((q, idx) => {
-    if (idx < 2 || idx >= 24 || !isWordEligibleForMicPrompt(q)) return;
+    if (idx < 1 || idx >= 24 || !isWordEligibleForMicPrompt(q)) return;
     if (idx % 2 === 1) hubertEligible.push(idx);
     else igorEligible.push(idx);
   });
 
-  shuffleArray(hubertEligible).slice(0, 3).forEach(idx => {
+  const pickedHubertMic = shuffleArray(hubertEligible).slice(0, 6);
+  pickedHubertMic.forEach((idx, pos) => {
     rawQuestions[idx]._dragonMicQuestion = true;
-    rawQuestions[idx]._dragonMicTries = 0;
-  });
-  shuffleArray(igorEligible).slice(0, 2).forEach(idx => {
-    rawQuestions[idx]._dragonMicQuestion = true;
+    rawQuestions[idx]._robotTranslateMic = (pos % 2 === 1);
     rawQuestions[idx]._dragonMicTries = 0;
   });
 
-  state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.3);
+  shuffleArray(igorEligible).slice(0, 4).forEach(idx => {
+    rawQuestions[idx]._dragonMicQuestion = true;
+    rawQuestions[idx]._robotTranslateMic = false;
+    rawQuestions[idx]._dragonMicTries = 0;
+  });
+
+  state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.25);
   updateHeaderUI();
   renderCurrentQuestion();
 }

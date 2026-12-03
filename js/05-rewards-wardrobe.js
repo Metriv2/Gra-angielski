@@ -439,12 +439,9 @@ function equipAvatarSticker(stickerId) {
   renderAvatarItems();
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
-  if (nextVal) {
-    const stObj = STICKER_POOL.find(s => s.id === nextVal);
-    if (stObj) {
-      speakSequence([{ lang: "pl", text: `Super! Przyklejono naklejkę na koszulkę: ${stObj.name}!` }]);
+  if (stObj) {
+      speakSequence([{ lang: "pl", text: `Super! Dodano naklejkę obok awatara: ${stObj.name}!` }]);
     }
-  }
 }
 
 function setWardrobeButtonHighlight(btnId, active) {
@@ -1632,7 +1629,7 @@ function renderAvatarItems() {
     stickerOnClothesHtml = `
       <div id="wardrobeStickerSection" class="mb-4 p-3 rounded-2xl bg-pink-50/90 border-2 border-pink-300 shadow-sm">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
-          <h3 class="text-xs md:text-sm font-extrabold text-pink-900">✨ Naklejka na ubranie (1 sztuka) ${activeStickerObj ? `• Przyklejona: ${activeStickerObj.icon} ${activeStickerObj.name}` : ""}</h3>
+          <h3 class="text-xs md:text-sm font-extrabold text-pink-900">✨ Naklejka obok awatara (1 sztuka) ${activeStickerObj ? `• Wybrana: ${activeStickerObj.icon} ${activeStickerObj.name}` : ""}</h3>
           <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-white text-pink-800 border border-pink-300">W klaserze: ${ownedStickers.length}/100</span>
         </div>
         ${ownedStickers.length === 0

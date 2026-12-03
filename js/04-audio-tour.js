@@ -359,7 +359,11 @@ function shouldGlowWhatsNew() {
 function updateWhatsNewButtonGlow() {
   const btn = document.getElementById("navWhatsNewBtn");
   if (!btn) return;
-  if (state.profile === "duel") {
+  const inRound = Boolean(
+    state.currentLessonId || state.isExamMode || state.isHardWordsMode ||
+    (typeof isAnyBossBattleMode === "function" && isAnyBossBattleMode()) || state.profile === "duel"
+  );
+  if (inRound) {
     btn.classList.add("hidden");
     btn.classList.remove("tutorial-highlight");
     return;
@@ -450,7 +454,7 @@ function openWhatsNewModal(startTourAfter = false) {
         {
           icon: "🛒🎁",
           title: "Osobny Sklepik ze Skrzyniami na samej górze!",
-          desc: "Kliknij u góry złoty przycisk 🛒 Sklepik, żeby sprawdzić gwiazdki i kupić skrzynię!"
+          desc: "Kliknij u góry złoty przycisk 🎁🛒 Skrzynki, żeby sprawdzić gwiazdki i kupić skrzynię!"
         }
       ];
 
@@ -462,7 +466,7 @@ function openWhatsNewModal(startTourAfter = false) {
              <span>🤖🐉</span> Przejdź do Areny Walk!
            </button>
            <button onclick="closeWhatsNewModal(); openAvatarModal();" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-pink-500 to-rose-500 hover:opacity-95 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center justify-center gap-1.5">
-             <span>✨👕</span> Przyklej naklejkę w Garderobie!
+             <span>✨👕</span> Ustaw naklejkę w Garderobie!
            </button>
          </div>`
       : "";
@@ -556,10 +560,10 @@ function speakWhatsNewTour(onlyStep = 0) {
     },
     {
       stepId: 3, lang: "pl",
-      text: "Teraz zaglądamy do Garderoby! Możesz teraz wybrać jedną ze swoich ulubionych naklejek, aby wyświetlała się obok awatara!",
+      text: "Teraz zaglądamy do Garderoby! Możesz teraz wybrać jedną ze swoich ulubionych naklejek, aby wyświetlała się po lewej stronie obok awatara, oraz zapisać swój ulubiony strój!",
       onStart: () => {
         if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal();
-        setOwlFloatingGuide(true, "✨👕 Krok 3 z 4: Naklejki obok awatara", "Wybierz naklejkę ze swojego Klasera, aby wyświetlała się obok bohatera!");
+        setOwlFloatingGuide(true, "✨👕 Krok 3 z 4: Naklejki obok awatara i Ulubiony Strój", "Wybierz naklejkę obok bohatera i zapisz ulubiony zestaw ubrań!");
         hl("wardrobeStickerSection", true);
       },
       onEnd: () => { hl("wardrobeStickerSection", false); hideModalSilently("avatarModal"); }
@@ -607,14 +611,14 @@ function startKidVoiceTour() {
   hideModalSilently("chestShopModal");
   state.activeMenuTab = "lessons";
   if (state.currentLessonId && typeof showLessonMenu === "function") showLessonMenu();
-  const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : state.profile === "tata" ? "Tato" : "Chłopaki";
+  const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : "Tato";
   const hl = (id, on) => { const el = document.getElementById(id); if (el) { el.classList.toggle("tutorial-highlight", on); if (on) el.scrollIntoView({ behavior: "smooth", block: "center" }); } };
   speakSequence([
     { lang: "pl", text: `Cześć ${kidName}! Pokażę Ci, co gdzie jest! Na środku ekranu masz kolorowe kafelki z lekcjami. Kliknij dowolną lekcję, aby zbierać gwiazdki!`, onStart: () => hl("lessonsGridBox", true), onEnd: () => hl("lessonsGridBox", false) },
-    { lang: "pl", text: "Tutaj u góry masz przycisk Sklepik! Tam od razu sprawdzisz, ile masz gwiazdek, i kupisz Brązową, Srebrną albo Złotą Skrzynię!", onStart: () => { hl("navShopBtn", true); if (state.profile !== "duel" && typeof openChestShopModal === "function") openChestShopModal(); }, onEnd: () => { hl("navShopBtn", false); hideModalSilently("chestShopModal"); } },
+    { lang: "pl", text: "Tutaj u góry masz złoty przycisk Skrzynki! Tam od razu sprawdzisz, ile masz gwiazdek, i kupisz Brązową, Srebrną albo Złotą Skrzynię!", onStart: () => { hl("activeProfileBadge", true); if (state.profile !== "duel" && typeof openChestShopModal === "function") openChestShopModal(); }, onEnd: () => { hl("activeProfileBadge", false); hideModalSilently("chestShopModal"); } },
     { lang: "pl", text: "Teraz wchodzimy w Odznaki! Na samej górze widzisz wyzwania, które już rozpocząłeś, wraz z paskiem postępu!", onStart: () => { hl("navBadgesBtn", true); if (state.profile !== "duel" && typeof openBadgesModal === "function") openBadgesModal(); }, onEnd: () => { hl("navBadgesBtn", false); hideModalSilently("badgesModal"); } },
     { lang: "pl", text: "Obok świeci przycisk Naklejki! Tam zobaczysz swój klaser ze stoma naklejkami.", onStart: () => hl("navStickersBtn", true), onEnd: () => hl("navStickersBtn", false) },
-    { lang: "pl", text: "A teraz wchodzimy w Awatar! Tutaj możesz ubierać swojego bohatera, wylosować fajny strój, przykleić naklejkę na koszulkę oraz karmić zwierzaka!", onStart: () => { hl("navAvatarBtn", true); if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal(); }, onEnd: () => { hl("navAvatarBtn", false); hideModalSilently("avatarModal"); } }
+    { lang: "pl", text: "A teraz wchodzimy w Awatar! Tutaj możesz ubierać swojego bohatera, zapisać swój ulubiony strój, ustawić naklejkę obok awatara oraz karmić zwierzaka!", onStart: () => { hl("navAvatarBtn", true); if (state.profile !== "duel" && typeof openAvatarModal === "function") openAvatarModal(); }, onEnd: () => { hl("navAvatarBtn", false); hideModalSilently("avatarModal"); } }
   ]);
 }
 
@@ -661,7 +665,7 @@ function renderBoyAvatarSvg(playerKey, size = 80) {
   else if (headType === "openHelmet") baseClip = "inset(15% 0% 0% 0%)";
   else if (headType === "cap" || headType === "goldCap") baseClip = "inset(12% 0% 0% 0%)";
 
- let stickerHtml = "";
+  let stickerHtml = "";
   const v16StickersOk = key === "tata" || !state.profile || (typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true);
   if (v16StickersOk && avatar.sticker && size >= 42 && typeof STICKER_POOL !== "undefined") {
     const stObj = STICKER_POOL.find(s => s.id === avatar.sticker);

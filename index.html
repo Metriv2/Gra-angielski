@@ -87,11 +87,11 @@
   <header id="topHeader" class="max-w-6xl w-full mx-auto bg-white/95 backdrop-blur rounded-3xl shadow-lg border-4 border-sky-200 p-2.5 md:p-3 mb-3 hidden">
     <div class="flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5 md:gap-2">
-        <button onclick="showStartScreen()" class="kid-card flex items-center gap-1 px-3 py-1.5 rounded-2xl font-bold text-xs md:text-sm bg-slate-100 hover:bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-sm">
+        <button id="navProfileBtn" onclick="showStartScreen()" class="kid-card flex items-center gap-1 px-3 py-1.5 rounded-2xl font-bold text-xs md:text-sm bg-slate-100 hover:bg-slate-200 text-slate-800 border-2 border-slate-300 shadow-sm">
           <span>👤</span> Profil
         </button>
         <div id="activeProfileBadge" onclick="openChestShopModal()" class="cursor-pointer kid-card px-3 py-1.5 rounded-2xl font-extrabold text-xs md:text-sm bg-gradient-to-r from-amber-100 to-yellow-100 hover:from-amber-200 hover:to-yellow-200 border-2 border-amber-400 text-amber-950 flex items-center gap-1.5 shadow-sm" title="Kliknij, aby otworzyć Sklepik ze Skrzyniami!"></div>
-        <span data-app-version class="px-2 py-1 rounded-xl bg-indigo-100 text-indigo-900 font-bold text-[11px] border border-indigo-300">Wersja 16.0</span>
+        <span id="navVersionBadge" data-app-version class="px-2 py-1 rounded-xl bg-indigo-100 text-indigo-900 font-bold text-[11px] border border-indigo-300">Wersja 16.0</span>
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5">
@@ -113,7 +113,7 @@
         <button id="navStickersBtn" onclick="openStickersModal()" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-pink-300 bg-pink-50 hover:bg-pink-100 text-pink-800 font-bold text-xs flex items-center gap-1">
           <span>🎁</span> Naklejki
         </button>
-        <button onclick="openParentPinModal('dashboard')" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center gap-1">
+        <button id="navParentBtn" onclick="openParentPinModal('dashboard')" class="kid-card px-2.5 py-1.5 rounded-2xl border-2 border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 font-bold text-xs flex items-center gap-1">
           <span>🔒</span> Rodzic
         </button>
         <button id="navLessonsBtn" onclick="showLessonMenu()" class="kid-card px-3.5 py-1.5 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow flex items-center gap-1">
@@ -233,7 +233,7 @@
           <ul class="space-y-1.5 text-xs md:text-sm list-disc pl-5">
             <li><strong>🎡 Codzienne Koło Fortuny:</strong> Raz dziennie można zakręcić kołem i wylosować za darmo <strong>10–200 ⭐</strong>!</li>
             <li><strong>🎁🛒 Skrzynki (u góry ekranu):</strong> Kliknij przycisk ze swoimi gwiazdkami na samej górze, aby kupić <strong>📦 Brązową (50 ⭐)</strong>, <strong>🥈 Srebrną (120 ⭐)</strong> lub <strong>👑 Złotą Skrzynię (250 ⭐)</strong>.</li>
-            <li><strong>✨ Naklejki obok awatara:</strong> W Garderobie można wybrać 1 ulubioną naklejkę ze swojego Klasera, aby wyświetlała się obok bohatera!</li>
+            <li><strong>✨ Naklejki obok awatara i 💖 Ulubiony Strój:</strong> W Garderobie można wybrać 1 ulubioną naklejkę ze swojego Klasera, aby wyświetlała się po lewej stronie obok bohatera, a także zapisać swój ulubiony zestaw ubrań!</li>
             <li><strong>🤖 Potężny Robot (20 HP):</strong> Raz dziennie bracia mogą wspólnie pokonać wielkiego Robota, aby każdy z nich zdobył <strong>Srebrną i Złotą Skrzynię</strong>!</li>
           </ul>
         </div>
@@ -507,16 +507,16 @@
     </div>
   </div>
 
-  <!-- MODUŁY JS (ANTY-CACHE ?v=16.02) -->
-  <script src="js/01-config.js?v=16.02"></script>
+  <!-- MODUŁY JS (ANTY-CACHE ?v=16.06) -->
+  <script src="js/01-config.js?v=16.06"></script>
   <script src="js/02-database.js?v=16.02"></script>
-  <script src="js/03-state-cloud.js?v=16.02"></script>
-  <script src="js/04-audio-tour.js?v=16.05"></script>
-  <script src="js/05-rewards-wardrobe.js?v=16.02"></script>
-  <script src="js/06-menu-modes.js?v=16.05"></script>
-  <script src="js/07-games-core.js?v=16.02"></script>
+  <script src="js/03-state-cloud.js?v=16.06"></script>
+  <script src="js/04-audio-tour.js?v=16.06"></script>
+  <script src="js/05-rewards-wardrobe.js?v=16.06"></script>
+  <script src="js/06-menu-modes.js?v=16.06"></script>
+  <script src="js/07-games-core.js?v=16.06"></script>
   <script src="js/08-pancakes-minigames.js?v=16.05"></script>
   <script src="js/09-parent-init.js?v=16.02"></script>
-  <script src="js/10-snowman-game.js?v=16.02"></script>
+  <script src="js/10-snowman-game.js?v=16.06"></script>
 </body>
 </html>

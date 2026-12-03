@@ -901,7 +901,7 @@ function renderMicGame(lesson) {
   const isIgor = isEffectiveIgorMode();
   const isBossMode = typeof isAnyBossBattleMode === "function" ? isAnyBossBattleMode() : Boolean(state.isCoopDragonMode);
   const isBossMic = isBossMode && Boolean(q._dragonMicQuestion);
-  const isTranslation = !isIgor && !isBossMic && !q._inlineMicQuestion && (state.roundIndex % 2 === 1);
+  const isTranslation = !isIgor && (Boolean(q._robotTranslateMic) || (!isBossMic && !q._inlineMicQuestion && (state.roundIndex % 2 === 1)));
   window._micTranslationMode = isTranslation;
 
   const speaker = getActiveMicSpeakerInfo();

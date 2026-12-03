@@ -125,7 +125,6 @@ function injectOccasionalInlineMicQuestion(questions, count = 1) {
   if (!Array.isArray(questions) || questions.length < 4 || count <= 0) return questions;
   const eligible = [];
   questions.forEach((q, idx) => {
-    // Pomijamy pierwsze pytanie (idx === 0), żeby runda zawsze zaczynała się płynnie od quizu
     if (idx > 0 && isWordEligibleForMicPrompt(q) && !q._dragonMicQuestion && !q._inlineMicQuestion) {
       eligible.push(idx);
     }
@@ -513,6 +512,9 @@ function spinFortuneWheel() {
   }, 4300);
 }
 
+// ------------------------------------------------------------------------
+// GÓRNY PASEK (UKRYTY NA EKRANIE WYBORU PROFILU; SKRZYNKI + AWATAR W GRZE)
+// ------------------------------------------------------------------------
 function updateHeaderUI() {
   syncVersionLabelsInDom();
   const topH = document.getElementById("topHeader");
@@ -525,6 +527,7 @@ function updateHeaderUI() {
     topH.classList.remove("hidden");
     topH.style.display = "";
   }
+
   const badge = document.getElementById("activeProfileBadge");
   const avatarBtn = document.getElementById("navAvatarBtn");
   const stBadge = document.getElementById("stickerCountBadge");
@@ -551,7 +554,6 @@ function updateHeaderUI() {
     return;
   }
 
-  // 1. Górny przycisk (#activeProfileBadge) -> Skrzynki (Sklepik)
   const stars = (state.stats[activeProf] && state.stats[activeProf].stars) || 0;
   const canBuyPill = stars >= 50
     ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Kup!</span>`
@@ -560,7 +562,6 @@ function updateHeaderUI() {
   badge.title = "Kliknij, aby otworzyć Sklepik ze Skrzyniami!";
   badge.innerHTML = `<span>🎁🛒</span> <span>Skrzynki</span> <span class="px-2 py-0.5 rounded-lg bg-white border border-amber-300 text-amber-950 font-extrabold">⭐ ${stars}</span> ${canBuyPill}`;
 
-  // 2. Przycisk Awatar (#navAvatarBtn) -> miniaturka + imię + statystyki
   if (avatarBtn) {
     avatarBtn.classList.remove("hidden");
     if (state.isSoloDragonMode) {
@@ -589,8 +590,7 @@ function showStartScreen() {
   state.profile = null;
   state.returnProfileAfterBrothers = null;
   state.currentLessonId = null;
-  const topH = document.getElementById("topHeader");
-  if (topH) topH.classList.add("hidden");
+  updateHeaderUI();
 
   const mc = document.getElementById("mainContainer");
   if (!mc) return;
@@ -688,8 +688,6 @@ function chooseProfile(prof) {
     updateDailyStreakForPlayer("hubert");
   }
   saveCloudData();
-  const topH = document.getElementById("topHeader");
-  if (topH) topH.classList.remove("hidden");
   updateHeaderUI();
   showLessonMenu();
 }
@@ -782,13 +780,6 @@ function showLessonMenu() {
        </button>`
     : "";
 
-  const chestShopMenuBtnHtml = state.profile !== "duel"
-    ? `<button id="menuChestShopBtn" onclick="openChestShopModal()" class="kid-card px-3.5 py-2 rounded-2xl bg-gradient-to-r from-amber-100 via-yellow-100 to-orange-100 hover:from-amber-200 hover:to-orange-200 border-2 border-amber-400 text-amber-950 font-extrabold text-xs md:text-sm shadow-sm flex items-center gap-1.5">
-         <span>🛒</span> Sklepik (${pStars} ⭐)
-         ${pStars >= 50 ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px]">Kup!</span>` : ``}
-       </button>`
-    : "";
-
   const tataSimSwitchHtml = isTata
     ? `<button onclick="toggleTataPreviewAge()" class="kid-card px-3.5 py-2 rounded-2xl ${state.tataPreviewAsIgor ? 'bg-amber-400 text-amber-950 border-amber-600' : 'bg-sky-600 text-white border-sky-800'} border-2 font-extrabold text-xs shadow-sm flex items-center gap-1.5">
          <span>${state.tataPreviewAsIgor ? '👦 Podgląd: IGOR (4 l.)' : '🧑 Podgląd: HUBERT (6 l.)'}</span>
@@ -824,9 +815,6 @@ function showLessonMenu() {
   const mc = document.getElementById("mainContainer");
   if (!mc) return;
 
-  // ------------------------------------------------------------------------
-  // KLASYCZNE MENU (DLA CHŁOPCÓW PRZED ZATWIERDZENIEM WERSJI 16.0 PRZEZ TATĘ)
-  // ------------------------------------------------------------------------
   if (!v16On) {
     const whatsNewGlow = shouldGlowWhatsNew() ? "tutorial-highlight" : "";
     const whatsNewBtnMenu = state.profile !== "duel"
@@ -849,7 +837,7 @@ function showLessonMenu() {
     mc.innerHTML = `
       <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-sky-200 p-4 md:p-6">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
-          <div class="flex flex-wrap gap-2 items-center">${chestShopMenuBtnHtml}${fortuneWheelBtnHtml}${whatsNewBtnMenu}</div>
+          <div class="flex flex-wrap gap-2 items-center">${fortuneWheelBtnHtml}${whatsNewBtnMenu}</div>
           ${topActionHtml}
         </div>
         ${dailyQuestBanner}
@@ -859,9 +847,6 @@ function showLessonMenu() {
     return;
   }
 
-  // ------------------------------------------------------------------------
-  // NOWE, CZYTELNE DWUZAKŁADKOWE MENU V16.0 (📚 LEKCJE  |  ⚔️ ARENA WALK)
-  // ------------------------------------------------------------------------
   const activeTab = state.activeMenuTab === "arena" ? "arena" : "lessons";
   const soloDragonDaily = getDailySoloDragonChestStatus(pKey);
   const robotDaily = getDailyRobotBossStatus();
@@ -905,14 +890,13 @@ function showLessonMenu() {
   let tabBodyHtml = "";
 
   if (activeTab === "lessons") {
-    const compactTopBar = [fortuneWheelBtnHtml, hardWordsBtnHtml, chestShopMenuBtnHtml, tataSimSwitchHtml].filter(Boolean).join("");
+    const compactTopBar = [fortuneWheelBtnHtml, hardWordsBtnHtml, tataSimSwitchHtml].filter(Boolean).join("");
     tabBodyHtml = `
       ${compactTopBar ? `<div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100"><div class="flex flex-wrap gap-2 items-center">${compactTopBar}</div></div>` : ""}
       ${dailyQuestBanner}
       ${buildLessonCardsGridHtml(visibleLessons, pKey, eqList)}
     `;
   } else {
-    // ZAKŁADKA 2: ARENA WALK I SPRAWDZIAN
     const pillCls = (done) => done
       ? "bg-emerald-50 border-emerald-300 text-emerald-800"
       : "bg-amber-50 border-amber-300 text-amber-950";
@@ -1082,9 +1066,6 @@ function startHardWordsTraining() {
   renderCurrentQuestion();
 }
 
-// ------------------------------------------------------------------------
-// NOWY TRYB V16.0: SMOK SOLO (OSOBNO DLA IGORA I HUBERTA)
-// ------------------------------------------------------------------------
 function startSoloDragonBattle() {
   cancelAllSpeechAndTimers();
   resetBrothersAndOverlayState(true);
@@ -1131,7 +1112,6 @@ function startSoloDragonBattle() {
     rawQuestions.push(item);
   }
 
-  // Ataki głosowe do mikrofonu (Igor: 1 raz, Hubert: 2 razy)
   const micTargetCount = isIgor ? 1 : 2;
   const eligibleMicIdx = [];
   rawQuestions.forEach((q, idx) => {
@@ -1147,9 +1127,6 @@ function startSoloDragonBattle() {
   renderCurrentQuestion();
 }
 
-// ------------------------------------------------------------------------
-// NOWY BOSS V16.0: POTĘŻNY ROBOT (20 HP, WE DWÓCH, 1x DZIENNIE, 🥈 + 👑)
-// ------------------------------------------------------------------------
 function startRobotBossBattle() {
   cancelAllSpeechAndTimers();
   if (!isTataSandboxBrothersMode()) {
@@ -1169,9 +1146,6 @@ function startRobotBossBattle() {
   if (state.profile && state.profile !== "duel") {
     state.returnProfileAfterBrothers = state.profile;
   }
-
-  const topH = document.getElementById("topHeader");
-  if (topH) topH.classList.remove("hidden");
 
   const robotHp = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotBossHp) ? APP_CONFIG.robotBossHp : 20;
   const teamHp = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotTeamHp) ? APP_CONFIG.robotTeamHp : 5;
@@ -1215,7 +1189,6 @@ function startRobotBossBattle() {
     rawQuestions.push(item);
   }
 
-  // Ataki głosowe w trakcie długiej walki z Robotem: 3 dla Huberta (nieparzyste) i 2 dla Igora (parzyste > 0)
   const hubertEligible = [];
   const igorEligible = [];
   rawQuestions.forEach((q, idx) => {
@@ -1249,8 +1222,6 @@ function startCoopDragonBattle() {
     state.returnProfileAfterBrothers = state.profile;
   }
 
-  const topH = document.getElementById("topHeader");
-  if (topH) topH.classList.remove("hidden");
   state.currentLessonId = "dragon_coop";
   state.lastPlayedLessonId = "dragon_coop";
   state.currentSubMode = "listen_pick";
@@ -1280,7 +1251,6 @@ function startCoopDragonBattle() {
     rawQuestions.push(item);
   }
 
-  // Ataki głosowe: 2 dla Huberta + 1 okazjonalny dla Igora
   const hubertTurnIndices = [1, 3, 5, 7, 9, 11].filter(idx => rawQuestions[idx] && isWordEligibleForMicPrompt(rawQuestions[idx]));
   shuffleArray(hubertTurnIndices).slice(0, 2).forEach(idx => {
     rawQuestions[idx]._dragonMicQuestion = true;
@@ -1368,7 +1338,6 @@ function startLesson(lessonId, subMode = null) {
   } else if (subMode === "prep_explain" || subMode === "prep_choose_word" || subMode === "prep_choose_pic" || subMode === "letters_game" || subMode === "mic_game") {
     state.roundQuestions = rawQuestions;
   } else {
-    // Okazjonalne pytanie mikrofonowe (1 na rundę w standardowym quizie — również dla Igora!)
     if (subMode === "listen_pick" && state.profile !== "duel" && !lesson.audioQuizOnly && rawQuestions.length >= 5) {
       injectOccasionalInlineMicQuestion(rawQuestions, 1);
     }
@@ -1388,8 +1357,6 @@ function startDuelAllWords() {
     state.returnProfileAfterBrothers = state.profile;
   }
 
-  const topH = document.getElementById("topHeader");
-  if (topH) topH.classList.remove("hidden");
   state.profile = "duel"; state.currentLessonId = "duel_all"; state.lastPlayedLessonId = "duel_all"; state.currentSubMode = "listen_pick";
   state.isExamMode = false; state.isHardWordsMode = false;
   state.isCoopDragonMode = false; state.isSoloDragonMode = false; state.isRobotBossMode = false;
@@ -1435,7 +1402,6 @@ function startGrandExam() {
     for (let i = 0; i < 5; i++) { let q = Object.assign({}, shuffledMic[i % shuffledMic.length]); q._examModeType = "mic_game"; examList.push(q); }
     examList = shuffleArray(examList);
   } else {
-    // Igor: 13 pytań Quiz/Ze słuchu (po 4 opcje) + 2 okazjonalne pytania do mikrofonu!
     for (let i = 0; i < 13; i++) { let q = Object.assign({}, shuffledListen[i % shuffledListen.length]); q._examModeType = "listen_pick"; examList.push(q); }
     for (let i = 0; i < 2; i++) { let q = Object.assign({}, shuffledMic[i % shuffledMic.length]); q._examModeType = "mic_game"; examList.push(q); }
     examList = shuffleArray(examList);

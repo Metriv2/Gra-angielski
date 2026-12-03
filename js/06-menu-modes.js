@@ -1,7 +1,7 @@
 /* ============================================================================
    PLIK: js/06-menu-modes.js
    MENU DWUZAKŁADKOWE (LEKCJE / ARENA WALK), SMOK SOLO, POTĘŻNY ROBOT (20 HP),
-   OKAZJONALNY MIKROFON DLA IGORA I KOŁO FORTUNY (V16.0)
+   KOMPAKTOWY NAGŁÓWEK W GRZE I KOŁO FORTUNY (V16.0)
    ============================================================================ */
 
 const COLOR_MIX_COLORS = [
@@ -513,7 +513,7 @@ function spinFortuneWheel() {
 }
 
 // ------------------------------------------------------------------------
-// GÓRNY PASEK (UKRYTY NA EKRANIE WYBORU PROFILU; SKRZYNKI + AWATAR W GRZE)
+// GÓRNY PASEK (KOMPAKTOWY W TRAKCIE GRY; PEŁNY W MENU)
 // ------------------------------------------------------------------------
 function updateHeaderUI() {
   syncVersionLabelsInDom();
@@ -537,6 +537,14 @@ function updateHeaderUI() {
   if (bdTop && state.stats[activeProf]) bdTop.textContent = (state.stats[activeProf].badges || []).length;
   if (typeof updateWhatsNewButtonGlow === "function") updateWhatsNewButtonGlow();
   if (!badge) return;
+
+  const isInActiveRound = Boolean(
+    state.currentLessonId || state.isExamMode || state.isHardWordsMode || isAnyBossBattleMode() || state.profile === "duel"
+  );
+  ["navProfileBtn", "navVersionBadge", "navWhatsNewBtn", "navTutorialBtn", "navBadgesBtn", "navStickersBtn", "navParentBtn"].forEach(btnId => {
+    const el = document.getElementById(btnId);
+    if (el) el.classList.toggle("hidden", isInActiveRound);
+  });
 
   const isCoopOrDuelNow = state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode;
   const sandboxTag = isTataSandboxBrothersMode() && isCoopOrDuelNow
@@ -754,7 +762,6 @@ function showLessonMenu() {
     : baseVisible;
 
   const pKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
-  const pStars = (state.stats[pKey] && state.stats[pKey].stars) || 0;
   const hardList = (state.stats[pKey] && Array.isArray(state.stats[pKey].hardWords)) ? state.stats[pKey].hardWords : [];
   const eqList = Array.isArray(state.equalizedLessonsForIgor) ? state.equalizedLessonsForIgor : [];
   const isTata = state.profile === "tata";
@@ -916,6 +923,7 @@ function showLessonMenu() {
     const isIgorView = isEffectiveIgorMode();
     const soloDragonHp = isIgorView ? 7 : 9;
     const soloDragonHearts = isIgorView ? 3 : 4;
+    const robotTeamHearts = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotTeamHp) ? APP_CONFIG.robotTeamHp : 5;
     const robotCanClick = isTata || robotDaily.canFight;
 
     const robotCardHtml = `
@@ -931,7 +939,7 @@ function showLessonMenu() {
             </div>
             <h3 class="text-xl md:text-2xl font-extrabold leading-tight">⚡ POTĘŻNY ROBOT (20 HP)</h3>
             <p class="text-xs md:text-sm ${robotCanClick ? 'text-cyan-100' : 'text-slate-500'} mt-1">
-              Długa, wspólna bitwa na zmianę (20 HP Robota • 4 ❤️ drużyny + aż 10 ataków głosowych do mikrofonu)!<br>
+              Długa, wspólna bitwa na zmianę (20 HP Robota • ${robotTeamHearts} ❤️ drużyny + aż 10 ataków głosowych do mikrofonu)!<br>
               <strong>Nagroda za zwycięstwo:</strong> 🥈 Srebrna + 👑 Złota Skrzynia dla każdego z braci!
             </p>
           </div>
@@ -1063,6 +1071,7 @@ function startHardWordsTraining() {
     rawQuestions.push(itemCopy);
   }
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.25);
+  updateHeaderUI();
   renderCurrentQuestion();
 }
 
@@ -1084,6 +1093,8 @@ function startSoloDragonBattle() {
   state.isCoopDragonMode = false;
   state.isRobotBossMode = false;
   state.isSoloDragonMode = true;
+  state.battleMistakes = [];
+  state.robotMistakes = [];
   state.roundIndex = 0;
   state.roundScore = 0;
   state.roundMistakes = 0;
@@ -1148,7 +1159,7 @@ function startRobotBossBattle() {
   }
 
   const robotHp = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotBossHp) ? APP_CONFIG.robotBossHp : 20;
-  const teamHp = 4;
+  const teamHp = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.robotTeamHp) ? APP_CONFIG.robotTeamHp : 5;
 
   state.currentLessonId = "robot_boss";
   state.lastPlayedLessonId = "robot_boss";
@@ -1159,6 +1170,7 @@ function startRobotBossBattle() {
   state.isSoloDragonMode = false;
   state.isRobotBossMode = true;
   state.robotMistakes = [];
+  state.battleMistakes = [];
   state.roundIndex = 0;
   state.roundScore = 0;
   state.roundMistakes = 0;
@@ -1190,7 +1202,6 @@ function startRobotBossBattle() {
     rawQuestions.push(item);
   }
 
-  // Ataki głosowe w walce z Robotem: 6 dla Huberta (w tym 3 z tłumaczeniem PL->EN) + 4 dla Igora
   const hubertEligible = [];
   const igorEligible = [];
   rawQuestions.forEach((q, idx) => {
@@ -1234,6 +1245,7 @@ function startCoopDragonBattle() {
   state.isExamMode = false; state.isHardWordsMode = false;
   state.isSoloDragonMode = false; state.isRobotBossMode = false;
   state.isCoopDragonMode = true;
+  state.battleMistakes = []; state.robotMistakes = [];
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0; state.roundResults = []; state.currentQuestionMistakes = 0;
   state.duelTurn = "igor";
   state.duelReadyWaiting = true;
@@ -1308,6 +1320,7 @@ function startLesson(lessonId, subMode = null) {
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0; state.roundResults = []; state.currentQuestionMistakes = 0;
   state.duelScores = { igor: 0, hubert: 0 }; state.duelTurn = "igor"; state.duelReadyWaiting = state.profile === "duel";
   if (state.profile === "duel") initDuelBattleState();
+  updateHeaderUI();
 
   if (subMode === "pancake_cooking_game") {
     state.roundQuestions = [{ en: "Pancakes", pl: "Pankejki", icon: "🥞" }];
@@ -1366,6 +1379,7 @@ function startDuelAllWords() {
   state.profile = "duel"; state.currentLessonId = "duel_all"; state.lastPlayedLessonId = "duel_all"; state.currentSubMode = "listen_pick";
   state.isExamMode = false; state.isHardWordsMode = false;
   state.isCoopDragonMode = false; state.isSoloDragonMode = false; state.isRobotBossMode = false;
+  state.battleMistakes = []; state.robotMistakes = [];
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0;
   state.roundResults = []; state.currentQuestionMistakes = 0; state.duelScores = { igor: 0, hubert: 0 };
   state.duelTurn = "igor"; state.duelReadyWaiting = true;
@@ -1413,5 +1427,6 @@ function startGrandExam() {
     examList = shuffleArray(examList);
   }
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(examList, 0.35);
+  updateHeaderUI();
   renderCurrentQuestion();
 }

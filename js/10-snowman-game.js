@@ -1,6 +1,6 @@
 /* ============================================================================
-   PLIK: js/10-snowman-game.js
-   LEKCJA I MINI-GRA: "⛄ ULEP I UBIERZ BAŁWANA!" (V16.0: 4 OPCJE IGORA, MIC + FIX GŁOŚNIKA)
+   PLIK: js/10-snowman-game.js (CZĘŚĆ 1/2)
+   LEKCJA I MINI-GRA: "⛄ ULEP I UBIERZ BAŁWANA!" (KONFIGURACJA, PASEK GÓRNY I SVG)
    ============================================================================ */
 
 (function ensureSnowmanGameStyles() {
@@ -354,6 +354,7 @@ function startSnowmanBuilderGame() {
   state.isHardWordsMode = false;
   state.isSoloDragonMode = false;
   state.isRobotBossMode = false;
+  if (typeof updateHeaderUI === "function") updateHeaderUI();
 
   const isIgor = isEffectiveIgorMode("snowman_winter");
   const baseParts = isIgor
@@ -505,6 +506,10 @@ function buildInteractiveSnowmanSvg(sg) {
     </svg>
   `;
 }
+/* ============================================================================
+   PLIK: js/10-snowman-game.js (CZĘŚĆ 2/2)
+   ETAPY LEPIENIA, UBIERANIA, ROZGRZEWANIA, FINAŁ I ODZNAKI ZA BAŁWANKA
+   ============================================================================ */
 
 function buildFallingSnowOverlayHtml() {
   const flakes = [
@@ -1046,6 +1051,7 @@ function finishSnowmanBuilderAndReward() {
   const p = ensurePlayerStructure(state.stats[profKey]);
 
   p.stars = (p.stars || 0) + 5;
+  p.snowmenBuilt = (p.snowmenBuilt || 0) + 1;
   state.lastPlayedLessonId = "snowman_winter";
   state.lastPlayedSubMode = "snowman_builder_game";
 
@@ -1079,6 +1085,7 @@ function finishSnowmanBuilderAndReward() {
   }
 
   if (typeof recordPlayerActivity === "function") recordPlayerActivity(profKey, "snowman_winter");
+  if (typeof checkAndUnlockAchievements === "function") checkAndUnlockAchievements(profKey);
   saveCloudData();
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 

@@ -624,7 +624,7 @@ function renderBoyAvatarSvg(playerKey, size = 80) {
   else if (headType === "cap" || headType === "goldCap") baseClip = "inset(12% 0% 0% 0%)";
 
  let stickerHtml = "";
-  const v16StickersOk = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
+  const v16StickersOk = key === "tata" || !state.profile || (typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true);
   if (v16StickersOk && avatar.sticker && size >= 42 && typeof STICKER_POOL !== "undefined") {
     const stObj = STICKER_POOL.find(s => s.id === avatar.sticker);
     if (stObj) {

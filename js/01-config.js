@@ -16,7 +16,7 @@ const APP_CONFIG = {
     {
       icon: "🤖⚡",
       title: "Nowy Boss we Dwóch: Potężny Robot (20 HP)!",
-      desc: "Raz dziennie w zakładce ⚔️ Arena Walk czeka na Was wielki Robot! Pokonajcie go wspólnie z bratem, a każdy z Was zdobędzie aż dwie skrzynie: 🥈 Srebrną oraz 👑 Złotą!"
+      desc: "Raz dziennie w zakładce ⚔️ Arena Walk czeka na Was wielki Robot (5 ❤️ drużyny)! Pokonajcie go wspólnie z bratem, a każdy z Was zdobędzie aż dwie skrzynie: 🥈 Srebrną oraz 👑 Złotą!"
     },
     {
       icon: "🐉🛡️",
@@ -24,14 +24,14 @@ const APP_CONFIG = {
       desc: "Chcesz sam powalczyć ze Smokiem? W zakładce ⚔️ Arena Walk czeka teraz Smok Solo — możesz walczyć w pojedynkę i zdobywać codziennie nawet 3 skrzynie!"
     },
     {
-      icon: "✨👕",
-      title: "Naklejki na ubrania w Garderobie!",
-      desc: "Wejdź w 👑 Awatar i wybierz jedną ze swoich ulubionych naklejek z Klasera, aby przykleić ją prosto na koszulkę swojego bohatera!"
+      icon: "✨💖",
+      title: "Naklejki obok awatara i Ulubiony Strój w Garderobie!",
+      desc: "Wejdź w 👑 Awatar, aby ustawić ulubioną naklejkę po lewej stronie obok bohatera oraz zapisać swój Ulubiony Strój na jedno kliknięcie!"
     },
     {
       icon: "🗺️🏅",
-      title: "Nowe, przejrzyste Menu i Odznaki z paskiem postępu!",
-      desc: "Menu ma teraz dwie wygodne zakładki: 📚 Lekcje oraz ⚔️ Arena Walk, a w Odznakach od razu widzisz na samej górze te, do których brakuje Ci już tylko chwilki!"
+      title: "Nowe Menu, Odznaki z paskiem postępu i wyzwania Bossów!",
+      desc: "Menu ma teraz dwie zakładki (📚 Lekcje i ⚔️ Arena Walk), w Odznakach na górze są zaczęte wyzwania, a za Smoka, Robota i Bałwanka czekają nowe odznaki!"
     }
   ]
 };

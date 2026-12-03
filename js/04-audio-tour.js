@@ -269,7 +269,6 @@ function cancelAllSpeechAndTimers() {
 }
 
 function speakSequence(segments, onComplete = null) {
-  // Każde uruchomienie lektora (głośnika) natychmiast wyłącza mikrofon!
   stopAllActiveMicrophonesSafely();
   cancelAllSpeechAndTimers();
   const myToken = activeSpeechToken;
@@ -277,8 +276,9 @@ function speakSequence(segments, onComplete = null) {
     if (onComplete) pendingAdvanceTimer = setTimeout(onComplete, 800);
     return;
   }
-  const voices = window.speechSynthesis.getVoices();
   let idx = 0;
+  let lastLang = "";
+
   function next() {
     if (myToken !== activeSpeechToken) return;
     if (idx >= segments.length) {
@@ -286,9 +286,13 @@ function speakSequence(segments, onComplete = null) {
       return;
     }
     const seg = segments[idx++];
+    if (!seg || !seg.text) { next(); return; }
     if (seg.onStart) seg.onStart();
-    const utter = new SpeechSynthesisUtterance(seg.text.toLowerCase());
+
+    const voices = window.speechSynthesis.getVoices();
+    const utter = new SpeechSynthesisUtterance(String(seg.text).toLowerCase());
     window._activeUtterance = utter;
+
     if (seg.lang === "en") {
       utter.lang = "en-GB";
       const enV = voices.find(v => v.lang.startsWith("en-GB") || v.lang.startsWith("en-US") || v.lang.startsWith("en"));
@@ -300,14 +304,35 @@ function speakSequence(segments, onComplete = null) {
       if (plV) utter.voice = plV;
       utter.rate = 1.02;
     }
+
+    const switchDelay = (lastLang && lastLang !== seg.lang) ? 90 : 0;
+    lastLang = seg.lang;
+
     let done = false;
-    const finish = () => { if (done || myToken !== activeSpeechToken) return; done = true; if (seg.onEnd) seg.onEnd(); next(); };
-    const safety = setTimeout(finish, Math.max(4200, seg.text.length * 145));
+    const finish = () => {
+      if (done || myToken !== activeSpeechToken) return;
+      done = true;
+      if (seg.onEnd) seg.onEnd();
+      next();
+    };
+    const safety = setTimeout(finish, Math.max(4500, seg.text.length * 150) + switchDelay);
     utter.onend = () => { clearTimeout(safety); finish(); };
     utter.onerror = () => { clearTimeout(safety); finish(); };
-    window.speechSynthesis.speak(utter);
+
+    setTimeout(() => {
+      if (myToken !== activeSpeechToken || done) return;
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch (e) {
+        clearTimeout(safety);
+        finish();
+      }
+    }, switchDelay);
   }
-  next();
+
+  setTimeout(() => {
+    if (myToken === activeSpeechToken) next();
+  }, 70);
 }
 
 function getPetLevelInfo(xp) {

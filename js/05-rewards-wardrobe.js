@@ -1,6 +1,6 @@
 /* ============================================================================
-   PLIK: js/05-rewards-wardrobe.js
-   OSIĄGNIĘCIA (V16.0: PASKI POSTĘPU), SKLEPIK, GARDEROBA + NAKLEJKI NA UBRANIA
+   PLIK: js/05-rewards-wardrobe.js (CZĘŚĆ 1/2)
+   BAZA 131 PRZEBRAŃ, TŁUMACZENIA PL, ZESTAWY, NAKLEJKA OBOK AWATARA I ULUBIONY STRÓJ
    ============================================================================ */
 
 const OUTFITS_DB = {
@@ -439,9 +439,69 @@ function equipAvatarSticker(stickerId) {
   renderAvatarItems();
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
+  const stObj = nextVal && typeof STICKER_POOL !== "undefined"
+    ? STICKER_POOL.find(s => s.id === nextVal)
+    : null;
   if (stObj) {
-      speakSequence([{ lang: "pl", text: `Super! Dodano naklejkę obok awatara: ${stObj.name}!` }]);
-    }
+    speakSequence([{ lang: "pl", text: `Super! Dodano naklejkę obok awatara: ${stObj.name}!` }]);
+  }
+}
+
+function hasSavedFavoriteOutfit(p) {
+  const fav = p && p.favoriteOutfit;
+  return Boolean(fav && (fav.head || fav.torso || fav.legs || fav.pet || fav.sticker));
+}
+
+function saveFavoriteAvatarOutfit() {
+  const profKey = getActiveProfileKey();
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  const av = p.avatar || {};
+  if (!av.head && !av.torso && !av.legs && !av.pet && !av.sticker) {
+    playEffect("wrong");
+    speakSequence([{ lang: "pl", text: "Najpierw ubierz swojego bohatera lub wybierz zwierzaka, a potem kliknij Zapisz ulubiony!" }]);
+    return;
+  }
+  p.favoriteOutfit = {
+    head: av.head || "",
+    torso: av.torso || "",
+    legs: av.legs || "",
+    pet: av.pet || "",
+    sticker: av.sticker || ""
+  };
+  state.stats[profKey] = p;
+  playEffect("success");
+  saveCloudData();
+  updateAvatarPreviewWithCalibrator();
+  speakSequence([{ lang: "pl", text: "Zapisano Twój ulubiony strój! Teraz jednym kliknięciem zawsze do niego wrócisz!" }]);
+}
+
+function equipFavoriteAvatarOutfit() {
+  const profKey = getActiveProfileKey();
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  if (!hasSavedFavoriteOutfit(p)) {
+    playEffect("wrong");
+    speakSequence([{ lang: "pl", text: "Nie masz jeszcze zapisanego ulubionego stroju! Ubierz bohatera tak, jak lubisz najbardziej, i kliknij Zapisz ulubiony!" }]);
+    return;
+  }
+  const fav = p.favoriteOutfit;
+  const ownedOutfits = new Set(p.unlockedItems || []);
+  const ownedPets = new Set(p.memoryAnimals || []);
+  const ownedStickers = new Set(state.stats.stickers || []);
+
+  p.avatar = {
+    head: fav.head && ownedOutfits.has(fav.head) ? fav.head : "",
+    torso: fav.torso && ownedOutfits.has(fav.torso) ? fav.torso : "",
+    legs: fav.legs && ownedOutfits.has(fav.legs) ? fav.legs : "",
+    pet: fav.pet && ownedPets.has(fav.pet) ? fav.pet : "",
+    sticker: fav.sticker && ownedStickers.has(fav.sticker) ? fav.sticker : ""
+  };
+  state.stats[profKey] = p;
+  playEffect("fanfare");
+  saveCloudData();
+  updateAvatarPreviewWithCalibrator();
+  renderAvatarItems();
+  if (typeof updateHeaderUI === "function") updateHeaderUI();
+  speakSequence([{ lang: "pl", text: "Super! Założono Twój ulubiony strój!" }]);
 }
 
 function setWardrobeButtonHighlight(btnId, active) {
@@ -466,7 +526,7 @@ function runChestShopNewPlaceTour() {
     speakSequence([
       {
         lang: "pl",
-        text: `Cześć ${kidName}! Witaj w Sklepiku ze Skrzyniami! Klikasz u góry złoty przycisk Sklepik i masz wszystko od razu przed sobą!`,
+        text: `Cześć ${kidName}! Witaj w Sklepiku ze Skrzyniami! Klikasz u góry złoty przycisk Skrzynki i masz wszystko od razu przed sobą!`,
         onStart: () => setShopStarsHighlight(true),
         onEnd: () => setShopStarsHighlight(false)
       },
@@ -585,6 +645,10 @@ function handleOutfitImgError(imgEl, primarySrc, fallbackSrc) {
 
   imgEl.style.display = "none";
 }
+/* ============================================================================
+   PLIK: js/05-rewards-wardrobe.js (CZĘŚĆ 2/2)
+   ZWIERZAKI, NAKLEJKI, ODZNAKI (Z BOSSAMI I BAŁWANKIEM), SKLEPIK I GARDEROBA
+   ============================================================================ */
 
 const COMPANION_PETS = [
   { id: "p_dog", pl: "Piesek", en: "Dog", icon: "🐶" },
@@ -1137,6 +1201,25 @@ function getAllAchievements() {
     });
   });
   [
+    { key: "soloDragonsDefeated", idPref: "solo_dragon", icon: "🐉", name: "Pogromca Smoka Solo", desc: n => `Pokonaj Smoka Solo ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "coopDragonsDefeated", idPref: "coop_dragon", icon: "🛡️", name: "Drużyna Smoka",       desc: n => `Pokonaj Groźnego Smoka we dwóch ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "robotsDefeated",      idPref: "robot_boss",  icon: "🤖", name: "Łowca Robotów",       desc: n => `Pokonaj Potężnego Robota ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "snowmenBuilt",        idPref: "snowman",     icon: "⛄", name: "Mistrz Bałwanków",    desc: n => `Ulep i ubierz bałwanka ${plCount(n, "raz", "razy", "razy")}!` }
+  ].forEach(cfg => {
+    [1, 3, 7, 15].forEach(n => {
+      const tier = n === 1 ? 1 : n === 3 ? 2 : n === 7 ? 3 : 4;
+      list.push({
+        id: `${cfg.idPref}_${n}`, cat: "special", tier, icon: cfg.icon,
+        name: `${cfg.name} (${n}x)`,
+        desc: cfg.desc(n),
+        targetVal: n,
+        currentVal: p => Math.min(p[cfg.key] || 0, n),
+        check: p => (p[cfg.key] || 0) >= n,
+        progress: p => `${Math.min(p[cfg.key] || 0, n)}/${n}`
+      });
+    });
+  });
+  [
     { k: "stars", n: "Arcymistrz Gwiazdek", d: "Zbierz wszystkie odznaki za Gwiazdki!" },
     { k: "streak", n: "Arcymistrz Systematyczności", d: "Zbierz wszystkie odznaki za dni z rzędu!" },
     { k: "lessons", n: "Arcymistrz Lekcji", d: "Zbierz wszystkie odznaki za powtórki lekcji!" },
@@ -1420,7 +1503,6 @@ function renderBadges() {
   const filtered = state.selectedBadgeCat === "all" ? allAch : allAch.filter(a => a.cat === state.selectedBadgeCat);
   const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
 
-  // Starszy widok dla chłopców przed zatwierdzeniem V16.0 przez Tatę
   if (!v16On) {
     grid.innerHTML = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">${filtered.map(a => {
       const owns = p.badges.includes(a.id);
@@ -1430,7 +1512,6 @@ function renderBadges() {
     return;
   }
 
-  // NOWY WIDOK V16.0: bez zdobytych — na górze zaczęte (z paskiem postępu), niżej czekające
   const totalEarnedAll = allAch.filter(a => p.badges.includes(a.id)).length;
   const remaining = filtered
     .filter(a => !p.badges.includes(a.id))
@@ -1525,6 +1606,8 @@ function updateAvatarPreviewWithCalibrator() {
   const box = document.getElementById("avatarPreviewBox");
   if (!box || !state.profile) return;
   const profKey = getActiveProfileKey();
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  const hasFav = hasSavedFavoriteOutfit(p);
   const cal = getAvatarCalibration(), activeKey = window._calibActiveType || "shirt", cfg = cal[activeKey];
   const ownedSets = getAvailableCompleteSets(profKey);
   const isTataProfile = state.profile === "tata";
@@ -1539,6 +1622,15 @@ function updateAvatarPreviewWithCalibrator() {
         </button>
         <button id="avatarFullSetBtn" onclick="equipNextCompleteOutfitSet()" class="kid-card py-2.5 px-2 rounded-2xl bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white font-extrabold text-xs border-2 border-purple-700 shadow-md flex items-center justify-center gap-1">
           <span>⚡</span> Cały zestaw (${ownedSets.length})
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 w-full mt-2">
+        <button id="avatarSaveFavBtn" onclick="saveFavoriteAvatarOutfit()" class="kid-card py-2 px-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-[11px] border-2 border-amber-400 shadow-sm flex items-center justify-center gap-1">
+          <span>⭐</span> Zapisz ulubiony
+        </button>
+        <button id="avatarEquipFavBtn" onclick="equipFavoriteAvatarOutfit()" class="kid-card py-2 px-2 rounded-2xl ${hasFav ? 'bg-gradient-to-r from-pink-500 to-rose-500 hover:opacity-95 text-white border-rose-700 shadow-md' : 'bg-slate-100 text-slate-500 border-slate-300'} font-extrabold text-[11px] border-2 flex items-center justify-center gap-1">
+          <span>💖</span> Załóż ulubiony
         </button>
       </div>
 
@@ -1617,7 +1709,7 @@ function renderAvatarItems() {
     { id: "gold", label: `👑 Złota (${countOwned(all131.filter(i => i.tier === "gold"))}/${all131.filter(i => i.tier === "gold").length})` }
   ];
 
-  // SEKCJA V16.0: NAKLEJKA NA KOSZULKĘ (1 NAKLEJKA Z KLASERA)
+  // SEKCJA V16.0: NAKLEJKA OBOK AWATARA (1 NAKLEJKA Z KLASERA)
   const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
   let stickerOnClothesHtml = "";
   if (v16On) {
@@ -1633,7 +1725,7 @@ function renderAvatarItems() {
           <span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-white text-pink-800 border border-pink-300">W klaserze: ${ownedStickers.length}/100</span>
         </div>
         ${ownedStickers.length === 0
-          ? `<div class="text-[11px] font-bold text-slate-500 bg-white/80 p-2.5 rounded-xl border border-pink-200">Otwieraj skrzynie, aby zdobyć naklejki — potem przykleisz ulubioną na koszulkę bohatera!</div>`
+          ? `<div class="text-[11px] font-bold text-slate-500 bg-white/80 p-2.5 rounded-xl border border-pink-200">Otwieraj skrzynie, aby zdobyć naklejki — potem ustawisz ulubioną po lewej stronie obok bohatera!</div>`
           : `<div class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
                <button type="button" onclick="equipAvatarSticker('')" class="kid-card px-2.5 py-1.5 rounded-xl border-2 text-xs font-extrabold ${!currentStickerId ? 'border-emerald-500 bg-emerald-50 text-emerald-900' : 'border-slate-200 bg-white text-slate-600'}">❌ Bez naklejki</button>
                ${ownedStickers.map(st => {

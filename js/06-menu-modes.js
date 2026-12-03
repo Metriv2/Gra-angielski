@@ -516,56 +516,60 @@ function spinFortuneWheel() {
 function updateHeaderUI() {
   syncVersionLabelsInDom();
   const badge = document.getElementById("activeProfileBadge");
+  const avatarBtn = document.getElementById("navAvatarBtn");
   const stBadge = document.getElementById("stickerCountBadge");
   const bdTop = document.getElementById("badgeCountTop");
-  const shopBtn = document.getElementById("navShopBtn");
-  const shopStars = document.getElementById("navShopStarsCount");
   if (stBadge) stBadge.textContent = (state.stats.stickers || []).length;
   const activeProf = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   if (bdTop && state.stats[activeProf]) bdTop.textContent = (state.stats[activeProf].badges || []).length;
-  if (shopStars && state.stats[activeProf]) shopStars.textContent = state.stats[activeProf].stars || 0;
-  const isCoopOrDuelNow = state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode;
-  if (shopBtn) {
-    shopBtn.classList.toggle("hidden", !state.profile || isCoopOrDuelNow);
-  }
   if (typeof updateWhatsNewButtonGlow === "function") updateWhatsNewButtonGlow();
   if (!badge || !state.profile) return;
 
-  if (!isCoopOrDuelNow) {
-    badge.onclick = () => { if (typeof openChestShopModal === "function") openChestShopModal(); };
-    badge.title = "Kliknij, aby otworzyć Sklepik ze Skrzyniami i sprawdzić swoje gwiazdki!";
-  } else {
-    badge.onclick = null;
-    badge.title = "Tryb Braci";
-  }
-
+  const isCoopOrDuelNow = state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode;
   const sandboxTag = isTataSandboxBrothersMode() && isCoopOrDuelNow
     ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">🧪 TEST TATY</span> `
     : "";
   const fmtDays = (n) => typeof plCount === "function" ? plCount(n || 0, "dzień", "dni", "dni") : `${n || 0} dni`;
 
-  if (state.isRobotBossMode) {
-    badge.innerHTML = `${sandboxTag}🤖⚡ POTĘŻNY ROBOT (20 HP)`;
-  } else if (state.isSoloDragonMode) {
-    const heroName = PROFILE_META[activeProf] ? PROFILE_META[activeProf].name : "BOHATER";
-    badge.innerHTML = `${renderBoyAvatarSvg(activeProf, 26)} 🐉 SMOK SOLO • ${heroName}`;
-  } else if (state.isCoopDragonMode) {
-    badge.innerHTML = `${sandboxTag}🐉 WSPÓLNA WALKA ZE SMOKIEM`;
-  } else if (state.profile === "duel") {
-    badge.innerHTML = `${sandboxTag}⚔️ POJEDYNEK BRACI (12 PYTAŃ)`;
-  } else if (state.profile === "igor") {
-    const age = getPlayerAge("igor");
-    const bday = isPlayerBirthdayToday("igor") ? " 🎂" : "";
-    badge.innerHTML = `${renderBoyAvatarSvg('igor', 26)} 👦 IGOR (${age} l.)${bday} • ⭐ ${state.stats.igor.stars} | 🏆 ${state.stats.igor.cups} | 🔥 ${fmtDays(state.stats.igor.streakDays)}`;
-  } else if (state.profile === "hubert") {
-    const age = getPlayerAge("hubert");
-    const bday = isPlayerBirthdayToday("hubert") ? " 🎂" : "";
-    badge.innerHTML = `${renderBoyAvatarSvg('hubert', 26)} 🧑 HUBERT (${age} l.)${bday} • ⭐ ${state.stats.hubert.stars} | 🏆 ${state.stats.hubert.cups} | 🔥 ${fmtDays(state.stats.hubert.streakDays)}`;
-  } else if (state.profile === "tata") {
-    const age = getPlayerAge("tata");
-    const bday = isPlayerBirthdayToday("tata") ? " 🎂" : "";
-    const simTag = state.tataPreviewAsIgor ? "👦 Widok: IGOR (4 l.)" : "🧑 Widok: HUBERT (6 l.)";
-    badge.innerHTML = `${renderBoyAvatarSvg('tata', 26)} 👨‍💻 TATA (${age} l.)${bday} • ⭐ ${state.stats.tata.stars} | 🏆 ${state.stats.tata.cups} | <span class="px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-extrabold">${simTag}</span>`;
+  if (isCoopOrDuelNow) {
+    badge.onclick = null;
+    badge.title = "Tryb Braci";
+    if (state.isRobotBossMode) badge.innerHTML = `${sandboxTag}🤖⚡ POTĘŻNY ROBOT (20 HP)`;
+    else if (state.isCoopDragonMode) badge.innerHTML = `${sandboxTag}🐉 WSPÓLNA WALKA ZE SMOKIEM`;
+    else badge.innerHTML = `${sandboxTag}⚔️ POJEDYNEK BRACI (12 PYTAŃ)`;
+    if (avatarBtn) avatarBtn.classList.add("hidden");
+    return;
+  }
+
+  // 1. Górny przycisk (#activeProfileBadge) -> Skrzynki (Sklepik)
+  const stars = (state.stats[activeProf] && state.stats[activeProf].stars) || 0;
+  const canBuyPill = stars >= 50
+    ? `<span class="px-2 py-0.5 rounded-lg bg-emerald-600 text-white text-[10px] font-extrabold">Kup!</span>`
+    : "";
+  badge.onclick = () => { if (typeof openChestShopModal === "function") openChestShopModal(); };
+  badge.title = "Kliknij, aby otworzyć Sklepik ze Skrzyniami!";
+  badge.innerHTML = `<span>🎁🛒</span> <span>Skrzynki</span> <span class="px-2 py-0.5 rounded-lg bg-white border border-amber-300 text-amber-950 font-extrabold">⭐ ${stars}</span> ${canBuyPill}`;
+
+  // 2. Przycisk Awatar (#navAvatarBtn) -> miniaturka + imię + statystyki
+  if (avatarBtn) {
+    avatarBtn.classList.remove("hidden");
+    if (state.isSoloDragonMode) {
+      const heroName = PROFILE_META[activeProf] ? PROFILE_META[activeProf].name : "BOHATER";
+      avatarBtn.innerHTML = `${renderBoyAvatarSvg(activeProf, 26)} <span>🐉 SMOK SOLO • ${heroName}</span>`;
+    } else if (state.profile === "igor") {
+      const age = getPlayerAge("igor");
+      const bday = isPlayerBirthdayToday("igor") ? " 🎂" : "";
+      avatarBtn.innerHTML = `${renderBoyAvatarSvg('igor', 26)} <span>Awatar: 👦 IGOR (${age} l.)${bday} • 🏆 ${state.stats.igor.cups} | 🔥 ${fmtDays(state.stats.igor.streakDays)}</span>`;
+    } else if (state.profile === "hubert") {
+      const age = getPlayerAge("hubert");
+      const bday = isPlayerBirthdayToday("hubert") ? " 🎂" : "";
+      avatarBtn.innerHTML = `${renderBoyAvatarSvg('hubert', 26)} <span>Awatar: 🧑 HUBERT (${age} l.)${bday} • 🏆 ${state.stats.hubert.cups} | 🔥 ${fmtDays(state.stats.hubert.streakDays)}</span>`;
+    } else if (state.profile === "tata") {
+      const age = getPlayerAge("tata");
+      const bday = isPlayerBirthdayToday("tata") ? " 🎂" : "";
+      const simTag = state.tataPreviewAsIgor ? "👦 Widok: IGOR (4 l.)" : "🧑 Widok: HUBERT (6 l.)";
+      avatarBtn.innerHTML = `${renderBoyAvatarSvg('tata', 26)} <span>Awatar: 👨‍💻 TATA (${age} l.)${bday} • 🏆 ${state.stats.tata.cups}</span> <span class="px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[10px] font-extrabold">${simTag}</span>`;
+    }
   }
 }
 

@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/03-state-cloud.js
-   STAN GRY (V16.0), ZATWIERDZANIE V16, SMOK SOLO, POTĘŻNY ROBOT, NAKLEJKA NA UBRANIU
+   STAN GRY (V16.0), ZATWIERDZANIE V16, SMOK SOLO, POTĘŻNY ROBOT, ULUBIONY STRÓJ
    ============================================================================ */
 
 const PROFILE_META = {
@@ -435,9 +435,11 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
 function createDefaultPlayerStats() {
   return {
     stars: 0, cups: 0, perfectRounds: 0, examsDone: 0, duelsWon: 0, streakDays: 0, lastPlayDate: "", micCount: 0,
+    soloDragonsDefeated: 0, coopDragonsDefeated: 0, robotsDefeated: 0, snowmenBuilt: 0,
     lastBirthdayRewardYear: 0, lastWheelSpinDate: "", lastSnowmanChestDate: "", nakedStartMigrated: true, seenVersion: "",
     wardrobeUpdatedAt: 0, pendingChestsUpdatedAt: 0,
     badges: [], avatar: { head: "", torso: "", legs: "", pet: "", sticker: "" },
+    favoriteOutfit: { head: "", torso: "", legs: "", pet: "", sticker: "" },
     unlockedItems: [], memoryAnimals: [], hardWords: [],
     pendingChests: [],
     dragonChestDaily: { date: "", count: 0 },
@@ -489,6 +491,7 @@ function ensurePlayerStructure(p) {
     ? p.memoryAnimals.map(id => String(id).replace(/^mem_/, "p_")).filter(Boolean)
     : [];
   const rawAvatar = p.avatar || def.avatar;
+  const rawFav = (p.favoriteOutfit && typeof p.favoriteOutfit === "object") ? p.favoriteOutfit : def.favoriteOutfit;
   const normalizedHardWords = Array.isArray(p.hardWords)
     ? p.hardWords.map(w => normalizeCustomIconForWord({ ...w }, true))
     : [];
@@ -496,6 +499,10 @@ function ensurePlayerStructure(p) {
   return {
     ...def, ...p, lessonCounts: p.lessonCounts || {},
     activityLog: (p.activityLog && typeof p.activityLog === "object") ? p.activityLog : {},
+    soloDragonsDefeated: Number(p.soloDragonsDefeated) || 0,
+    coopDragonsDefeated: Number(p.coopDragonsDefeated) || 0,
+    robotsDefeated: Number(p.robotsDefeated) || 0,
+    snowmenBuilt: Number(p.snowmenBuilt) || 0,
     lastBirthdayRewardYear: p.lastBirthdayRewardYear || 0,
     lastWheelSpinDate: p.lastWheelSpinDate || "",
     lastSnowmanChestDate: p.lastSnowmanChestDate || (p.equipped && p.equipped.lastSnowmanChestDate) || "",
@@ -521,6 +528,13 @@ function ensurePlayerStructure(p) {
       legs: rawAvatar.legs ? resolveOutfitPath(rawAvatar.legs) : "",
       pet: rawAvatar.pet ? String(rawAvatar.pet).replace(/^mem_/, "p_") : "",
       sticker: rawAvatar.sticker ? String(rawAvatar.sticker) : ""
+    },
+    favoriteOutfit: {
+      head: rawFav.head ? resolveOutfitPath(rawFav.head) : "",
+      torso: rawFav.torso ? resolveOutfitPath(rawFav.torso) : "",
+      legs: rawFav.legs ? resolveOutfitPath(rawFav.legs) : "",
+      pet: rawFav.pet ? String(rawFav.pet).replace(/^mem_/, "p_") : "",
+      sticker: rawFav.sticker ? String(rawFav.sticker) : ""
     },
     equipped: { ...def.equipped, ...(p.equipped || {}) }
   };
@@ -642,6 +656,10 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
     duelsWon: Math.max(loc.duelsWon || 0, cld.duelsWon || 0),
     streakDays: Math.max(loc.streakDays || 0, cld.streakDays || 0),
     micCount: Math.max(loc.micCount || 0, cld.micCount || 0),
+    soloDragonsDefeated: Math.max(loc.soloDragonsDefeated || 0, cld.soloDragonsDefeated || 0),
+    coopDragonsDefeated: Math.max(loc.coopDragonsDefeated || 0, cld.coopDragonsDefeated || 0),
+    robotsDefeated: Math.max(loc.robotsDefeated || 0, cld.robotsDefeated || 0),
+    snowmenBuilt: Math.max(loc.snowmenBuilt || 0, cld.snowmenBuilt || 0),
     lastPlayDate: (cld.lastPlayDate || "") >= (loc.lastPlayDate || "") ? cld.lastPlayDate : loc.lastPlayDate,
     lastWheelSpinDate: (cld.lastWheelSpinDate || "") >= (loc.lastWheelSpinDate || "") ? cld.lastWheelSpinDate : loc.lastWheelSpinDate,
     lastSnowmanChestDate: (cld.lastSnowmanChestDate || "") >= (loc.lastSnowmanChestDate || "") ? cld.lastSnowmanChestDate : loc.lastSnowmanChestDate,
@@ -669,6 +687,9 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
       pet: cld.avatar.pet || loc.avatar.pet || "",
       sticker: cld.avatar.sticker !== undefined ? (cld.avatar.sticker || loc.avatar.sticker || "") : (loc.avatar.sticker || "")
     },
+    favoriteOutfit: (cld.favoriteOutfit && (cld.favoriteOutfit.head || cld.favoriteOutfit.torso || cld.favoriteOutfit.legs || cld.favoriteOutfit.pet || cld.favoriteOutfit.sticker))
+      ? cld.favoriteOutfit
+      : (loc.favoriteOutfit || { head: "", torso: "", legs: "", pet: "", sticker: "" }),
     equipped: { ...(loc.equipped || {}), ...(cld.equipped || {}) }
   };
 }
@@ -680,7 +701,7 @@ var state = {
   roundIndex: 0, roundQuestions: [], roundResults: [], currentQuestionMistakes: 0,
   roundScore: 0, roundMistakes: 0, answeredCurrent: false, flashcardIndex: 0, shopCart: [], riddleHintShown: false,
   roundCombo: 0, roundBonusStars: 0, isRematchPhase: false, rematchQueue: [], inputLockedUntil: 0,
-  robotMistakes: [],
+  robotMistakes: [], battleMistakes: [],
   letterBuilt: "", letterPool: [],
   duelScores: { igor: 0, hubert: 0 }, duelTurn: "igor", duelReadyWaiting: false,
   dragonBattle: { dragonHp: 10, maxDragonHp: 10, teamHp: 4, maxTeamHp: 4, statusText: "", animClass: "" },

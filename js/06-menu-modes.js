@@ -515,6 +515,16 @@ function spinFortuneWheel() {
 
 function updateHeaderUI() {
   syncVersionLabelsInDom();
+  const topH = document.getElementById("topHeader");
+  if (topH) {
+    if (!state.profile) {
+      topH.classList.add("hidden");
+      topH.style.display = "none";
+      return;
+    }
+    topH.classList.remove("hidden");
+    topH.style.display = "";
+  }
   const badge = document.getElementById("activeProfileBadge");
   const avatarBtn = document.getElementById("navAvatarBtn");
   const stBadge = document.getElementById("stickerCountBadge");
@@ -523,7 +533,7 @@ function updateHeaderUI() {
   const activeProf = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
   if (bdTop && state.stats[activeProf]) bdTop.textContent = (state.stats[activeProf].badges || []).length;
   if (typeof updateWhatsNewButtonGlow === "function") updateWhatsNewButtonGlow();
-  if (!badge || !state.profile) return;
+  if (!badge) return;
 
   const isCoopOrDuelNow = state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode;
   const sandboxTag = isTataSandboxBrothersMode() && isCoopOrDuelNow

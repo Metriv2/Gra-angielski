@@ -623,16 +623,17 @@ function renderBoyAvatarSvg(playerKey, size = 80) {
   else if (headType === "openHelmet") baseClip = "inset(15% 0% 0% 0%)";
   else if (headType === "cap" || headType === "goldCap") baseClip = "inset(12% 0% 0% 0%)";
 
-  let stickerHtml = "";
+ let stickerHtml = "";
   const v16StickersOk = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
   if (v16StickersOk && avatar.sticker && size >= 42 && typeof STICKER_POOL !== "undefined") {
     const stObj = STICKER_POOL.find(s => s.id === avatar.sticker);
     if (stObj) {
-      const boxPx = Math.max(16, Math.round(size * 0.21));
-      const fontPx = Math.max(11, Math.round(size * 0.145));
+      const boxPx = Math.max(20, Math.round(size * 0.28));
+      const fontPx = Math.max(13, Math.round(size * 0.18));
+      const sideOffsetPx = Math.max(8, Math.round(size * 0.18));
       stickerHtml = `
-        <div class="absolute left-1/2 -translate-x-1/2 -translate-y-1/2 z-[35] rounded-full flex items-center justify-center shadow-md"
-             style="top: 43%; width: ${boxPx}px; height: ${boxPx}px; background: rgba(255,255,255,0.93); border: 1.5px solid #f472b6; font-size: ${fontPx}px; line-height: 1;"
+        <div class="absolute z-50 rounded-full flex items-center justify-center shadow-md float-anim"
+             style="top: 18%; left: -${sideOffsetPx}px; width: ${boxPx}px; height: ${boxPx}px; background: rgba(255,255,255,0.96); border: 2px solid #f472b6; font-size: ${fontPx}px; line-height: 1;"
              title="Naklejka: ${stObj.name}">
           ${stObj.icon}
         </div>

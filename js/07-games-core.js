@@ -537,7 +537,7 @@ function playDragonAttackSequence(type, speechPayload) {
 }
 
 // ------------------------------------------------------------------------
-// PASEK GÓRNY GRY (KOMPAKTOWY PASEK HP DLA ROBOTA, KROPKI DLA LEKCJI)
+// PASEK GÓRNY GRY (KOMPAKTOWY PASEK HP DLA ROBOTA, KROPKI I POMINIĘTE DLA LEKCJI)
 // ------------------------------------------------------------------------
 function renderTopGameBar(lesson) {
   const totalQ = state.roundQuestions.length;
@@ -661,6 +661,7 @@ function renderTopGameBar(lesson) {
     let badgeTxt = `${i + 1}`; let bg = "bg-slate-200 text-slate-600 border-slate-300";
     if (i < state.roundIndex) {
       if (state.roundResults[i] === "correct") { bg = "bg-emerald-500 text-white border-emerald-600"; badgeTxt = "✓"; }
+      else if (state.roundResults[i] === "skipped") { bg = "bg-slate-400 text-white border-slate-500"; badgeTxt = "⏭"; }
       else { bg = "bg-amber-500 text-white border-amber-600"; badgeTxt = "✗"; }
     } else if (i === state.roundIndex) {
       bg = "bg-amber-400 text-amber-950 border-amber-600 ring-2 ring-amber-600 animate-pulse font-extrabold";
@@ -675,8 +676,9 @@ function renderTopGameBar(lesson) {
   const examBar = state.isExamMode ? `<div class="mb-2 p-2 rounded-2xl bg-orange-100 border-2 border-orange-400 text-orange-950 font-extrabold text-center text-xs shadow-sm uppercase">🎓 Wielki Sprawdzian (Pytanie ${state.roundIndex + 1}/15)</div>` : "";
   const hardBar = state.isHardWordsMode ? `<div class="mb-2 p-2 rounded-2xl bg-rose-100 border-2 border-rose-400 text-rose-950 font-extrabold text-center text-xs shadow-sm uppercase">🎯 Trening Trudnych Słówek • Za odpowiedź bez błędu: +2 ⭐!</div>` : "";
   const rematchBar = state.isRematchPhase ? `<div class="mb-2 p-2 rounded-2xl bg-indigo-100 border-2 border-indigo-400 text-indigo-950 font-extrabold text-center text-xs shadow-sm uppercase">🦉🎯 Szybka dogrywka! Poprawiamy pomylone słówka (${state.roundIndex + 1}/${totalQ})</div>` : "";
+  const skippedReplayBar = state.isSkippedReplayPhase ? `<div class="mb-2 p-2 rounded-2xl bg-amber-100 border-2 border-amber-400 text-amber-950 font-extrabold text-center text-xs shadow-sm uppercase">⏭️🔄 Powtarzamy pominięte pytania (${state.roundIndex + 1}/${totalQ}) — dokończ wszystkie, aby zaliczyć lekcję!</div>` : "";
 
-  const comboBadge = (state.roundCombo >= 2 && !isFlashcards && !state.isRematchPhase && state.profile !== "duel" && !isAnyBossBattleMode())
+  const comboBadge = (state.roundCombo >= 2 && !isFlashcards && !state.isRematchPhase && !state.isSkippedReplayPhase && state.profile !== "duel" && !isAnyBossBattleMode())
     ? `<span class="ml-2 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-orange-500 to-amber-500 text-white font-extrabold text-xs shadow animate-pulse">🔥 Seria x${state.roundCombo}</span>`
     : "";
 
@@ -701,7 +703,7 @@ function renderTopGameBar(lesson) {
     : (!isFlashcards ? `<div class="flex flex-wrap items-center justify-center gap-1.5 pt-2 border-t border-slate-100"><span class="text-[10px] font-bold text-slate-500 mr-2 uppercase">Postęp:</span>${dotsHtml}${comboBadge}</div>` : "");
 
   return `
-    ${bossHud} ${duelBar} ${examBar} ${hardBar} ${rematchBar}
+    ${bossHud} ${duelBar} ${examBar} ${hardBar} ${rematchBar} ${skippedReplayBar}
     <div class="bg-white/95 rounded-2xl p-3 mb-3 border-2 border-sky-200 flex flex-col gap-2 shadow-sm">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex flex-wrap gap-1.5 items-center">${subModesHtml}${tataSwitchBar}</div>
@@ -713,7 +715,7 @@ function renderTopGameBar(lesson) {
 }
 // ============================================================================
 // PLIK: js/07-games-core.js (CZĘŚĆ 2/2)
-// DOGRYWKA, ROUTER PYTAŃ, ZE SŁUCHU, LEKARZ, ZAGADKI, QUIZ I EKRANY KOŃCOWE
+// DOGRYWKA, POWTÓRKA POMINIĘTYCH PYTAŃ, ROUTER PYTAŃ, MINI-GRY I EKRANY KOŃCOWE
 // ============================================================================
 
 function renderRematchIntroScreen() {
@@ -759,6 +761,32 @@ function skipRematchToEnd() {
   renderEndRoundScreen();
 }
 
+function startSkippedQuestionsReplay() {
+  if (!Array.isArray(state.skippedQueue) || state.skippedQueue.length === 0) return renderEndRoundScreen();
+  if (!state._mainRoundSnapshot) {
+    state._mainRoundSnapshot = {
+      score: state.roundScore,
+      total: state.roundQuestions.length,
+      mistakes: state.roundMistakes
+    };
+  } else if (state.isSkippedReplayPhase) {
+    state._mainRoundSnapshot.score += state.roundScore;
+  }
+  const replayList = state.skippedQueue.map(item => Object.assign({}, item));
+  state.isSkippedReplayPhase = true;
+  state.isRematchPhase = false;
+  state._rematchQuestionsRef = null;
+  state.roundQuestions = replayList;
+  state.skippedQueue = [];
+  state.skippedCount = 0;
+  state.roundIndex = 0;
+  state.roundResults = [];
+  state.roundScore = 0;
+  state.roundMistakes = 0;
+  state.roundCombo = 0;
+  renderCurrentQuestion();
+}
+
 function renderCurrentQuestion() {
   clearAllDragonBattleTimers();
   cancelAllSpeechAndTimers();
@@ -767,8 +795,8 @@ function renderCurrentQuestion() {
   if (state.isRematchPhase && state._rematchQuestionsRef !== state.roundQuestions) {
     state.isRematchPhase = false; state._rematchQuestionsRef = null; state._mainRoundSnapshot = null;
   }
-  if (!state.isRematchPhase && state.roundIndex === 0 && state.roundResults.length === 0 && state.roundScore === 0 && state.roundMistakes === 0) {
-    state.roundCombo = 0; state.roundBonusStars = 0; state.rematchQueue = []; state._mainRoundSnapshot = null;
+  if (!state.isRematchPhase && !state.isSkippedReplayPhase && state.roundIndex === 0 && state.roundResults.length === 0 && state.roundScore === 0 && state.roundMistakes === 0) {
+    state.roundCombo = 0; state.roundBonusStars = 0; state.rematchQueue = []; state.skippedQueue = []; state.skippedCount = 0; state._mainRoundSnapshot = null;
   }
 
   state.answeredCurrent = false; state.currentQuestionMistakes = 0; state.riddleHintShown = false; state.riddleHintStep = 0;
@@ -776,7 +804,8 @@ function renderCurrentQuestion() {
   if (isAnyBossBattleMode() && (state.dragonBattle.dragonHp <= 0 || state.dragonBattle.teamHp <= 0)) return renderEndRoundScreen();
   if (state.profile === "duel" && state.duelBattle && (state.duelBattle.igorHp <= 0 || state.duelBattle.hubertHp <= 0)) return renderEndRoundScreen();
   if (state.roundIndex >= state.roundQuestions.length) {
-    if (!state.isRematchPhase && !state.isExamMode && !isAnyBossBattleMode() && state.profile !== "duel" && Array.isArray(state.rematchQueue) && state.rematchQueue.length > 0) {
+    const hasSkipped = Array.isArray(state.skippedQueue) && state.skippedQueue.length > 0;
+    if (!hasSkipped && !state.isRematchPhase && !state.isSkippedReplayPhase && !state.isExamMode && !isAnyBossBattleMode() && state.profile !== "duel" && Array.isArray(state.rematchQueue) && state.rematchQueue.length > 0) {
       return renderRematchIntroScreen();
     }
     return renderEndRoundScreen();
@@ -1405,7 +1434,9 @@ function checkUniversalAnswer(idx, isShopCart = false) {
       const comboInfo = awardCorrectAnswer();
       const mainMsg = state.isRematchPhase
         ? "Dogrywka zaliczona (+1 ⭐)!"
-        : (state.isHardWordsMode && state.currentQuestionMistakes === 0 ? "Opanowano trudne słówko (+2 ⭐)!" : "O to chodziło!");
+        : (state.isSkippedReplayPhase
+          ? "Pominięte pytanie zaliczone!"
+          : (state.isHardWordsMode && state.currentQuestionMistakes === 0 ? "Opanowano trudne słówko (+2 ⭐)!" : "O to chodziło!"));
       fb.innerHTML = `<span class="text-emerald-600 drop-shadow-sm">🌟 Brawo! ${mainMsg}${comboInfo && comboInfo.bonusText ? " " + comboInfo.bonusText : ""}</span>`;
       const speechSegs = [{ lang: "en", text: q.en }, { lang: "pl", text: `Brawo! To znaczy ${q.pl}!` }];
       if (comboInfo && comboInfo.bonusSpeech) speechSegs.push({ lang: "pl", text: comboInfo.bonusSpeech });
@@ -1466,7 +1497,7 @@ function awardCorrectAnswer() {
   const isCoopOrDuel = isCoopBrothersMode();
   const isStandardSolo = !isCoopOrDuel && !state.isSoloDragonMode;
   const isFirstTry = state.currentQuestionMistakes === 0;
-  const starBonus = (state.isHardWordsMode && isFirstTry && !state.isRematchPhase) ? 2 : 1;
+  const starBonus = (state.isHardWordsMode && isFirstTry && !state.isRematchPhase && !state.isSkippedReplayPhase) ? 2 : 1;
 
   if (isFirstTry) {
     state.roundResults.push("correct");
@@ -1478,7 +1509,7 @@ function awardCorrectAnswer() {
   }
 
   let comboBonus = 0; let bonusText = ""; let bonusSpeech = "";
-  if (isStandardSolo && !state.isRematchPhase) {
+  if (isStandardSolo && !state.isRematchPhase && !state.isSkippedReplayPhase) {
     if (isFirstTry) {
       state.roundCombo = (state.roundCombo || 0) + 1;
       if (state.roundCombo === 3) {
@@ -1535,9 +1566,24 @@ function advanceNextQuestion(forceSkip = false) {
   window._letterTargetWord = ""; window._letterRoundIdx = -1;
 
   if (!state.answeredCurrent) {
-    state.roundResults.push("wrong"); state.roundMistakes++; resetRoundCombo();
-    if (isAnyBossBattleMode()) state.dragonBattle.teamHp = Math.max(0, state.dragonBattle.teamHp - 1);
-    if (state.profile === "duel" && state.duelBattle) state.duelBattle[`${state.duelTurn}Hp`] = Math.max(0, state.duelBattle[`${state.duelTurn}Hp`] - 1);
+    const isSoloRound = !isAnyBossBattleMode() && state.profile !== "duel";
+    if (forceSkip && isSoloRound) {
+      state.roundResults.push("skipped");
+      state.roundMistakes++;
+      resetRoundCombo();
+      state.skippedCount = (state.skippedCount || 0) + 1;
+      if (!Array.isArray(state.skippedQueue)) state.skippedQueue = [];
+      const curQ = state.roundQuestions[state.roundIndex];
+      if (curQ) {
+        state.skippedQueue.push(Object.assign({}, curQ));
+      }
+    } else {
+      state.roundResults.push("wrong");
+      state.roundMistakes++;
+      resetRoundCombo();
+      if (isAnyBossBattleMode()) state.dragonBattle.teamHp = Math.max(0, state.dragonBattle.teamHp - 1);
+      if (state.profile === "duel" && state.duelBattle) state.duelBattle[`${state.duelTurn}Hp`] = Math.max(0, state.duelBattle[`${state.duelTurn}Hp`] - 1);
+    }
   }
   if (isAnyBossBattleMode() && (state.dragonBattle.dragonHp <= 0 || state.dragonBattle.teamHp <= 0)) return renderEndRoundScreen();
   if (state.profile === "duel" && state.duelBattle && (state.duelBattle.igorHp <= 0 || state.duelBattle.hubertHp <= 0)) return renderEndRoundScreen();
@@ -1551,6 +1597,7 @@ function advanceNextQuestion(forceSkip = false) {
 
 function playAgainCurrentLesson() {
   state.isRematchPhase = false; state._rematchQuestionsRef = null; state.rematchQueue = [];
+  state.isSkippedReplayPhase = false; state.skippedQueue = []; state.skippedCount = 0;
   state._mainRoundSnapshot = null; state.roundCombo = 0; state.roundBonusStars = 0;
   const lid = state.lastPlayedLessonId || state.currentLessonId;
   const sub = state.lastPlayedSubMode || state.currentSubMode;
@@ -1566,7 +1613,9 @@ function playAgainCurrentLesson() {
 }
 
 function startNextSequentialLesson() {
-  state.isRematchPhase = false; state._rematchQuestionsRef = null; state.rematchQueue = []; state._mainRoundSnapshot = null;
+  state.isRematchPhase = false; state._rematchQuestionsRef = null; state.rematchQueue = [];
+  state.isSkippedReplayPhase = false; state.skippedQueue = []; state.skippedCount = 0;
+  state._mainRoundSnapshot = null;
   const visible = state.lessons.filter(l => !l.testOnly || state.profile === "tata");
   const curId = state.lastPlayedLessonId || state.currentLessonId;
   const idx = visible.findIndex(l => l.id === curId);
@@ -1605,13 +1654,22 @@ function renderEndRoundScreen() {
   hideDragonFullscreenClash();
 
   const mainSnap = state._mainRoundSnapshot || null;
-  const finalScore = mainSnap ? mainSnap.score : state.roundScore;
+  const wasSkippedReplay = Boolean(state.isSkippedReplayPhase);
+  const finalScore = mainSnap ? (mainSnap.score + (wasSkippedReplay ? state.roundScore : 0)) : state.roundScore;
   const finalTotal = mainSnap ? mainSnap.total : state.roundQuestions.length;
   const finalMistakes = mainSnap ? mainSnap.mistakes : state.roundMistakes;
   const rematchDoneCount = (state.isRematchPhase && mainSnap) ? mainSnap.rematchCount : 0;
   const bonusStarsEarned = state.roundBonusStars || 0;
+  const remainingSkippedCount = Array.isArray(state.skippedQueue) ? state.skippedQueue.length : 0;
+  const hasSkippedQuestions = !isAnyBossBattleMode() && state.profile !== "duel" && remainingSkippedCount > 0;
 
-  state.isRematchPhase = false; state._rematchQuestionsRef = null; state.rematchQueue = []; state._mainRoundSnapshot = null;
+  state.isRematchPhase = false; state._rematchQuestionsRef = null; state.rematchQueue = [];
+  if (!hasSkippedQuestions) {
+    state.isSkippedReplayPhase = false;
+    state.skippedQueue = [];
+    state.skippedCount = 0;
+    state._mainRoundSnapshot = null;
+  }
 
   const finishedLessonId = state.currentLessonId || state.lastPlayedLessonId;
   if (finishedLessonId) state.lastPlayedLessonId = finishedLessonId;
@@ -1738,7 +1796,45 @@ function renderEndRoundScreen() {
     return;
   }
 
-  // 4. EKRAN KOŃCOWY: POJEDYNEK BRACI ORAZ STANDARDOWE LEKCJE / SPRAWDZIAN
+  // 4. EKRAN KOŃCOWY: GDY POMINIĘTO CHOĆBY 1 PYTANIE (BRAK ZALICZENIA I BRAK SKRZYNKI)
+  if (hasSkippedQuestions) {
+    playEffect("wrong");
+    const skippedLabel = typeof plCount === "function"
+      ? plCount(remainingSkippedCount, "pytanie", "pytania", "pytań")
+      : `${remainingSkippedCount} pytań`;
+
+    mc.innerHTML = `
+      <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 p-6 text-center max-w-xl mx-auto">
+        <div class="text-6xl mb-2 float-anim">⏭️🦉</div>
+        <h2 class="text-2xl md:text-3xl font-extrabold text-amber-950 mb-2">Lekcja jeszcze niezaliczona!</h2>
+        <p class="text-slate-700 font-bold text-sm md:text-base mb-3">
+          Pominięto <strong>${skippedLabel}</strong> (wynik: ${finalScore}/${finalTotal}).<br>
+          Ponieważ użyto przycisku <strong>„Pomiń”</strong>, lekcja nie została zaliczona i nie przyznano skrzynki.
+        </p>
+        <div class="mb-4 p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-xs md:text-sm font-extrabold text-amber-950">
+          💡 Powtórz teraz wszystkie pominięte pytania, aby zaliczyć lekcję i odblokować nagrody!
+        </div>
+        <div class="flex flex-col gap-2.5">
+          <button onclick="startSkippedQuestionsReplay()" class="kid-card w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-600 hover:to-teal-700 text-white font-extrabold shadow-lg text-base">
+            🔄 Powtórz pominięte pytania (${remainingSkippedCount}) i zalicz lekcję!
+          </button>
+          <button onclick="playAgainCurrentLesson()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold shadow text-sm">
+            🔁 Zacznij całą lekcję od nowa
+          </button>
+          <button onclick="showLessonMenu()" class="kid-card w-full py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">
+            🏠 Wróć do Lekcji
+          </button>
+        </div>
+      </div>
+    `;
+
+    speakSequence([
+      { lang: "pl", text: `Uwaga! Pominięto ${skippedLabel}, więc lekcja nie jest jeszcze zaliczona i nie ma skrzynki. Kliknij zielony przycisk, aby powtórzyć pominięte pytania i zaliczyć lekcję!` }
+    ]);
+    return;
+  }
+
+  // 5. EKRAN KOŃCOWY: POJEDYNEK BRACI ORAZ ZALICZONE LEKCJE / SPRAWDZIAN
   playEffect("fanfare");
   let duelChestBannerHtml = "";
   let duelWinner = "draw";
@@ -1808,6 +1904,9 @@ function renderEndRoundScreen() {
   const rematchSummaryHtml = rematchDoneCount > 0
     ? `<div class="mb-2 inline-block px-3.5 py-1.5 rounded-2xl bg-indigo-100 border-2 border-indigo-300 text-indigo-950 font-extrabold text-xs md:text-sm">🦉🎯 Dogrywka ukończona! Poprawiono ${rematchLabel}!</div>`
     : "";
+  const skippedDoneSummaryHtml = wasSkippedReplay
+    ? `<div class="mb-2 inline-block px-3.5 py-1.5 rounded-2xl bg-emerald-100 border-2 border-emerald-400 text-emerald-950 font-extrabold text-xs md:text-sm">✅ Uzupełniono wszystkie pominięte pytania — lekcja zaliczona!</div>`
+    : "";
 
   const duelInfo = state.profile === "duel"
     ? `<div class="my-3 p-4 rounded-2xl bg-purple-50 border-2 border-purple-300 font-extrabold text-lg">
@@ -1823,7 +1922,7 @@ function renderEndRoundScreen() {
        </div>`
     : (isMemory
         ? `<p class="text-slate-700 font-bold mb-4">Brawo! Znaleziono wszystkie pary (${state.memoryMatchedPairs}/${state.memoryMatchedPairs})! 🎉</p>`
-        : `<p class="text-slate-600 mb-3">Wynik: <strong>${finalScore}/${finalTotal}</strong> (Błędy: ${finalMistakes})</p><div class="flex flex-col items-center gap-1 mb-2">${comboSummaryHtml}${rematchSummaryHtml}</div>`);
+        : `<p class="text-slate-600 mb-3">Wynik: <strong>${finalScore}/${finalTotal}</strong> (Błędy: ${finalMistakes})</p><div class="flex flex-col items-center gap-1 mb-2">${comboSummaryHtml}${rematchSummaryHtml}${skippedDoneSummaryHtml}</div>`);
 
   const nextLessonBtnHtml = state.profile !== "duel" && !state.isExamMode
     ? `<button onclick="startNextSequentialLesson()" class="kid-card w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold shadow-lg text-base">⏭️ Następna lekcja</button>`

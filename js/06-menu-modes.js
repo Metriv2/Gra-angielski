@@ -771,6 +771,9 @@ function showLessonMenu() {
   state.currentLessonId = null;
   state.isExamMode = false;
   state.isHardWordsMode = false;
+  state.isSkippedReplayPhase = false;
+  state.skippedQueue = [];
+  state.skippedCount = 0;
   window._letterTargetWord = "";
   window._letterRoundIdx = -1;
   updateHeaderUI();
@@ -1080,6 +1083,7 @@ function startHardWordsTraining() {
   state.lastPlayedLessonId = "hard_words_training";
   state.currentSubMode = "listen_pick";
   state.isExamMode = false; state.isHardWordsMode = true;
+  state.isSkippedReplayPhase = false; state.skippedQueue = []; state.skippedCount = 0;
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0; state.roundResults = []; state.currentQuestionMistakes = 0;
   window._letterTargetWord = ""; window._letterRoundIdx = -1;
   const shuffled = shuffleArray(hardList);
@@ -1113,6 +1117,9 @@ function startSoloDragonBattle() {
   state.isCoopDragonMode = false;
   state.isRobotBossMode = false;
   state.isSoloDragonMode = true;
+  state.isSkippedReplayPhase = false;
+  state.skippedQueue = [];
+  state.skippedCount = 0;
   state.battleMistakes = [];
   state.robotMistakes = [];
   state.roundIndex = 0;
@@ -1189,6 +1196,9 @@ function startRobotBossBattle() {
   state.isCoopDragonMode = false;
   state.isSoloDragonMode = false;
   state.isRobotBossMode = true;
+  state.isSkippedReplayPhase = false;
+  state.skippedQueue = [];
+  state.skippedCount = 0;
   state.robotMistakes = [];
   state.battleMistakes = [];
   state.roundIndex = 0;
@@ -1272,6 +1282,7 @@ function startCoopDragonBattle() {
   state.isExamMode = false; state.isHardWordsMode = false;
   state.isSoloDragonMode = false; state.isRobotBossMode = false;
   state.isCoopDragonMode = true;
+  state.isSkippedReplayPhase = false; state.skippedQueue = []; state.skippedCount = 0;
   state.battleMistakes = []; state.robotMistakes = [];
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0; state.roundResults = []; state.currentQuestionMistakes = 0;
   state.duelTurn = "igor";
@@ -1326,6 +1337,7 @@ function startLesson(lessonId, subMode = null) {
   state.currentLessonId = lessonId;
   state.lastPlayedLessonId = lessonId;
   state.isExamMode = false; state.isHardWordsMode = false;
+  state.isSkippedReplayPhase = false; state.skippedQueue = []; state.skippedCount = 0;
   window._letterTargetWord = ""; window._letterRoundIdx = -1;
   state.letterBuilt = ""; state.letterPool = [];
 
@@ -1413,6 +1425,7 @@ function startDuelAllWords() {
   state.profile = "duel"; state.currentLessonId = "duel_all"; state.lastPlayedLessonId = "duel_all"; state.currentSubMode = "listen_pick";
   state.isExamMode = false; state.isHardWordsMode = false;
   state.isCoopDragonMode = false; state.isSoloDragonMode = false; state.isRobotBossMode = false;
+  state.isSkippedReplayPhase = false; state.skippedQueue = []; state.skippedCount = 0;
   state.battleMistakes = []; state.robotMistakes = [];
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0;
   state.roundResults = []; state.currentQuestionMistakes = 0; state.duelScores = { igor: 0, hubert: 0 };
@@ -1443,6 +1456,7 @@ function startGrandExam() {
   resetBrothersAndOverlayState(true);
   state.currentLessonId = "grand_exam"; state.lastPlayedLessonId = "grand_exam"; state.currentSubMode = "listen_pick";
   state.isExamMode = true; state.isHardWordsMode = false;
+  state.isSkippedReplayPhase = false; state.skippedQueue = []; state.skippedCount = 0;
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0; state.roundResults = []; state.currentQuestionMistakes = 0;
   window._letterTargetWord = ""; window._letterRoundIdx = -1;
 

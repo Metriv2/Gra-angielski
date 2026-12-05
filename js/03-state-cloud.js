@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/03-state-cloud.js
-   STAN GRY (V16.0), ZATWIERDZANIE V16, SMOK SOLO, POTĘŻNY ROBOT, ULUBIONY STRÓJ
+   STAN GRY (V16.0), ZATWIERDZANIE V16, SMOK SOLO, POTĘŻNY ROBOT, POMINIĘTE PYTANIA
    ============================================================================ */
 
 const PROFILE_META = {
@@ -701,6 +701,7 @@ var state = {
   roundIndex: 0, roundQuestions: [], roundResults: [], currentQuestionMistakes: 0,
   roundScore: 0, roundMistakes: 0, answeredCurrent: false, flashcardIndex: 0, shopCart: [], riddleHintShown: false,
   roundCombo: 0, roundBonusStars: 0, isRematchPhase: false, rematchQueue: [], inputLockedUntil: 0,
+  isSkippedReplayPhase: false, skippedQueue: [], skippedCount: 0,
   robotMistakes: [], battleMistakes: [],
   letterBuilt: "", letterPool: [],
   duelScores: { igor: 0, hubert: 0 }, duelTurn: "igor", duelReadyWaiting: false,

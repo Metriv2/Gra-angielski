@@ -1,7 +1,6 @@
 /* ============================================================================
-   PLIK: js/06-menu-modes.js
-   MENU DWUZAKŁADKOWE (LEKCJE / ARENA WALK), SMOK SOLO, POTĘŻNY ROBOT (20 HP),
-   KOMPAKTOWY NAGŁÓWEK W GRZE I KOŁO FORTUNY (V16.0)
+   PLIK: js/06-menu-modes.js (CZĘŚĆ 1/2)
+   KOLOROWE PRZEDMIOTY, PULOWANIE WG WIEKU DLA BRACI, ZADANIE DNIA I KOŁO FORTUNY
    ============================================================================ */
 
 const COLOR_MIX_COLORS = [
@@ -142,7 +141,7 @@ function isTataSandboxBrothersMode() {
 }
 
 function getVisibleLessonItems(items, applyAgeFilter = true, lessonIdOverride = null) {
-  if (state && state.lessons) {
+  if (state && state.lessons && typeof normalizePancakesIconsInLessons === "function") {
     normalizePancakesIconsInLessons(state.lessons);
   }
   if (!Array.isArray(items)) return [];
@@ -158,17 +157,37 @@ function getVisibleLessonItems(items, applyAgeFilter = true, lessonIdOverride = 
   return list;
 }
 
-function collectAllWordsForBrothersModes() {
-  let all = [];
+function collectBrothersPoolsByAge() {
+  if (state && state.lessons && typeof normalizePancakesIconsInLessons === "function") {
+    normalizePancakesIconsInLessons(state.lessons);
+  }
+  const igorPool = [];
+  const hubertPool = [];
   const isTataContext = isTataSandboxBrothersMode();
+  const eqList = Array.isArray(state.equalizedLessonsForIgor)
+    ? state.equalizedLessonsForIgor
+    : ((state.stats && Array.isArray(state.stats.equalizedLessonsForIgor)) ? state.stats.equalizedLessonsForIgor : []);
+
   state.lessons.filter(l => !l.testOnly || isTataContext).forEach(l => {
-    if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game") {
-      getVisibleLessonItems(l.items, false, l.id).forEach(it => {
-        if (it && it.en) all.push(it);
-      });
+    if (l.type === "prepositions" || l.type === "mic_only" || l.type === "memory_game") return;
+    const baseItems = (Array.isArray(l.items) ? l.items : []).filter(it => it && it.en && (isTataContext || !it.testOnly));
+    if (baseItems.length === 0) return;
+
+    baseItems.forEach(it => hubertPool.push(it));
+
+    if (eqList.includes(l.id)) {
+      baseItems.forEach(it => igorPool.push(it));
+    } else {
+      const age4Items = baseItems.filter(it => !Array.isArray(it.age) || it.age.includes(4));
+      (age4Items.length > 0 ? age4Items : baseItems).forEach(it => igorPool.push(it));
     }
   });
-  return all;
+
+  return { igorPool, hubertPool };
+}
+
+function collectAllWordsForBrothersModes() {
+  return collectBrothersPoolsByAge().hubertPool;
 }
 
 function collectWordsForActiveSinglePlayer() {
@@ -511,10 +530,11 @@ function spinFortuneWheel() {
     speakSequence([{ lang: "pl", text: `Hurra! Wylosowałeś ${prizeStars} złotych gwiazdek! Gwiazdki zostały dodane do Twojego konta!` }]);
   }, 4300);
 }
+/* ============================================================================
+   PLIK: js/06-menu-modes.js (CZĘŚĆ 2/2)
+   NAGŁÓWEK, EKRAN PROFILI, MENU ZAKŁADKOWE ORAZ STARTY LEKCJI I ARENY WALK
+   ============================================================================ */
 
-// ------------------------------------------------------------------------
-// GÓRNY PASEK (KOMPAKTOWY W TRAKCIE GRY; PEŁNY W MENU)
-// ------------------------------------------------------------------------
 function updateHeaderUI() {
   syncVersionLabelsInDom();
   const topH = document.getElementById("topHeader");
@@ -1190,12 +1210,19 @@ function startRobotBossBattle() {
     animClass: ""
   };
 
-  const all = collectAllWordsForBrothersModes();
-  const shuffled = shuffleArray(all);
+  const { igorPool, hubertPool } = collectBrothersPoolsByAge();
+  const shuffledIgor = shuffleArray(igorPool.length > 0 ? igorPool : hubertPool);
+  const shuffledHubert = shuffleArray(hubertPool);
   const totalPool = robotHp + teamHp + 10;
   const rawQuestions = [];
+  let igorIdx = 0;
+  let hubertIdx = 0;
+
   for (let i = 0; i < totalPool; i++) {
-    const item = Object.assign({}, shuffled[i % shuffled.length]);
+    const srcItem = (i % 2 === 0)
+      ? shuffledIgor[igorIdx++ % shuffledIgor.length]
+      : shuffledHubert[hubertIdx++ % shuffledHubert.length];
+    const item = Object.assign({}, srcItem);
     item._dragonMicQuestion = false;
     item._robotTranslateMic = false;
     item._dragonMicTries = 0;
@@ -1259,11 +1286,18 @@ function startCoopDragonBattle() {
     animClass: ""
   };
 
-  const all = collectAllWordsForBrothersModes();
-  const shuffled = shuffleArray(all);
+  const { igorPool, hubertPool } = collectBrothersPoolsByAge();
+  const shuffledIgor = shuffleArray(igorPool.length > 0 ? igorPool : hubertPool);
+  const shuffledHubert = shuffleArray(hubertPool);
   const rawQuestions = [];
+  let igorIdx = 0;
+  let hubertIdx = 0;
+
   for (let i = 0; i < 24; i++) {
-    const item = Object.assign({}, shuffled[i % shuffled.length]);
+    const srcItem = (i % 2 === 0)
+      ? shuffledIgor[igorIdx++ % shuffledIgor.length]
+      : shuffledHubert[hubertIdx++ % shuffledHubert.length];
+    const item = Object.assign({}, srcItem);
     item._dragonMicQuestion = false;
     item._dragonMicTries = 0;
     rawQuestions.push(item);
@@ -1386,10 +1420,19 @@ function startDuelAllWords() {
   initDuelBattleState();
   window._letterTargetWord = ""; window._letterRoundIdx = -1;
 
-  const all = collectAllWordsForBrothersModes();
-  const shuffled = shuffleArray(all);
+  const { igorPool, hubertPool } = collectBrothersPoolsByAge();
+  const shuffledIgor = shuffleArray(igorPool.length > 0 ? igorPool : hubertPool);
+  const shuffledHubert = shuffleArray(hubertPool);
   const rawQuestions = [];
-  for (let i = 0; i < 12; i++) rawQuestions.push(shuffled[i % shuffled.length]);
+  let igorIdx = 0;
+  let hubertIdx = 0;
+
+  for (let i = 0; i < 12; i++) {
+    const srcItem = (i % 2 === 0)
+      ? shuffledIgor[igorIdx++ % shuffledIgor.length]
+      : shuffledHubert[hubertIdx++ % shuffledHubert.length];
+    rawQuestions.push(Object.assign({}, srcItem));
+  }
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.35);
   updateHeaderUI();
   renderCurrentQuestion();

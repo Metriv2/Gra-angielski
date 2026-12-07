@@ -3,7 +3,7 @@
    CENTRALNA KONFIGURACJA WERSJI (16.0), ODMIANA POLSKA ORAZ GRAFIKI SVG
    ============================================================================ */
 
-const CURRENT_GAME_VERSION = "16.0";
+const CURRENT_GAME_VERSION = "16.1";
 
 const APP_CONFIG = {
   version: CURRENT_GAME_VERSION,

@@ -1,13 +1,22 @@
 /* ============================================================================
-   PLIK: js/08-pancakes-minigames.js
-   KUCHNIA PANKEJKÓW (BLOKADA MIX 3x), MIKROFON (DZIECIĘCA WYMOWA + FIX GŁOŚNIKA),
-   LITERKI, MEMORY, PRZYIMKI I FISZKI (V16.0)
+   PLIK: js/08-pancakes-minigames.js (CZĘŚĆ 1/2)
+   ROZPOZNAWANIE DZIECIĘCEJ WYMOWY ORAZ KUCHNIA PANKEJKÓW (5 ETAPÓW)
    ============================================================================ */
 
 const _origRenderTopGameBarV14 = typeof renderTopGameBar === "function" ? renderTopGameBar : null;
 
 renderTopGameBar = function(lesson) {
   const inBossBattle = typeof isAnyBossBattleMode === "function" ? isAnyBossBattleMode() : Boolean(state.isCoopDragonMode);
+  if (!state.isExamMode && !state.isHardWordsMode && !inBossBattle && lesson && lesson.type === "vocab_and_shop" && state.profile !== "duel") {
+    const baseBar = _origRenderTopGameBarV14 ? _origRenderTopGameBarV14(lesson) : "";
+    const isSeller = state.currentSubMode === "shop_seller_game";
+    const sellerBtn = `<button id="subModeBtn_shop_seller_game" onclick="startLesson('${lesson.id}','shop_seller_game')" class="px-2.5 py-1 rounded-xl font-bold text-xs border-2 ${isSeller ? 'bg-emerald-600 text-white border-emerald-800' : 'bg-emerald-50 text-emerald-900 border-emerald-300'}">🧑‍💼 Sprzedawca</button>`;
+    return baseBar.replace(
+      /(<button id="subModeBtn_shop_cart_game"[\s\S]*?<\/button>)/,
+      `$1${sellerBtn}`
+    );
+  }
+
   if (!state.isExamMode && !state.isHardWordsMode && !inBossBattle && lesson && lesson.id === "pancakes_cooking" && state.profile !== "duel") {
     const totalQ = state.roundQuestions.length || 1;
     const isFlashcards = state.currentSubMode === "flashcards";
@@ -149,7 +158,16 @@ const SPEECH_HOMOPHONES_MAP = {
   "train": ["rain", "drain", "brain", "chain"],
   "sun": ["son", "some", "fun", "run"],
   "rain": ["train", "brain", "lane", "reign"],
-  "snow": ["no", "slow", "know", "show"]
+  "snow": ["no", "slow", "know", "show"],
+  "star": ["start", "store", "scar", "stir"],
+  "bell": ["ball", "bill", "tell", "well", "fell"],
+  "bauble": ["bubble", "bobble", "babel"],
+  "stocking": ["talking", "stopping", "shocking"],
+  "present": ["president", "pleasant", "presents"],
+  "christmas": ["christmass", "xmas"],
+  "christmas tree": ["christmas three", "christmas free"],
+  "gingerbread": ["ginger bread", "ginger red"],
+  "candy cane": ["candy can", "candy game", "candy rain"]
 };
 
 const SPEECH_STOP_WORDS = new Set(["a", "an", "the", "is", "it", "its", "in", "on", "at", "my", "me", "i", "am", "to"]);
@@ -201,7 +219,6 @@ function isSingleWordFuzzyMatch(heardWord, targetWord) {
   const aliases = SPEECH_HOMOPHONES_MAP[targetWord] || [];
   if (aliases.includes(heardWord)) return true;
 
-  // Zgodność edycyjna (także dla krótkich 3-literowych słów z tą samą pierwszą lub ostatnią literą)
   const dist = levenshteinDistance(heardWord, targetWord);
   if (targetWord.length === 3 && heardWord.length >= 2 && heardWord.length <= 4) {
     if (dist <= 1 && (heardWord[0] === targetWord[0] || heardWord[heardWord.length - 1] === targetWord[targetWord.length - 1])) {
@@ -214,7 +231,6 @@ function isSingleWordFuzzyMatch(heardWord, targetWord) {
     }
   }
 
-  // Szkielet fonetyczny (np. hat/hot/hut -> ht, cold/called -> klt, buttons/bottoms -> btns/btms)
   const hSkel = toPhoneticSkeleton(heardWord);
   const tSkel = toPhoneticSkeleton(targetWord);
   if (tSkel.length >= 2 && hSkel.length >= 2) {
@@ -235,7 +251,6 @@ function isSpeechMatchForWord(heardRaw, targetRaw) {
   if (!heard || !target) return false;
   if (heard.includes(target)) return true;
 
-  // Sprawdzenie mapy homofonów (zarówno dla czystego, jak i oryginalnego zapisu z apostrofem)
   const rawTargetKey = String(targetRaw || "").toLowerCase().replace(/[^a-z0-9'\s]/g, "").replace(/\s+/g, " ").trim();
   const aliasLists = [SPEECH_HOMOPHONES_MAP[target] || [], SPEECH_HOMOPHONES_MAP[rawTargetKey] || []];
   for (const list of aliasLists) {
@@ -249,7 +264,6 @@ function isSpeechMatchForWord(heardRaw, targetRaw) {
   const heardWords = heard.split(" ").filter(Boolean);
   const targetWords = target.split(" ").filter(Boolean);
 
-  // Zwroty wielowyrazowe (np. "It's cold", "Look at me", "Fire truck")
   if (targetWords.length > 1) {
     const contentTargets = targetWords.filter(w => w.length >= 3 && !SPEECH_STOP_WORDS.has(w));
     const checkTargets = contentTargets.length > 0 ? contentTargets : targetWords;
@@ -257,14 +271,12 @@ function isSpeechMatchForWord(heardRaw, targetRaw) {
     if (checkTargets.length === 1 && matchedCount >= 1) return true;
     if (checkTargets.length >= 2 && matchedCount >= Math.ceil(checkTargets.length * 0.5)) return true;
 
-    // Porównanie całej frazy bez spacji (np. "snowman" vs "snow man")
     const heardCompact = heard.replace(/\s+/g, "");
     const targetCompact = target.replace(/\s+/g, "");
     if (isSingleWordFuzzyMatch(heardCompact, targetCompact)) return true;
     return false;
   }
 
-  // Pojedyncze słowo: sprawdź każde usłyszane słowo oraz połączony ciąg
   for (const hw of heardWords) {
     if (isSingleWordFuzzyMatch(hw, target)) return true;
   }
@@ -334,6 +346,10 @@ function addPancakeToppingOnce(fruitId) {
   ps.selectedFruitForVoice = nextRemaining ? nextRemaining.id : "";
   return f;
 }
+/* ============================================================================
+   PLIK: js/08-pancakes-minigames.js (CZĘŚĆ 2/2)
+   ETAPY KUCHNII PANKEJKÓW, SPRZEDAWCA W SKLEPIE, LITERKI, MEMORY, WYMOWA I FISZKI
+   ============================================================================ */
 
 function renderPancakeCookingStage(lesson, skipIntroSpeech = false) {
   const activeLesson = lesson || state.lessons.find(l => l.id === "pancakes_cooking");
@@ -754,6 +770,109 @@ function servePancakesToPet() {
 }
 
 // ------------------------------------------------------------------------
+// NOWA MINI-GRA: 🧑‍💼 SPRZEDAWCA W SKLEPIE (SÓWKA KUPUJE, DZIECKO PODAJE Z PÓŁKI)
+// ------------------------------------------------------------------------
+function renderShopSellerGame(lesson) {
+  const products = getVisibleLessonItems(lesson.items, true, lesson.id).filter(i => i.isProduct);
+  let q = state.roundQuestions[state.roundIndex];
+  if (!q || !q.isProduct) {
+    q = products[state.roundIndex % Math.max(1, products.length)] || products[0];
+    state.roundQuestions[state.roundIndex] = q;
+  }
+
+  const desired = !isEffectiveIgorMode() ? 6 : 4;
+  const numChoices = Math.min(desired, Math.max(1, products.length));
+  const gridColsClass = numChoices === 4 ? "grid-cols-2 max-w-2xl mx-auto" : "grid-cols-2 sm:grid-cols-3";
+  const choices = shuffleArray([q, ...shuffleArray(products.filter(it => it.en !== q.en)).slice(0, numChoices - 1)]);
+  window._currentChoices = choices;
+
+  const soldIcons = (state.shopSoldItems && state.shopSoldItems.length > 0)
+    ? state.shopSoldItems.map(ic => `<span class="text-2xl pop-correct">${ic}</span>`).join(" ")
+    : `<span class="text-xs text-emerald-700">Sówka czeka przy ladzie na pierwszy zakup...</span>`;
+  const orderPhrase = state.roundIndex === 0
+    ? `Hello! Please give me ${q.en.toLowerCase()}!`
+    : `Please give me ${q.en.toLowerCase()}!`;
+  const safeOrderJs = orderPhrase.replace(/'/g, "\\'");
+
+  const mc = document.getElementById("mainContainer");
+  if (!mc) return;
+  mc.innerHTML = `
+    ${renderTopGameBar(lesson)}
+    <div class="bg-white rounded-3xl shadow-xl border-4 border-emerald-400 p-4 md:p-6 text-center">
+      <div class="flex flex-wrap items-center justify-between bg-emerald-50 p-3 rounded-2xl border-2 border-emerald-200 mb-3 gap-2">
+        <div class="flex items-center gap-2 font-extrabold text-emerald-950 text-sm"><span class="text-2xl">🛍️</span> Torba Sówki (${(state.shopSoldItems || []).length}):</div>
+        <div class="flex flex-wrap items-center gap-1.5 bg-white px-3 py-1 rounded-xl border border-emerald-300 min-h-[36px]">${soldIcons}</div>
+      </div>
+      <div class="flex items-center justify-between bg-amber-50 p-3.5 rounded-2xl border-2 border-amber-300 mb-3 gap-2">
+        <button onclick="speakSequence([{lang:'en',text:'${safeOrderJs}'}])" class="kid-card w-12 h-12 rounded-2xl bg-emerald-600 text-white text-2xl shadow flex items-center justify-center shrink-0">🔊</button>
+        <div class="flex-1 text-left px-2">
+          <div class="text-[11px] font-extrabold uppercase text-amber-800">🦉 Klient Sówka zamawia u Ciebie:</div>
+          <div class="text-lg md:text-2xl font-extrabold text-slate-900">"${orderPhrase}"</div>
+          <div class="text-xs font-bold text-slate-600">Zdejmij z półki właściwy produkt i podaj Sówce!</div>
+        </div>
+        <div class="text-4xl float-anim">🦉</div>
+      </div>
+      <div id="feedbackBanner" class="min-h-[34px] font-bold text-base mb-2 flex items-center justify-center"></div>
+      <div class="grid ${gridColsClass} gap-3.5">
+        ${choices.map((it, idx) => `
+          <div id="vCard_${idx}" onclick="checkShopSellerAnswer(${idx})" class="kid-card cursor-pointer rounded-3xl border-4 border-emerald-200 bg-emerald-50/30 hover:border-emerald-500 p-4 shadow flex flex-col items-center justify-between">
+            <div class="text-6xl md:text-7xl my-2 float-anim drop-shadow-sm">${it.icon || '🥐'}</div>
+            <div id="vLabel_${idx}" class="w-full py-2 px-2 rounded-xl bg-white border border-emerald-300 font-bold text-emerald-950 text-sm shadow-sm uppercase">🤝 Podaj Sówce</div>
+          </div>
+        `).join("")}
+      </div>
+    </div>
+  `;
+  if (typeof lockQuestionInputBriefly === "function") lockQuestionInputBriefly(650);
+  speakSequence([
+    { lang: "pl", text: state.roundIndex === 0 ? "Jesteś sprzedawcą w sklepie! Sówka mówi:" : "Sówka prosi o kolejny produkt:" },
+    { lang: "en", text: orderPhrase }
+  ]);
+}
+
+function checkShopSellerAnswer(idx) {
+  if (state.answeredCurrent) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
+  const q = state.roundQuestions[state.roundIndex];
+  const chosen = window._currentChoices[idx];
+  const card = document.getElementById(`vCard_${idx}`);
+  const lbl = document.getElementById(`vLabel_${idx}`);
+  const fb = document.getElementById("feedbackBanner");
+
+  if (chosen.en === q.en) {
+    state.answeredCurrent = true;
+    playEffect("success");
+    if (card) card.classList.add("pop-correct");
+    if (!Array.isArray(state.shopSoldItems)) state.shopSoldItems = [];
+    state.shopSoldItems.push(chosen.icon || "🥐");
+    if (lbl) lbl.textContent = `✅ ${chosen.pl}`;
+
+    const comboInfo = awardCorrectAnswer();
+    if (fb) fb.innerHTML = `<span class="text-emerald-600 font-extrabold">🦉😊 Sówka mówi: „Thank you!” Podano: ${chosen.pl} (${chosen.en})!${comboInfo && comboInfo.bonusText ? " " + comboInfo.bonusText : ""}</span>`;
+    const isLast = (state.roundIndex + 1) >= state.roundQuestions.length;
+    const speechSegs = [
+      { lang: "en", text: isLast ? "Thank you! Goodbye!" : "Thank you!" },
+      { lang: "pl", text: `Świetnie! Podano ${chosen.pl.toLowerCase()}!` }
+    ];
+    if (comboInfo && comboInfo.bonusSpeech) speechSegs.push({ lang: "pl", text: comboInfo.bonusSpeech });
+    speakSequence(speechSegs, () => advanceNextQuestion());
+  } else {
+    state.roundMistakes++; state.currentQuestionMistakes++;
+    if (typeof resetRoundCombo === "function") resetRoundCombo();
+    if (typeof recordMistakeForRematch === "function") recordMistakeForRematch(q);
+    playEffect("wrong");
+    if (card) card.classList.add("shake-wrong");
+    recordHardWordForActivePlayer(q);
+    if (lbl) lbl.textContent = `❌ ${chosen.pl}`;
+    if (fb) fb.innerHTML = `<span class="text-rose-600">❌ To jest ${chosen.pl} (${chosen.en}), a Sówka prosiła o „${q.en}”!</span>`;
+    speakSequence([
+      { lang: "pl", text: `Oj nie, to jest ${chosen.pl}. Sówka prosiła o:` },
+      { lang: "en", text: q.en }
+    ]);
+  }
+}
+
+// ------------------------------------------------------------------------
 // UKŁADANKA LITERKOWA (4 LITERKI DO WYBORU DLA IGORA)
 // ------------------------------------------------------------------------
 function renderLettersGame(lesson) {
@@ -773,7 +892,7 @@ function renderLettersGame(lesson) {
     ? `<div class="flex flex-wrap justify-center gap-1.5 my-3"><div class="w-12 h-14 md:w-14 md:h-16 rounded-2xl border-4 ${state.letterBuilt ? 'border-emerald-500 bg-emerald-50' : 'border-purple-500 bg-purple-50'} flex items-center justify-center text-2xl md:text-3xl font-extrabold shadow">${state.letterBuilt ? `<span class="text-emerald-700">${state.letterBuilt}</span>` : `<span class="text-purple-600 animate-pulse">?</span>`}</div>${rawWord.slice(1).split("").map(ch => `<div class="w-12 h-14 md:w-14 md:h-16 rounded-2xl border-2 ${state.letterBuilt ? 'border-emerald-400 bg-emerald-50 text-emerald-700' : 'border-slate-300 bg-slate-100 text-slate-700'} flex items-center justify-center text-2xl md:text-3xl font-extrabold">${ch}</div>`).join("")}</div>`
     : `<div class="flex flex-wrap justify-center gap-1.5 my-3">${rawWord.split("").map((ch, idx) => ch === " " ? `<div class="w-6 h-14"></div>` : `<div class="w-11 h-14 md:w-13 md:h-16 rounded-2xl border-4 ${idx < state.letterBuilt.length ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : idx === state.letterBuilt.length ? 'border-purple-500 bg-purple-50 text-purple-400 animate-pulse' : 'border-slate-300 bg-slate-50 text-slate-300'} flex items-center justify-center text-2xl md:text-3xl font-extrabold shadow-sm">${idx < state.letterBuilt.length ? rawWord[idx] : '_'}</div>`).join("")}</div>`;
 
-  mc.innerHTML = `${renderTopGameBar(lesson)}<div class="bg-white rounded-3xl shadow-xl border-4 border-purple-400 p-4 md:p-6 text-center max-w-2xl mx-auto w-full"><div class="text-xs font-extrabold text-purple-700 uppercase mb-1">🧩 Układanka Literkowa (${isIgor ? 'Wskaż brakującą pierwszą literę (4 opcje)' : 'Posłuchaj i ułóż słowo'})</div><div class="flex items-center justify-center gap-4 my-2"><button onclick="speakSequence([{lang:'en',text:'${q.en.replace(/'/g,"\\'")}'}])" class="kid-card w-14 h-14 rounded-2xl bg-purple-600 text-white text-3xl shadow flex items-center justify-center">🔊</button><div class="text-6xl md:text-7xl float-anim drop-shadow-sm">${q.icon || '⭐'}</div><div class="text-left"><div class="text-xl md:text-2xl font-extrabold text-slate-800">${q.pl}</div><div class="text-xs font-bold text-purple-600">Kliknij 🔊, aby usłyszeć po angielsku</div></div></div>${slotsHtml}<div id="feedbackBanner" class="min-h-[30px] font-bold text-sm mb-2 flex items-center justify-center"></div><div class="flex flex-wrap justify-center gap-2.5 mt-2">${state.letterPool.map((tile, idx) => `<button id="letTile_${idx}" onclick="pickLetterTile(${idx})" ${tile.used ? 'disabled' : ''} class="kid-card w-14 h-14 md:w-16 md:h-16 rounded-2xl border-4 ${tile.used ? 'border-slate-200 bg-slate-100 text-slate-300 opacity-40 cursor-not-allowed' : 'border-purple-400 bg-white hover:bg-purple-50 text-purple-950 shadow-md'} font-extrabold text-2xl md:text-3xl">${tile.char}</button>`).join("")}</div></div>`;
+  mc.innerHTML = `${renderTopGameBar(lesson)}<div class="bg-white rounded-3xl shadow-xl border-4 border-purple-400 p-4 md:p-6 text-center max-w-2xl mx-auto w-full"><div class="text-xs font-extrabold text-purple-700 uppercase mb-1">🧩 Układanka Literkowa (${isIgor ? 'Wskaż brakującą pierwszą literę (4 opcje)' : 'Posłuchaj i ułóż słowo'})</div><div class="flex items-center justify-center gap-4 my-2"><button onclick="speakSequence([{lang:'en',text:'${q.en.replace(/'/g,"\\'")}'}])" class="kid-card w-14 h-14 rounded-2xl bg-purple-600 text-white text-3xl shadow flex items-center justify-center">🔊</button><div class="text-6xl md:text-7xl float-anim drop-shadow-sm flex justify-center">${q.icon || '⭐'}</div><div class="text-left"><div class="text-xl md:text-2xl font-extrabold text-slate-800">${q.pl}</div><div class="text-xs font-bold text-purple-600">Kliknij 🔊, aby usłyszeć po angielsku</div></div></div>${slotsHtml}<div id="feedbackBanner" class="min-h-[30px] font-bold text-sm mb-2 flex items-center justify-center"></div><div class="flex flex-wrap justify-center gap-2.5 mt-2">${state.letterPool.map((tile, idx) => `<button id="letTile_${idx}" onclick="pickLetterTile(${idx})" ${tile.used ? 'disabled' : ''} class="kid-card w-14 h-14 md:w-16 md:h-16 rounded-2xl border-4 ${tile.used ? 'border-slate-200 bg-slate-100 text-slate-300 opacity-40 cursor-not-allowed' : 'border-purple-400 bg-white hover:bg-purple-50 text-purple-950 shadow-md'} font-extrabold text-2xl md:text-3xl">${tile.char}</button>`).join("")}</div></div>`;
   if (state.letterBuilt.length === 0 && state.currentQuestionMistakes === 0) {
     if (typeof lockQuestionInputBriefly === "function") lockQuestionInputBriefly(650);
     speakSequence([{ lang: "pl", text: isIgor ? `Posłuchaj i wskaż pierwszą literę słowa:` : `Posłuchaj i ułóż z liter słowo:` }, { lang: "en", text: q.en }]);

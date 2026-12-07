@@ -1362,7 +1362,7 @@ function startLesson(lessonId, subMode = null) {
 
   state.currentSubMode = subMode;
   state.lastPlayedSubMode = subMode;
-  state.shopCart = []; state.riddleHintShown = false; state.riddleHintStep = 0;
+  state.shopCart = []; state.shopSoldItems = []; state.riddleHintShown = false; state.riddleHintStep = 0;
   state.roundIndex = 0; state.roundScore = 0; state.roundMistakes = 0; state.roundResults = []; state.currentQuestionMistakes = 0;
   state.duelScores = { igor: 0, hubert: 0 }; state.duelTurn = "igor"; state.duelReadyWaiting = state.profile === "duel";
   if (state.profile === "duel") initDuelBattleState();
@@ -1382,7 +1382,7 @@ function startLesson(lessonId, subMode = null) {
   const visibleItems = getVisibleLessonItems(lesson.items, true, lesson.id);
   let pool = visibleItems;
 
-  if (subMode === "shop_cart_game") pool = visibleItems.filter(i => i.isProduct);
+  if (subMode === "shop_cart_game" || subMode === "shop_seller_game") pool = visibleItems.filter(i => i.isProduct);
   else if (subMode === "shop_phrases_game") pool = visibleItems.filter(i => i.isPhrase);
   else if (subMode === "riddles_game" && typeof RIDDLES_POOL !== "undefined") pool = RIDDLES_POOL;
   else if (subMode === "letters_game") pool = visibleItems.filter(i => /^[a-zA-Z\s]+$/.test(i.en.trim()));
@@ -1400,7 +1400,7 @@ function startLesson(lessonId, subMode = null) {
       _audioOnlyQuestion: true,
       _audioDirection: directions[i]
     }));
-  } else if (subMode === "prep_explain" || subMode === "prep_choose_word" || subMode === "prep_choose_pic" || subMode === "letters_game" || subMode === "mic_game") {
+  } else if (subMode === "prep_explain" || subMode === "prep_choose_word" || subMode === "prep_choose_pic" || subMode === "letters_game" || subMode === "mic_game" || subMode === "shop_seller_game") {
     state.roundQuestions = rawQuestions;
   } else {
     if (subMode === "listen_pick" && state.profile !== "duel" && !lesson.audioQuizOnly && rawQuestions.length >= 5) {

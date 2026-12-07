@@ -1,7 +1,7 @@
 /* ============================================================================
    PLIK: js/11-christmas-game.js (CZĘŚĆ 1/2)
-   LEKCJA I MINI-GRA: "🎄 ŚWIĘTA I CHOINKA" (UBIERANIE CHOINKI, WYBÓR FOREMKI,
-   MALOWANIE PIERNIKA PALCEM, MLEKO DLA MIKOŁAJA I MARCHEWKA DLA RENIFERA)
+   LEKCJA I MINI-GRA: "🎄 ŚWIĘTA I CHOINKA" (DOWOLNE MIEJSCE NA GAŁĄZKACH DLA
+   BOMBKI, SKARPETY, DZWONKA I LASKI + PEŁNOEKRANOWE ŚCIEMNIENIE NOCNE)
    ============================================================================ */
 
 (function ensureChristmasGameStyles() {
@@ -19,16 +19,17 @@
       100% { transform: scale(1); opacity: 1; }
     }
     @keyframes xmasSleighFly {
-      0%   { transform: translateX(-110%) translateY(10px); opacity: 0; }
-      20%  { opacity: 1; }
-      80%  { opacity: 1; }
-      100% { transform: translateX(120%) translateY(-12px); opacity: 0; }
+      0%   { transform: translateX(-115%) translateY(14px) rotate(-3deg); opacity: 0; }
+      15%  { opacity: 1; }
+      50%  { transform: translateX(0%) translateY(-10px) rotate(1deg); opacity: 1; }
+      85%  { opacity: 1; }
+      100% { transform: translateX(115%) translateY(-22px) rotate(4deg); opacity: 0; }
     }
     .xmas-light-1 { animation: xmasTwinkle 1.1s ease-in-out infinite; }
     .xmas-light-2 { animation: xmasTwinkle 1.1s ease-in-out 0.36s infinite; }
     .xmas-light-3 { animation: xmasTwinkle 1.1s ease-in-out 0.72s infinite; }
     .xmas-pop     { animation: xmasPop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) forwards; }
-    .xmas-sleigh  { animation: xmasSleighFly 3.2s ease-in-out infinite; }
+    .xmas-sleigh  { animation: xmasSleighFly 5.4s ease-in-out infinite; }
   `;
   document.head.appendChild(style);
 })();
@@ -159,54 +160,62 @@ function writeChristmasChestEarnedDate(playerObj, profKey) {
 }
 
 // ------------------------------------------------------------------------
-// KONFIGURACJA OZDÓB CHOINKOWYCH, FOREMEK PIERNIKÓW I PISAKÓW
+// KONFIGURACJA OZDÓB CHOINKOWYCH (4 OZDÓBKI DOWOLNIE NA GAŁĄZKACH + GWIAZDA + PREZENT)
 // ------------------------------------------------------------------------
+const XMAS_BRANCH_SLOTS = [
+  { id: "b1", top: 39, left: 41, w: 22, h: 14, svgX: 94,  svgY: 118 },
+  { id: "b2", top: 39, left: 59, w: 22, h: 14, svgX: 146, svgY: 118 },
+  { id: "b3", top: 59, left: 36, w: 24, h: 15, svgX: 80,  svgY: 176 },
+  { id: "b4", top: 59, left: 64, w: 24, h: 15, svgX: 158, svgY: 176 }
+];
+
 const XMAS_TREE_ORNAMENTS = [
   {
     id: "bauble",
     en: "Bauble",
     pl: "Bombka",
     plAcc: "bombkę",
-    zoneLabelPl: "gałązkę choinki",
+    anyBranch: true,
+    zoneLabelPl: "dowolną gałązkę choinki",
     promptEn: "Put a bauble on the Christmas tree!",
-    icon: getCustomChristmasSvg("bauble", 48),
-    zone: { top: 44, left: 42, w: 26, h: 16 }
+    icon: getCustomChristmasSvg("bauble", 48)
   },
   {
     id: "bell",
     en: "Bell",
     pl: "Dzwonek",
     plAcc: "dzwonek",
-    zoneLabelPl: "gałązkę choinki",
+    anyBranch: true,
+    zoneLabelPl: "dowolną gałązkę choinki",
     promptEn: "Put a bell on the Christmas tree!",
-    icon: "🔔",
-    zone: { top: 44, left: 60, w: 26, h: 16 }
+    icon: "🔔"
   },
   {
     id: "candy_cane",
     en: "Candy cane",
     pl: "Laska cukrowa",
     plAcc: "laskę cukrową",
-    zoneLabelPl: "dolną gałązkę",
+    anyBranch: true,
+    zoneLabelPl: "dowolną gałązkę choinki",
     promptEn: "Put a candy cane on the Christmas tree!",
-    icon: getCustomChristmasSvg("candy_cane", 48),
-    zone: { top: 61, left: 38, w: 28, h: 17 }
+    icon: getCustomChristmasSvg("candy_cane", 48)
   },
   {
     id: "stocking",
     en: "Stocking",
     pl: "Skarpeta",
     plAcc: "skarpetę",
-    zoneLabelPl: "dolną gałązkę",
+    anyBranch: true,
+    zoneLabelPl: "dowolną gałązkę choinki",
     promptEn: "Put a stocking on the Christmas tree!",
-    icon: getCustomChristmasSvg("stocking", 48),
-    zone: { top: 61, left: 63, w: 28, h: 17 }
+    icon: getCustomChristmasSvg("stocking", 48)
   },
   {
     id: "star",
     en: "Star",
     pl: "Gwiazda",
     plAcc: "gwiazdę",
+    anyBranch: false,
     zoneLabelPl: "sam czubek choinki",
     promptEn: "Put a star on top of the Christmas tree!",
     icon: "⭐",
@@ -217,6 +226,7 @@ const XMAS_TREE_ORNAMENTS = [
     en: "Present",
     pl: "Prezent",
     plAcc: "prezent",
+    anyBranch: false,
     zoneLabelPl: "miejsce pod choinką",
     promptEn: "Put a present under the Christmas tree!",
     icon: "🎁",
@@ -240,6 +250,17 @@ const XMAS_ICING_PENS = [
   { id: "pink",   en: "Pink",   pl: "Różowy",   color: "#f472b6" }
 ];
 
+function hideXmasNightOverlay() {
+  const ov = document.getElementById("xmasNightOverlay");
+  if (ov) {
+    ov.classList.add("opacity-0", "pointer-events-none");
+    setTimeout(() => {
+      const el = document.getElementById("xmasNightOverlay");
+      if (el && el.classList.contains("opacity-0")) el.remove();
+    }, 650);
+  }
+}
+
 function stopXmasSpeechRec() {
   clearTimeout(window._xmasMicSafetyTimer);
   window._xmasMicSafetyTimer = null;
@@ -253,7 +274,10 @@ function stopXmasSpeechRec() {
 
 function clearXmasTimers() {
   clearTimeout(window._xmasStepGuardTimer);
+  clearTimeout(window._xmasSpeechDelayTimer);
   window._xmasStepGuardTimer = null;
+  window._xmasSpeechDelayTimer = null;
+  hideXmasNightOverlay();
 }
 
 // ------------------------------------------------------------------------
@@ -340,17 +364,17 @@ function startChristmasTreeGame() {
   state.isRobotBossMode = false;
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
-  // Igor i Hubert mają identyczną grę (wszystkie 6 ozdób, wszystkie foremki, cały poczęstunek)
   const regularIds = ["bauble", "bell", "candy_cane", "stocking", "present"];
   const stepOrder = [...shuffleArray(regularIds), "star"];
   const trayOrder = shuffleArray(XMAS_TREE_ORNAMENTS.map(o => o.id));
 
   state.xmasGame = {
-    stage: "tree_dress", // tree_dress -> gingerbread_cut -> gingerbread_draw -> santa_treat -> finale
+    stage: "tree_dress",
     order: stepOrder,
     trayOrder,
     stepIdx: 0,
     placed: [],
+    branchPlacements: {}, // { bauble: { slotId, x, y }, ... }
     holdingId: "",
     zoneMistakes: 0,
     lightsOn: false,
@@ -377,10 +401,47 @@ function getCurrentXmasOrnamentTarget() {
   return XMAS_TREE_ORNAMENTS.find(o => o.id === targetId) || null;
 }
 
+function buildSingleBranchOrnamentSvg(id, x, y) {
+  if (id === "bauble") {
+    return `
+      <g class="xmas-pop">
+        <circle cx="${x}" cy="${y}" r="11" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
+        <path d="M${x - 10} ${y - 2} Q${x} ${y + 4} ${x + 10} ${y - 2}" stroke="#facc15" stroke-width="2.2" fill="none"/>
+      </g>
+    `;
+  }
+  if (id === "bell") {
+    return `
+      <g class="xmas-pop">
+        <path d="M${x} ${y - 12} C${x - 7} ${y - 12} ${x - 10} ${y - 4} ${x - 11} ${y + 6} L${x + 11} ${y + 6} C${x + 10} ${y - 4} ${x + 7} ${y - 12} ${x} ${y - 12} Z" fill="#facc15" stroke="#a16207" stroke-width="2"/>
+        <circle cx="${x}" cy="${y + 8}" r="3" fill="#ca8a04"/>
+      </g>
+    `;
+  }
+  if (id === "candy_cane") {
+    return `
+      <g class="xmas-pop">
+        <path d="M${x - 4} ${y - 8} C${x - 4} ${y - 16} ${x + 7} ${y - 16} ${x + 7} ${y - 8} L${x + 7} ${y + 14}" stroke="#ffffff" stroke-width="6" stroke-linecap="round" fill="none"/>
+        <path d="M${x - 4} ${y - 8} C${x - 4} ${y - 16} ${x + 7} ${y - 16} ${x + 7} ${y - 8} L${x + 7} ${y + 14}" stroke="#ef4444" stroke-width="6" stroke-dasharray="4 4" stroke-linecap="round" fill="none"/>
+      </g>
+    `;
+  }
+  if (id === "stocking") {
+    return `
+      <g class="xmas-pop">
+        <path d="M${x - 4} ${y - 12} L${x + 8} ${y - 12} L${x + 8} ${y + 4} C${x + 8} ${y + 10} ${x + 2} ${y + 15} ${x - 6} ${y + 15} C${x - 11} ${y + 15} ${x - 13} ${y + 11} ${x - 11} ${y + 7} C${x - 9} ${y + 3} ${x - 6} ${y + 2} ${x - 4} ${y + 2} Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.8"/>
+        <rect x="${x - 6}" y="${y - 15}" width="16" height="6" rx="2" fill="#ffffff"/>
+      </g>
+    `;
+  }
+  return "";
+}
+
 function buildInteractiveChristmasTreeSvg(xg, extraPresent = false) {
   const placed = new Set(xg.placed || []);
   const lightsOn = Boolean(xg.lightsOn);
   const visited = Boolean(xg.santaVisited);
+  const branchPlacements = xg.branchPlacements || {};
 
   const lightsSvg = lightsOn ? `
     <g>
@@ -401,6 +462,14 @@ function buildInteractiveChristmasTreeSvg(xg, extraPresent = false) {
       <circle cx="176" cy="200" r="5.5" fill="#facc15" class="xmas-light-1"/>
     </g>
   ` : "";
+
+  const branchOrnamentsHtml = ["bauble", "bell", "candy_cane", "stocking"]
+    .filter(id => placed.has(id))
+    .map((id, idx) => {
+      const pos = branchPlacements[id] || { x: XMAS_BRANCH_SLOTS[idx].svgX, y: XMAS_BRANCH_SLOTS[idx].svgY };
+      return buildSingleBranchOrnamentSvg(id, Math.round(pos.x), Math.round(pos.y));
+    })
+    .join("");
 
   return `
     <svg viewBox="0 0 240 270" class="w-full h-full select-none">
@@ -427,43 +496,12 @@ function buildInteractiveChristmasTreeSvg(xg, extraPresent = false) {
       <polygon points="120,44 68,108 172,108" fill="#22c55e" stroke="#14532d" stroke-width="2.5" stroke-linejoin="round"/>
 
       ${lightsSvg}
+      ${branchOrnamentsHtml}
 
       <!-- Gwiazda na czubku -->
       ${placed.has("star") ? `
         <g class="xmas-pop">
           <polygon points="120,12 125,26 140,26 128,35 132,49 120,40 108,49 112,35 100,26 115,26" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
-        </g>
-      ` : ""}
-
-      <!-- Bombka -->
-      ${placed.has("bauble") ? `
-        <g class="xmas-pop">
-          <circle cx="94" cy="126" r="11" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
-          <path d="M84 124 Q94 130 104 124" stroke="#facc15" stroke-width="2.2" fill="none"/>
-        </g>
-      ` : ""}
-
-      <!-- Dzwonek -->
-      ${placed.has("bell") ? `
-        <g class="xmas-pop">
-          <path d="M146 114 C139 114 136 122 135 132 L157 132 C156 122 153 114 146 114 Z" fill="#facc15" stroke="#a16207" stroke-width="2"/>
-          <circle cx="146" cy="134" r="3" fill="#ca8a04"/>
-        </g>
-      ` : ""}
-
-      <!-- Laska cukrowa -->
-      ${placed.has("candy_cane") ? `
-        <g class="xmas-pop">
-          <path d="M78 172 C78 164 89 164 89 172 L89 194" stroke="#ffffff" stroke-width="6" stroke-linecap="round" fill="none"/>
-          <path d="M78 172 C78 164 89 164 89 172 L89 194" stroke="#ef4444" stroke-width="6" stroke-dasharray="4 4" stroke-linecap="round" fill="none"/>
-        </g>
-      ` : ""}
-
-      <!-- Skarpeta -->
-      ${placed.has("stocking") ? `
-        <g class="xmas-pop">
-          <path d="M150 166 L162 166 L162 182 C162 188 156 193 148 193 C143 193 141 189 143 185 C145 181 148 180 150 180 Z" fill="#dc2626" stroke="#7f1d1d" stroke-width="1.8"/>
-          <rect x="148" y="163" width="16" height="6" rx="2" fill="#ffffff"/>
         </g>
       ` : ""}
 
@@ -489,7 +527,8 @@ function buildInteractiveChristmasTreeSvg(xg, extraPresent = false) {
 }
 /* ============================================================================
    PLIK: js/11-christmas-game.js (CZĘŚĆ 2/2)
-   ETAPY CHOINKI, WYBÓR FOREMKI, MALOWANIE PIERNIKA PALCEM, MIKOŁAJ I FINAŁ
+   DOWOLNE ZAWIESZANIE OZDÓB NA GAŁĄZKACH, FOREMKI, MALOWANIE PIERNIKA PALCEM
+   ORAZ PEŁNOEKRANOWE ŚCIEMNIENIE NOCNE Z WIZYTĄ ŚWIĘTEGO MIKOŁAJA
    ============================================================================ */
 
 function getChristmasDailyChestBadgeHtml() {
@@ -511,7 +550,10 @@ function replayXmasPrompt() {
       return;
     }
     if (xg.holdingId === target.id) {
-      speakSequence([{ lang: "en", text: target.en }, { lang: "pl", text: `Masz już ${target.plAcc}! Kliknij na choince, gdzie to powiesić!` }]);
+      const placeHint = target.anyBranch
+        ? `Masz już ${target.plAcc}! Kliknij w dowolnym miejscu na choince, gdzie chcesz to powiesić!`
+        : `Masz już ${target.plAcc}! Kliknij ${target.zoneLabelPl}!`;
+      speakSequence([{ lang: "en", text: target.en }, { lang: "pl", text: placeHint }]);
     } else {
       speakSequence([{ lang: "en", text: target.promptEn }]);
     }
@@ -540,24 +582,37 @@ function renderChristmasGameStage(skipSpeech = false) {
       .filter(Boolean);
     const showHintGlow = isHoldingTarget && xg.zoneMistakes >= 1;
 
-    const zonesHtml = isHoldingTarget
-      ? xg.order.filter(id => !xg.placed.includes(id)).map(id => {
-          const cfg = XMAS_TREE_ORNAMENTS.find(o => o.id === id);
-          if (!cfg || !cfg.zone) return "";
-          const isTargetZone = cfg.id === target.id;
-          const cls = (showHintGlow && isTargetZone)
-            ? "border-amber-400 bg-amber-300/60 ring-4 ring-amber-400 animate-pulse"
-            : "border-yellow-300/90 bg-white/30 hover:bg-amber-200/50";
-          return `
-            <div onclick="placeItemOnXmasTreeZone('${cfg.id}')"
-                 class="absolute -translate-x-1/2 cursor-pointer rounded-xl border-2 border-dashed ${cls} flex items-center justify-center transition-colors z-40"
-                 style="top:${cfg.zone.top}%; left:${cfg.zone.left}%; width:${cfg.zone.w}%; height:${cfg.zone.h}%;"
-                 title="${cfg.zoneLabelPl}">
+    let zonesHtml = "";
+    if (isHoldingTarget) {
+      if (target.anyBranch) {
+        const usedSlotIds = new Set(
+          Object.values(xg.branchPlacements || {}).map(p => p && p.slotId).filter(Boolean)
+        );
+        zonesHtml = XMAS_BRANCH_SLOTS
+          .filter(slot => !usedSlotIds.has(slot.id))
+          .map(slot => `
+            <div onclick="event.stopPropagation(); placeItemOnXmasTreeZone('${slot.id}')"
+                 class="absolute -translate-x-1/2 cursor-pointer rounded-xl border-2 border-dashed border-yellow-300/90 bg-white/25 hover:bg-amber-200/50 flex items-center justify-center transition-colors z-40"
+                 style="top:${slot.top}%; left:${slot.left}%; width:${slot.w}%; height:${slot.h}%;"
+                 title="Powieś tutaj lub w dowolnym miejscu na choince">
               <span class="text-xs font-extrabold text-amber-950 bg-white/85 px-1.5 rounded-full shadow">➕</span>
             </div>
-          `;
-        }).join("")
-      : "";
+          `).join("");
+      } else {
+        const cfg = target;
+        const cls = showHintGlow
+          ? "border-amber-400 bg-amber-300/60 ring-4 ring-amber-400 animate-pulse"
+          : "border-yellow-300/90 bg-white/30 hover:bg-amber-200/50";
+        zonesHtml = `
+          <div onclick="event.stopPropagation(); placeItemOnXmasTreeZone('${cfg.id}')"
+               class="absolute -translate-x-1/2 cursor-pointer rounded-xl border-2 border-dashed ${cls} flex items-center justify-center transition-colors z-40"
+               style="top:${cfg.zone.top}%; left:${cfg.zone.left}%; width:${cfg.zone.w}%; height:${cfg.zone.h}%;"
+               title="${cfg.zoneLabelPl}">
+            <span class="text-xs font-extrabold text-amber-950 bg-white/85 px-1.5 rounded-full shadow">➕</span>
+          </div>
+        `;
+      }
+    }
 
     let rightPanelHtml = "";
     if (allPlaced) {
@@ -585,7 +640,11 @@ function renderChristmasGameStage(skipSpeech = false) {
           <div class="text-xs font-extrabold uppercase text-emerald-900">✋ Masz już w ręce:</div>
           <div class="text-5xl my-1 flex justify-center">${target.icon}</div>
           <div class="text-lg font-extrabold text-emerald-950">${target.en} (${target.pl})</div>
-          <p class="text-xs font-bold text-slate-600">Kliknij teraz ramkę <strong>➕</strong> we właściwym miejscu na choince!</p>
+          <p class="text-xs font-bold text-slate-600">
+            ${target.anyBranch
+              ? "Kliknij w dowolnym miejscu na gałązkach choinki (lub w ramkę <strong>➕</strong>), aby zawiesić ozdobę!"
+              : `Kliknij teraz ramkę <strong>➕</strong> (${target.zoneLabelPl})!`}
+          </p>
         </div>
       `;
     } else {
@@ -610,6 +669,14 @@ function renderChristmasGameStage(skipSpeech = false) {
       `;
     }
 
+    const instructionSubtitle = allPlaced
+      ? "Wszystkie ozdoby gotowe — zapal lampki!"
+      : (isHoldingTarget
+        ? (target.anyBranch
+          ? `✅ Trzymasz: ${target.pl}! Kliknij w dowolnym miejscu na choince!`
+          : `✅ Trzymasz: ${target.pl}! Kliknij ${target.zoneLabelPl}!`)
+        : "🎧 Posłuchaj po angielsku i wybierz ozdobę!");
+
     mc.innerHTML = `
       ${renderTopGameBar(activeLesson)}
       <div class="bg-white rounded-3xl shadow-xl border-4 border-red-400 p-4 md:p-5 text-center max-w-4xl mx-auto">
@@ -624,16 +691,14 @@ function renderChristmasGameStage(skipSpeech = false) {
           <button onclick="replayXmasPrompt()" class="kid-card w-12 h-12 rounded-2xl bg-red-600 text-white text-2xl shadow flex items-center justify-center shrink-0">🔊</button>
           <div class="flex-1 text-left px-2">
             <div class="text-base md:text-xl font-extrabold text-slate-900">"${allPlaced ? "Merry Christmas! Turn on the lights!" : target.promptEn}"</div>
-            <div class="text-xs font-bold ${isHoldingTarget ? 'text-emerald-700' : 'text-slate-600'}">
-              ${allPlaced ? "Wszystkie ozdoby gotowe — zapal lampki!" : (isHoldingTarget ? `✅ Trzymasz: ${target.pl}! Kliknij ramkę ➕ na choince!` : "🎧 Posłuchaj po angielsku i wybierz ozdobę!")}
-            </div>
+            <div class="text-xs font-bold ${isHoldingTarget ? 'text-emerald-700' : 'text-slate-600'}">${instructionSubtitle}</div>
           </div>
         </div>
 
         <div id="xmasFeedback" class="min-h-[28px] font-extrabold text-sm mb-2 flex items-center justify-center"></div>
 
         <div class="flex flex-col md:flex-row items-center justify-center gap-5">
-          <div id="xmasTreeBox" class="relative shrink-0 rounded-3xl border-4 ${isHoldingTarget ? 'border-emerald-400 ring-4 ring-emerald-200' : 'border-emerald-300'} shadow-inner overflow-hidden" style="width: 240px; height: 270px;">
+          <div id="xmasTreeBox" onclick="handleXmasTreeBoxClick(event)" class="relative shrink-0 rounded-3xl border-4 ${isHoldingTarget ? 'border-emerald-400 ring-4 ring-emerald-200 cursor-pointer' : 'border-emerald-300'} shadow-inner overflow-hidden" style="width: 240px; height: 270px;">
             ${buildInteractiveChristmasTreeSvg(xg, false)}
             ${zonesHtml}
           </div>
@@ -756,50 +821,42 @@ function renderChristmasGameStage(skipSpeech = false) {
           🎅🦌 Etap 4/4: Poczęstunek dla Mikołaja i Renifera!
         </div>
 
-        ${nightMode ? `
-          <div class="my-4 p-5 rounded-3xl bg-indigo-950/90 border-2 border-amber-400 space-y-3 overflow-hidden relative">
-            <div class="text-4xl xmas-sleigh">🎅🛷🦌✨</div>
-            <h3 class="text-2xl font-extrabold text-amber-300">"Ho, ho, ho! Thank you! Merry Christmas!"</h3>
-            <p class="text-xs md:text-sm font-bold text-indigo-100">Mikołaj wypił mleko, renifer schrupał marchewkę, a pod choinką pojawiły się prezenty!</p>
-          </div>
-        ` : `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 my-3 items-center">
-            <!-- Mikołaj + Mleko -->
-            <div class="p-3.5 rounded-2xl border-3 ${xg.milkServed ? 'border-emerald-400 bg-emerald-50' : 'border-red-300 bg-red-50/60'} flex flex-col items-center">
-              <div class="text-5xl mb-1">🎅</div>
-              <div class="font-extrabold text-sm text-slate-900">Santa (Mikołaj)</div>
-              <div class="text-[11px] font-bold text-slate-600 mb-2">"Please give me milk!"</div>
-              ${xg.milkServed
-                ? `<div class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">🥛 Milk podane! ✓</div>`
-                : `<button onclick="serveSantaMilkClick()" class="kid-card w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow">🥛 Podaj Milk</button>`}
-            </div>
-
-            <!-- Talerzyk z własnoręcznym piernikiem -->
-            <div class="p-3 rounded-2xl border-3 border-amber-300 bg-amber-50 flex flex-col items-center justify-center">
-              <div class="text-[11px] font-extrabold uppercase text-amber-900 mb-1">🍪 Twój piernik</div>
-              ${xg.cookieDataUrl
-                ? `<img src="${xg.cookieDataUrl}" class="w-28 h-28 object-contain drop-shadow-md" alt="Gingerbread" />`
-                : `<div class="text-6xl my-3">🍪</div>`}
-              <div class="text-[11px] font-bold text-amber-900 mt-1">Gingerbread</div>
-            </div>
-
-            <!-- Renifer + Marchewka -->
-            <div class="p-3.5 rounded-2xl border-3 ${xg.carrotServed ? 'border-emerald-400 bg-emerald-50' : 'border-amber-300 bg-amber-50/60'} flex flex-col items-center">
-              <div class="text-5xl mb-1">🦌</div>
-              <div class="font-extrabold text-sm text-slate-900">Reindeer (Renifer)</div>
-              <div class="text-[11px] font-bold text-slate-600 mb-2">"Please give me a carrot!"</div>
-              ${xg.carrotServed
-                ? `<div class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">🥕 Carrot podana! ✓</div>`
-                : `<button onclick="serveReindeerCarrotClick()" class="kid-card w-full py-2 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow">🥕 Podaj Carrot</button>`}
-            </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 my-3 items-center">
+          <!-- Mikołaj + Mleko -->
+          <div class="p-3.5 rounded-2xl border-3 ${xg.milkServed ? 'border-emerald-400 bg-emerald-50 text-slate-900' : 'border-red-300 bg-red-50/60 text-slate-900'} flex flex-col items-center">
+            <div class="text-5xl mb-1">🎅</div>
+            <div class="font-extrabold text-sm">Santa (Mikołaj)</div>
+            <div class="text-[11px] font-bold text-slate-600 mb-2">"Please give me milk!"</div>
+            ${xg.milkServed
+              ? `<div class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">🥛 Milk podane! ✓</div>`
+              : `<button onclick="serveSantaMilkClick()" class="kid-card w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow">🥛 Podaj Milk</button>`}
           </div>
 
-          ${bothReady ? `
-            <button onclick="triggerSantaMagicalNight()" class="kid-card mt-2 w-full max-w-md py-3.5 px-5 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-amber-500 hover:brightness-105 text-white font-extrabold text-base shadow-xl">
-              🌙✨ Idziemy spać! ("Good night, Santa!")
-            </button>
-          ` : `<p class="text-xs font-bold text-slate-500 mt-2">Naszykuj mleko dla Mikołaja i marchewkę dla Renifera!</p>`}
-        `}
+          <!-- Talerzyk z własnoręcznym piernikiem -->
+          <div class="p-3 rounded-2xl border-3 border-amber-300 bg-amber-50 text-slate-900 flex flex-col items-center justify-center">
+            <div class="text-[11px] font-extrabold uppercase text-amber-900 mb-1">🍪 Twój piernik</div>
+            ${xg.cookieDataUrl
+              ? `<img src="${xg.cookieDataUrl}" class="w-28 h-28 object-contain drop-shadow-md" alt="Gingerbread" />`
+              : `<div class="text-6xl my-3">🍪</div>`}
+            <div class="text-[11px] font-bold text-amber-900 mt-1">Gingerbread</div>
+          </div>
+
+          <!-- Renifer + Marchewka -->
+          <div class="p-3.5 rounded-2xl border-3 ${xg.carrotServed ? 'border-emerald-400 bg-emerald-50 text-slate-900' : 'border-amber-300 bg-amber-50/60 text-slate-900'} flex flex-col items-center">
+            <div class="text-5xl mb-1">🦌</div>
+            <div class="font-extrabold text-sm">Reindeer (Renifer)</div>
+            <div class="text-[11px] font-bold text-slate-600 mb-2">"Please give me a carrot!"</div>
+            ${xg.carrotServed
+              ? `<div class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">🥕 Carrot podana! ✓</div>`
+              : `<button onclick="serveReindeerCarrotClick()" class="kid-card w-full py-2 px-3 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-extrabold text-xs shadow">🥕 Podaj Carrot</button>`}
+          </div>
+        </div>
+
+        ${bothReady ? `
+          <button onclick="triggerSantaMagicalNight()" class="kid-card mt-2 w-full max-w-md py-3.5 px-5 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-amber-500 hover:brightness-105 text-white font-extrabold text-base shadow-xl">
+            🌙✨ Idziemy spać! ("Good night, Santa!")
+          </button>
+        ` : `<p class="text-xs font-bold text-slate-500 mt-2">Naszykuj mleko dla Mikołaja i marchewkę dla Renifera!</p>`}
       </div>
     `;
 
@@ -862,7 +919,7 @@ function renderChristmasGameStage(skipSpeech = false) {
 }
 
 // ------------------------------------------------------------------------
-// AKCJE ETAPU 1: CHOINKA
+// AKCJE ETAPU 1: CHOINKA (DOWOLNE MIEJSCE NA GAŁĄZKACH DLA 4 OZDÓBEK)
 // ------------------------------------------------------------------------
 function pickXmasTrayItem(itemId) {
   stopXmasSpeechRec();
@@ -879,10 +936,15 @@ function pickXmasTrayItem(itemId) {
     playEffect("success");
     renderChristmasGameStage(true);
     const fbAfter = document.getElementById("xmasFeedback");
-    if (fbAfter) fbAfter.innerHTML = `<span class="text-emerald-600">✅ Super! ${target.en} to ${target.pl}! Kliknij ramkę ➕ na choince!</span>`;
+    const placeText = target.anyBranch
+      ? `✅ Super! ${target.en} to ${target.pl}! Kliknij w dowolnym miejscu na choince!`
+      : `✅ Super! ${target.en} to ${target.pl}! Kliknij ramkę ➕ (${target.zoneLabelPl})!`;
+    if (fbAfter) fbAfter.innerHTML = `<span class="text-emerald-600">${placeText}</span>`;
     speakSequence([
       { lang: "en", text: target.en },
-      { lang: "pl", text: `Super! To ${target.pl}! Teraz kliknij na choince, gdzie powiesić ${target.plAcc}!` }
+      { lang: "pl", text: target.anyBranch
+        ? `Super! To ${target.pl}! Teraz kliknij w dowolnym miejscu na choince, gdzie chcesz to powiesić!`
+        : `Super! To ${target.pl}! Teraz kliknij na choince, gdzie dać ${target.plAcc}!` }
     ]);
   } else {
     playEffect("wrong");
@@ -970,35 +1032,80 @@ function voicePickXmasOrnament() {
   }, 160);
 }
 
+function finalizeSingleOrnamentPlacement(xg, target) {
+  xg._transitioning = true;
+  xg.placed.push(target.id);
+  xg.holdingId = "";
+  xg.zoneMistakes = 0;
+  playEffect("success");
+  renderChristmasGameStage(true);
+
+  let moved = false;
+  const goNext = () => {
+    if (moved || state.xmasGame !== xg) return;
+    moved = true;
+    clearXmasTimers();
+    xg._transitioning = false;
+    xg.stepIdx++;
+    renderChristmasGameStage(false);
+  };
+
+  speakSequence([
+    { lang: "en", text: target.en },
+    { lang: "pl", text: `Świetnie! ${target.pl} już wisi na choince!` }
+  ], goNext);
+  window._xmasStepGuardTimer = setTimeout(goNext, state.turtleMode ? 14000 : 11000);
+}
+
+function handleXmasTreeBoxClick(e) {
+  stopXmasSpeechRec();
+  const xg = state.xmasGame;
+  const target = getCurrentXmasOrnamentTarget();
+  if (!xg || !target || xg._transitioning || xg.holdingId !== target.id) return;
+
+  const box = document.getElementById("xmasTreeBox");
+  if (!box) return;
+  const rect = box.getBoundingClientRect();
+  const svgX = ((e.clientX - rect.left) / rect.width) * 240;
+  const svgY = ((e.clientY - rect.top) / rect.height) * 270;
+
+  if (target.anyBranch) {
+    if (svgY >= 56 && svgY <= 214) {
+      const progress = (svgY - 44) / (218 - 44);
+      const maxHalfW = 14 + progress * 70;
+      if (Math.abs(svgX - 120) <= maxHalfW) {
+        if (!xg.branchPlacements) xg.branchPlacements = {};
+        xg.branchPlacements[target.id] = { slotId: "", x: svgX, y: svgY };
+        finalizeSingleOrnamentPlacement(xg, target);
+        return;
+      }
+    }
+    playEffect("wrong");
+    box.classList.add("shake-wrong");
+    setTimeout(() => box.classList.remove("shake-wrong"), 500);
+    const fb = document.getElementById("xmasFeedback");
+    if (fb) fb.innerHTML = `<span class="text-rose-600">❌ Kliknij na zielone gałązki choinki, aby zawiesić ${target.plAcc}!</span>`;
+  } else {
+    placeItemOnXmasTreeZone("__wrong__");
+  }
+}
+
 function placeItemOnXmasTreeZone(zoneId) {
   stopXmasSpeechRec();
   const xg = state.xmasGame;
   const target = getCurrentXmasOrnamentTarget();
   if (!xg || !target || xg._transitioning || xg.holdingId !== target.id) return;
 
+  if (target.anyBranch) {
+    const slot = XMAS_BRANCH_SLOTS.find(s => s.id === zoneId) || XMAS_BRANCH_SLOTS[0];
+    if (!xg.branchPlacements) xg.branchPlacements = {};
+    xg.branchPlacements[target.id] = { slotId: slot.id, x: slot.svgX, y: slot.svgY };
+    finalizeSingleOrnamentPlacement(xg, target);
+    return;
+  }
+
   if (zoneId === target.id) {
-    xg._transitioning = true;
-    xg.placed.push(target.id);
-    xg.holdingId = "";
-    xg.zoneMistakes = 0;
-    playEffect("success");
-    renderChristmasGameStage(true);
-
-    let moved = false;
-    const goNext = () => {
-      if (moved || state.xmasGame !== xg) return;
-      moved = true;
-      clearXmasTimers();
-      xg._transitioning = false;
-      xg.stepIdx++;
-      renderChristmasGameStage(false);
-    };
-
-    speakSequence([
-      { lang: "en", text: target.en },
-      { lang: "pl", text: `Świetnie! ${target.pl} na swoim miejscu!` }
-    ], goNext);
-    window._xmasStepGuardTimer = setTimeout(goNext, state.turtleMode ? 14000 : 11000);
+    finalizeSingleOrnamentPlacement(xg, target);
   } else {
     xg.zoneMistakes++;
     playEffect("wrong");
@@ -1006,7 +1113,7 @@ function placeItemOnXmasTreeZone(zoneId) {
     if (box) { box.classList.add("shake-wrong"); setTimeout(() => box.classList.remove("shake-wrong"), 500); }
     renderChristmasGameStage(true);
     const fbAfter = document.getElementById("xmasFeedback");
-    if (fbAfter) fbAfter.innerHTML = `<span class="text-rose-600">❌ To inne miejsce! Podpowiadam ramką — kliknij, gdzie dać ${target.plAcc}!</span>`;
+    if (fbAfter) fbAfter.innerHTML = `<span class="text-rose-600">❌ To inne miejsce! Podpowiadam ramką — kliknij ${target.zoneLabelPl}!</span>`;
   }
 }
 
@@ -1103,7 +1210,6 @@ function drawCookieShapeClipPath(ctx, shapeId, w, h) {
     ctx.moveTo(cx + 22, 210);
     ctx.arc(cx, 210, 22, 0, Math.PI);
   } else {
-    // Piernikowy ludzik (gingerbread_man)
     ctx.arc(cx, 56, 38, 0, Math.PI * 2);
     ctx.moveTo(cx - 96, 104);
     ctx.lineTo(cx + 96, 104);
@@ -1131,7 +1237,6 @@ function initXmasCookieCanvas() {
 
   ctx.clearRect(0, 0, w, h);
 
-  // Rysujemy bazę wypieczonego piernika w wybranym kształcie
   ctx.save();
   drawCookieShapeClipPath(ctx, xg.selectedShape, w, h);
   ctx.fillStyle = "#b45309";
@@ -1141,7 +1246,6 @@ function initXmasCookieCanvas() {
   ctx.stroke();
   ctx.restore();
 
-  // Przycinamy dalsze rysowanie pisakami do wnętrza piernika
   ctx.save();
   drawCookieShapeClipPath(ctx, xg.selectedShape, w, h);
   ctx.clip();
@@ -1237,7 +1341,7 @@ function finishXmasCookieDrawing() {
 }
 
 // ------------------------------------------------------------------------
-// AKCJE ETAPU 4 I 5: MIKOŁAJ, RENIFER, JINGLE BELLS I FINAŁ
+// AKCJE ETAPU 4 I 5: MIKOŁAJ, RENIFER, PEŁNOEKRANOWA NOC Z JINGLE BELLS
 // ------------------------------------------------------------------------
 function serveSantaMilkClick() {
   const xg = state.xmasGame;
@@ -1275,7 +1379,7 @@ function playJingleBellsMelody() {
       const gain = audioCtx.createGain();
       osc.type = "triangle";
       osc.frequency.setValueAtTime(freq, now + offset);
-      gain.gain.setValueAtTime(0.24, now + offset);
+      gain.gain.setValueAtTime(0.22, now + offset);
       gain.gain.exponentialRampToValueAtTime(0.001, now + offset + dur);
       osc.connect(gain);
       gain.connect(audioCtx.destination);
@@ -1285,14 +1389,58 @@ function playJingleBellsMelody() {
   } catch (e) {}
 }
 
+function showXmasNightOverlay() {
+  const existing = document.getElementById("xmasNightOverlay");
+  if (existing) existing.remove();
+
+  const ov = document.createElement("div");
+  ov.id = "xmasNightOverlay";
+  ov.className = "fixed inset-0 z-[75] flex flex-col items-center justify-center p-6 text-center text-white transition-all duration-1000 opacity-0";
+  ov.style.background = "radial-gradient(circle at 50% 25%, #1e1b4b 0%, #090d24 55%, #020617 100%)";
+
+  ov.innerHTML = `
+    <div class="max-w-lg w-full space-y-4 select-none">
+      <div class="flex justify-center items-center gap-6 text-3xl">
+        <span class="xmas-light-1">✨</span>
+        <span class="text-6xl drop-shadow-[0_0_25px_rgba(253,224,71,0.85)]">🌙</span>
+        <span class="xmas-light-2">⭐</span>
+        <span class="xmas-light-3">✨</span>
+      </div>
+      <div class="overflow-hidden py-3">
+        <div class="text-5xl md:text-6xl xmas-sleigh">🎅🛷🦌✨</div>
+      </div>
+      <h2 class="text-2xl md:text-4xl font-extrabold text-amber-300 drop-shadow">
+        "Good night! Ho, ho, ho!"
+      </h2>
+      <p class="text-sm md:text-base font-bold text-indigo-100">
+        Zapadła magiczna noc... Święty Mikołaj z reniferem odwiedza dom i zostawia prezenty pod choinką!
+      </p>
+      <div class="flex justify-center gap-3 text-2xl pt-2">
+        <span class="xmas-light-1">🌟</span>
+        <span class="xmas-light-2">🎄</span>
+        <span class="xmas-light-3">🎁</span>
+        <span class="xmas-light-1">🌟</span>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(ov);
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => {
+      ov.classList.remove("opacity-0");
+      ov.classList.add("opacity-100");
+    });
+  });
+}
+
 function triggerSantaMagicalNight() {
   const xg = state.xmasGame;
   if (!xg || xg._transitioning) return;
   clearXmasTimers();
-  clearTimeout(window._xmasSpeechDelayTimer);
   xg._transitioning = true;
   xg.santaVisited = true;
   renderChristmasGameStage(true);
+  showXmasNightOverlay();
   playJingleBellsMelody();
 
   let moved = false;
@@ -1300,7 +1448,6 @@ function triggerSantaMagicalNight() {
     if (moved || state.xmasGame !== xg) return;
     moved = true;
     clearXmasTimers();
-    clearTimeout(window._xmasSpeechDelayTimer);
     xg._transitioning = false;
     xg.stage = "finale";
     finishChristmasGameAndReward();
@@ -1312,7 +1459,7 @@ function triggerSantaMagicalNight() {
       { lang: "en", text: "Ho, ho, ho! Thank you! Merry Christmas!" },
       { lang: "pl", text: "Mikołaj odwiedził nasz dom i zostawił prezenty pod choinką!" }
     ], goFinale);
-  }, 3200);
+  }, 3400);
 
   window._xmasStepGuardTimer = setTimeout(goFinale, state.turtleMode ? 22000 : 18000);
 }

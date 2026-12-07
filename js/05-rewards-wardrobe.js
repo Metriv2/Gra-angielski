@@ -1,66 +1,36 @@
 /* ============================================================================
    PLIK: js/05-rewards-wardrobe.js
-   KALIBRACJA I RENDEROWANIE AWATARA SVG, SKLEPIK ZE SKRZYNIAMI, GARDEROBA,
-   ULUBIONY STRÓJ, SPIŻARNIA ZWIERZAKA, KLASER NAKLEJEK ORAZ ODZNAKI
+   AWATAR SVG (ZGODNY Z KALIBRACJĄ Z 03-state-cloud.js), SKLEPIK ZE SKRZYNIAMI,
+   GARDEROBA, ULUBIONY STRÓJ, SPIŻARNIA ZWIERZAKA, KLASER NAKLEJEK I ODZNAKI
    ============================================================================ */
 
-const DEFAULT_AVATAR_CALIBRATION = {
-  cap:         { label: "🧢 Czapka zwykła (cap)",                top: 2,  left: 50, width: 34, height: 15, scaleX: 1, scaleY: 1 },
-  goldCap:     { label: "👑 Korona / Złota czapka (goldCap)",    top: 0,  left: 50, width: 34, height: 15, scaleX: 1, scaleY: 1 },
-  helmet:      { label: "🪖 Hełm pełny (helmet)",                top: 3,  left: 50, width: 42, height: 28, scaleX: 1, scaleY: 1 },
-  openHelmet:  { label: "⛑️ Hełm otwarty / Strażak (openHelmet)",top: 1,  left: 50, width: 40, height: 22, scaleX: 1, scaleY: 1 },
-  shirt:       { label: "👕 Koszulka (shirt)",                   top: 31, left: 50, width: 46, height: 26, scaleX: 1, scaleY: 1 },
-  armor:       { label: "🛡️ Zbroja / Skafander / Kurtka (armor)",top: 30, left: 50, width: 50, height: 28, scaleX: 1, scaleY: 1 },
-  jeans:       { label: "👖 Jeansy długie (jeans)",              top: 54, left: 50, width: 32, height: 33, scaleX: 1, scaleY: 1 },
-  shorts:      { label: "🩳 Spodenki krótkie (shorts)",          top: 54, left: 50, width: 32, height: 19, scaleX: 1, scaleY: 1 },
-  silverPants: { label: "👖 Spodnie srebrne (silverPants)",      top: 54, left: 50, width: 34, height: 33, scaleX: 1, scaleY: 1 },
-  goldPants:   { label: "🦿 Nogawice / Spodnie złote (goldPants)",top: 54, left: 50, width: 34, height: 34, scaleX: 1, scaleY: 1 },
-  goldShorts:  { label: "🩳 Spodenki piłkarskie (goldShorts)",   top: 54, left: 50, width: 32, height: 19, scaleX: 1, scaleY: 1 }
+const AVATAR_LAYER_FALLBACKS = {
+  cap:         { top: 2,  left: 50, width: 34, height: 15, scale: 1 },
+  goldCap:     { top: 0,  left: 50, width: 34, height: 15, scale: 1 },
+  helmet:      { top: 3,  left: 50, width: 42, height: 28, scale: 1 },
+  openHelmet:  { top: 1,  left: 50, width: 40, height: 22, scale: 1 },
+  shirt:       { top: 31, left: 50, width: 46, height: 26, scale: 1 },
+  armor:       { top: 30, left: 50, width: 50, height: 28, scale: 1 },
+  jeans:       { top: 54, left: 50, width: 32, height: 33, scale: 1 },
+  shorts:      { top: 54, left: 50, width: 32, height: 19, scale: 1 },
+  silverPants: { top: 54, left: 50, width: 34, height: 33, scale: 1 },
+  goldPants:   { top: 54, left: 50, width: 34, height: 34, scale: 1 },
+  goldShorts:  { top: 54, left: 50, width: 32, height: 19, scale: 1 }
 };
 
-function mergeAvatarCalibWithDefaults(raw) {
-  const merged = {};
-  Object.keys(DEFAULT_AVATAR_CALIBRATION).forEach(k => {
-    const def = DEFAULT_AVATAR_CALIBRATION[k];
-    const src = (raw && raw[k]) || {};
-    merged[k] = {
-      label: def.label,
-      top: Number.isFinite(Number(src.top)) ? Number(src.top) : (Number.isFinite(Number(src.y)) ? Number(src.y) : def.top),
-      left: Number.isFinite(Number(src.left)) ? Number(src.left) : (Number.isFinite(Number(src.x)) ? Number(src.x) : def.left),
-      width: Number.isFinite(Number(src.width)) ? Number(src.width) : (Number.isFinite(Number(src.w)) ? Number(src.w) : def.width),
-      height: Number.isFinite(Number(src.height)) ? Number(src.height) : (Number.isFinite(Number(src.h)) ? Number(src.h) : def.height),
-      scaleX: Number.isFinite(Number(src.scaleX)) ? Number(src.scaleX) : (Number.isFinite(Number(src.scale)) ? Number(src.scale) : def.scaleX),
-      scaleY: Number.isFinite(Number(src.scaleY)) ? Number(src.scaleY) : (Number.isFinite(Number(src.scale)) ? Number(src.scale) : def.scaleY)
-    };
-  });
-  return merged;
-}
-
-function getAvatarCalibration() {
-  const st = (typeof state !== "undefined" && state && state.stats) ? state.stats : {};
-  const fromCloud = (st.tata && st.tata.equipped && st.tata.equipped.avatarCalib) ||
-                    (st.igor && st.igor.equipped && st.igor.equipped.avatarCalib) ||
-                    (st.hubert && st.hubert.equipped && st.hubert.equipped.avatarCalib);
-  if (fromCloud) return mergeAvatarCalibWithDefaults(fromCloud);
-  try {
-    const saved = localStorage.getItem("akademia_avatar_calib_v1");
-    if (saved) return mergeAvatarCalibWithDefaults(JSON.parse(saved));
-  } catch (e) {}
-  return mergeAvatarCalibWithDefaults(null);
-}
-
-function saveAvatarCalibration(cal) {
-  const merged = mergeAvatarCalibWithDefaults(cal);
-  if (typeof state !== "undefined" && state && state.stats) {
-    ["igor", "hubert", "tata"].forEach(k => {
-      if (state.stats[k]) {
-        if (!state.stats[k].equipped || typeof state.stats[k].equipped !== "object") state.stats[k].equipped = {};
-        state.stats[k].equipped.avatarCalib = merged;
-      }
-    });
-  }
-  try { localStorage.setItem("akademia_avatar_calib_v1", JSON.stringify(merged)); } catch (e) {}
-  if (typeof saveCloudData === "function") saveCloudData();
+function readAvatarLayerBox(calObj, cType) {
+  const fb = AVATAR_LAYER_FALLBACKS[cType] || AVATAR_LAYER_FALLBACKS.shirt;
+  const c = (calObj && calObj[cType]) || {};
+  const pickNum = (a, b, def) => Number.isFinite(Number(a)) ? Number(a) : (Number.isFinite(Number(b)) ? Number(b) : def);
+  return {
+    label: c.label || cType,
+    top: pickNum(c.top, c.y, fb.top),
+    left: pickNum(c.left, c.x, fb.left),
+    width: pickNum(c.width, c.w, fb.width),
+    height: pickNum(c.height, c.h, fb.height),
+    scaleX: pickNum(c.scaleX, c.scale, fb.scale),
+    scaleY: pickNum(c.scaleY, c.scale, fb.scale)
+  };
 }
 
 const WARDROBE_ITEMS = [
@@ -168,7 +138,7 @@ function renderBoyAvatarSvg(profKey, size = 90) {
     ? ensurePlayerStructure(state.stats[key])
     : { avatar: { head: "", torso: "", legs: "", pet: "", sticker: "" } };
   const av = p.avatar || {};
-  const cal = getAvatarCalibration();
+  const cal = typeof getAvatarCalibration === "function" ? getAvatarCalibration() : {};
 
   const renderLayer = (rawPath, defaultCalibType, zIndex) => {
     if (!rawPath) return "";
@@ -176,9 +146,9 @@ function renderBoyAvatarSvg(profKey, size = 90) {
     const fallback = typeof getFallbackOutfitPath === "function" ? getFallbackOutfitPath(resolved) : resolved;
     const meta = WARDROBE_ITEMS.find(it => it.id === resolved || it.id === fallback);
     const cType = (meta && meta.calibType) || defaultCalibType;
-    const cfg = cal[cType] || DEFAULT_AVATAR_CALIBRATION[cType] || DEFAULT_AVATAR_CALIBRATION.shirt;
+    const cfg = readAvatarLayerBox(cal, cType);
     const safeFb = String(fallback || "").replace(/'/g, "\\'");
-    return `<img src="${resolved}" onerror="if(this.dataset.triedFb!=='1'){this.dataset.triedFb='1';this.src='${safeFb}';}else{this.style.display='none';}" class="absolute pointer-events-none object-contain" style="top:${cfg.top}%; left:${cfg.left || 50}%; width:${cfg.width}%; height:${cfg.height}%; transform:translateX(-50%) scale(${cfg.scaleX || 1}, ${cfg.scaleY || 1}); z-index:${zIndex};" alt="" />`;
+    return `<img src="${resolved}" onerror="if(this.dataset.triedFb!=='1'){this.dataset.triedFb='1';this.src='${safeFb}';}else{this.style.display='none';}" class="absolute pointer-events-none object-contain" style="top:${cfg.top}%; left:${cfg.left}%; width:${cfg.width}%; height:${cfg.height}%; transform:translateX(-50%) scale(${cfg.scaleX}, ${cfg.scaleY}); z-index:${zIndex};" alt="" />`;
   };
 
   const petObj = av.pet ? COMPANION_PETS.find(x => x.id === av.pet) : null;
@@ -468,21 +438,19 @@ function renderAvatarWardrobeContent() {
 
   let calibPanelHtml = "";
   if (profKey === "tata" && window._calibOpen) {
-    const cal = getAvatarCalibration();
-    const actType = window._calibActiveType || "shirt";
-    const c = cal[actType] || cal.shirt;
+    const cal = typeof getAvatarCalibration === "function" ? getAvatarCalibration() : {};
+    const calibKeys = Object.keys(cal).length > 0 ? Object.keys(cal) : Object.keys(AVATAR_LAYER_FALLBACKS);
+    const actType = window._calibActiveType || calibKeys[0] || "shirt";
+    const c = readAvatarLayerBox(cal, actType);
     calibPanelHtml = `
       <div class="p-3 rounded-2xl bg-indigo-50 border-2 border-indigo-400 text-xs space-y-2">
         <div class="font-extrabold text-indigo-950">🔧 Kalibracja warstwy ubrania (Tylko Tata):</div>
-        <select onchange="window._calibActiveType=this.value; renderAvatarWardrobeContent();" class="w-full p-1.5 rounded-xl border border-indigo-300 font-bold bg-white">${Object.keys(cal).map(k => `<option value="${k}" ${k === actType ? "selected" : ""}>${cal[k].label}</option>`).join("")}</select>
-        <div>⬆️⬇️ Góra/Dół (top): <strong>${c.top}%</strong> <input type="range" min="-20" max="85" step="1" value="${c.top}" oninput="updateAvatarCalibProp('${actType}','top',this.value)" class="w-full" /></div>
-        <div>⬅️➡️ Lewo/Prawo (left): <strong>${c.left}%</strong> <input type="range" min="25" max="75" step="1" value="${c.left}" oninput="updateAvatarCalibProp('${actType}','left',this.value)" class="w-full" /></div>
-        <div>↔️ Szerokość (width): <strong>${c.width}%</strong> <input type="range" min="15" max="110" step="1" value="${c.width}" oninput="updateAvatarCalibProp('${actType}','width',this.value)" class="w-full" /></div>
-        <div>↕️ Wysokość (height): <strong>${c.height}%</strong> <input type="range" min="10" max="110" step="1" value="${c.height}" oninput="updateAvatarCalibProp('${actType}','height',this.value)" class="w-full" /></div>
-        <div class="flex flex-wrap gap-2 pt-1">
-          <button onclick="resetSingleAvatarCalib('${actType}')" class="px-3 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-[11px] border border-amber-300">Resetuj tę warstwę</button>
-          <button onclick="resetAllAvatarCalib()" class="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[11px] border border-rose-300">Przywróć wszystkie domyślne</button>
-        </div>
+        <select onchange="window._calibActiveType=this.value; renderAvatarWardrobeContent();" class="w-full p-1.5 rounded-xl border border-indigo-300 font-bold bg-white">${calibKeys.map(k => `<option value="${k}" ${k === actType ? "selected" : ""}>${(cal[k] && cal[k].label) || k}</option>`).join("")}</select>
+        <div>⬆️⬇️ Góra/Dół (y/top): <strong>${c.top}%</strong> <input type="range" min="-20" max="85" step="1" value="${c.top}" oninput="updateAvatarCalibProp('${actType}','top',this.value)" class="w-full" /></div>
+        <div>⬅️➡️ Lewo/Prawo (x/left): <strong>${c.left}%</strong> <input type="range" min="25" max="75" step="1" value="${c.left}" oninput="updateAvatarCalibProp('${actType}','left',this.value)" class="w-full" /></div>
+        <div>↔️ Szerokość (w/width): <strong>${c.width}%</strong> <input type="range" min="15" max="110" step="1" value="${c.width}" oninput="updateAvatarCalibProp('${actType}','width',this.value)" class="w-full" /></div>
+        <div>↕️ Wysokość (h/height): <strong>${c.height}%</strong> <input type="range" min="10" max="110" step="1" value="${c.height}" oninput="updateAvatarCalibProp('${actType}','height',this.value)" class="w-full" /></div>
+        ${typeof DEFAULT_AVATAR_CALIBRATION !== "undefined" ? `<button onclick="saveAvatarCalibration(JSON.parse(JSON.stringify(DEFAULT_AVATAR_CALIBRATION))); renderAvatarWardrobeContent();" class="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[11px] border border-rose-300">Przywróć domyślne</button>` : ""}
       </div>`;
   }
 
@@ -498,27 +466,16 @@ function renderAvatarWardrobeContent() {
 }
 
 function updateAvatarCalibProp(typeKey, prop, val) {
-  if (getActiveProfileKey() !== "tata") return;
+  if (getActiveProfileKey() !== "tata" || typeof getAvatarCalibration !== "function") return;
   const cal = getAvatarCalibration();
-  if (!cal[typeKey]) return;
-  cal[typeKey][prop] = parseFloat(val);
-  saveAvatarCalibration(cal);
-  renderAvatarWardrobeContent();
-}
-
-function resetSingleAvatarCalib(typeKey) {
-  if (getActiveProfileKey() !== "tata") return;
-  const cal = getAvatarCalibration();
-  if (!DEFAULT_AVATAR_CALIBRATION[typeKey]) return;
-  cal[typeKey] = { ...DEFAULT_AVATAR_CALIBRATION[typeKey] };
-  saveAvatarCalibration(cal);
-  renderAvatarWardrobeContent();
-}
-
-function resetAllAvatarCalib() {
-  if (getActiveProfileKey() !== "tata") return;
-  localStorage.removeItem("akademia_avatar_calib_v1");
-  saveAvatarCalibration(DEFAULT_AVATAR_CALIBRATION);
+  if (!cal[typeKey]) cal[typeKey] = {};
+  const num = parseFloat(val);
+  const c = cal[typeKey];
+  if (prop === "top") { c.top = num; c.y = num; }
+  else if (prop === "left") { c.left = num; c.x = num; }
+  else if (prop === "width") { c.width = num; c.w = num; }
+  else if (prop === "height") { c.height = num; c.h = num; }
+  if (typeof saveAvatarCalibration === "function") saveAvatarCalibration(cal);
   renderAvatarWardrobeContent();
 }
 

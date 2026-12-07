@@ -1,7 +1,70 @@
 /* ============================================================================
    PLIK: js/05-rewards-wardrobe.js (CZĘŚĆ 1/2)
-   AWATAR SVG (UBRANIA + ZWIERZAK + NAKLEJKA), KATALOG GARDEROBY, NAKLEJEK I ODZNAK
+   KALIBRACJA I RENDEROWANIE AWATARA SVG, KATALOG GARDEROBY, NAKLEJEK I ODZNAK
    ============================================================================ */
+
+const DEFAULT_AVATAR_CALIBRATION = {
+  cap:         { label: "🧢 Czapka zwykła (cap)",              top: 2,  left: 50, width: 34, height: 15, scaleX: 1, scaleY: 1 },
+  goldCap:     { label: "👑 Korona / Złota czapka (goldCap)",  top: 0,  left: 50, width: 34, height: 15, scaleX: 1, scaleY: 1 },
+  helmet:      { label: "🪖 Hełm pełny (helmet)",              top: 3,  left: 50, width: 42, height: 28, scaleX: 1, scaleY: 1 },
+  openHelmet:  { label: "⛑️ Hełm otwarty / Strażak (openHelmet)", top: 1, left: 50, width: 40, height: 22, scaleX: 1, scaleY: 1 },
+  shirt:       { label: "👕 Koszulka (shirt)",                 top: 31, left: 50, width: 46, height: 26, scaleX: 1, scaleY: 1 },
+  armor:       { label: "🛡️ Zbroja / Skafander / Kurtka (armor)", top: 30, left: 50, width: 50, height: 28, scaleX: 1, scaleY: 1 },
+  jeans:       { label: "👖 Jeansy długie (jeans)",            top: 54, left: 50, width: 32, height: 33, scaleX: 1, scaleY: 1 },
+  shorts:      { label: "🩳 Spodenki krótkie (shorts)",        top: 54, left: 50, width: 32, height: 19, scaleX: 1, scaleY: 1 },
+  silverPants: { label: "👖 Spodnie srebrne (silverPants)",    top: 54, left: 50, width: 34, height: 33, scaleX: 1, scaleY: 1 },
+  goldPants:   { label: "🦿 Nogawice / Spodnie złote (goldPants)", top: 54, left: 50, width: 34, height: 34, scaleX: 1, scaleY: 1 },
+  goldShorts:  { label: "🩳 Spodenki piłkarskie (goldShorts)", top: 54, left: 50, width: 32, height: 19, scaleX: 1, scaleY: 1 }
+};
+
+function mergeAvatarCalibWithDefaults(raw) {
+  const merged = {};
+  Object.keys(DEFAULT_AVATAR_CALIBRATION).forEach(k => {
+    const def = DEFAULT_AVATAR_CALIBRATION[k];
+    const src = (raw && raw[k]) || {};
+    merged[k] = {
+      label: def.label,
+      top: Number.isFinite(Number(src.top)) ? Number(src.top) : (Number.isFinite(Number(src.y)) ? Number(src.y) : def.top),
+      left: Number.isFinite(Number(src.left)) ? Number(src.left) : (Number.isFinite(Number(src.x)) ? Number(src.x) : def.left),
+      width: Number.isFinite(Number(src.width)) ? Number(src.width) : (Number.isFinite(Number(src.w)) ? Number(src.w) : def.width),
+      height: Number.isFinite(Number(src.height)) ? Number(src.height) : (Number.isFinite(Number(src.h)) ? Number(src.h) : def.height),
+      scaleX: Number.isFinite(Number(src.scaleX)) ? Number(src.scaleX) : (Number.isFinite(Number(src.scale)) ? Number(src.scale) : def.scaleX),
+      scaleY: Number.isFinite(Number(src.scaleY)) ? Number(src.scaleY) : (Number.isFinite(Number(src.scale)) ? Number(src.scale) : def.scaleY)
+    };
+  });
+  return merged;
+}
+
+function getAvatarCalibration() {
+  const st = (typeof state !== "undefined" && state && state.stats) ? state.stats : {};
+  const fromCloud = (st.tata && st.tata.equipped && st.tata.equipped.avatarCalib) ||
+                    (st.igor && st.igor.equipped && st.igor.equipped.avatarCalib) ||
+                    (st.hubert && st.hubert.equipped && st.hubert.equipped.avatarCalib);
+  if (fromCloud) return mergeAvatarCalibWithDefaults(fromCloud);
+  try {
+    const saved = localStorage.getItem("akademia_avatar_calib_v1");
+    if (saved) return mergeAvatarCalibWithDefaults(JSON.parse(saved));
+  } catch (e) {}
+  return mergeAvatarCalibWithDefaults(null);
+}
+
+function saveAvatarCalibration(cal) {
+  const merged = mergeAvatarCalibWithDefaults(cal);
+  if (typeof state !== "undefined" && state && state.stats) {
+    ["igor", "hubert", "tata"].forEach(k => {
+      if (state.stats[k]) {
+        if (!state.stats[k].equipped || typeof state.stats[k].equipped !== "object") {
+          state.stats[k].equipped = {};
+        }
+        state.stats[k].equipped.avatarCalib = merged;
+      }
+    });
+  }
+  try {
+    localStorage.setItem("akademia_avatar_calib_v1", JSON.stringify(merged));
+  } catch (e) {}
+  if (typeof saveCloudData === "function") saveCloudData();
+}
 
 const WARDROBE_ITEMS = [
   // BRĄZOWE (PODSTAWOWE)
@@ -75,7 +138,7 @@ const STICKERS_DATABASE = (() => {
   const list = [];
   let idx = 1;
   cats.forEach(group => {
-    group.icons.forEach((ic, i) => {
+    group.icons.forEach(ic => {
       list.push({
         id: `st_${idx}`,
         cat: group.cat,
@@ -89,26 +152,26 @@ const STICKERS_DATABASE = (() => {
 })();
 
 const ACHIEVEMENTS_DATABASE = [
-  { id: "ach_stars_10",   cat: "stars",   icon: "⭐", name: "Pierwsze 10 Gwiazdek",       desc: "Zdobądź 10 złotych gwiazdek",       tier: 1, chestType: "bronze", check: p => (p.stars || 0) >= 10 },
-  { id: "ach_stars_50",   cat: "stars",   icon: "🌟", name: "Kolekcjoner 50 Gwiazdek",    desc: "Zdobądź 50 złotych gwiazdek",       tier: 2, chestType: "silver", check: p => (p.stars || 0) >= 50 },
-  { id: "ach_stars_150",  cat: "stars",   icon: "💫", name: "Mistrz 150 Gwiazdek",        desc: "Zdobądź 150 złotych gwiazdek",      tier: 3, chestType: "silver", check: p => (p.stars || 0) >= 150 },
-  { id: "ach_stars_300",  cat: "stars",   icon: "👑", name: "Legenda 300 Gwiazdek",       desc: "Zdobądź 300 złotych gwiazdek",      tier: 4, chestType: "gold",   check: p => (p.stars || 0) >= 300 },
-  { id: "ach_cups_1",     cat: "lessons", icon: "🏆", name: "Pierwszy Puchar",            desc: "Ukończ pierwszą lekcję lub walkę",  tier: 1, chestType: "bronze", check: p => (p.cups || 0) >= 1 },
-  { id: "ach_cups_5",     cat: "lessons", icon: "🥇", name: "Pięć Pucharów",              desc: "Zdobądź 5 pucharów",                tier: 2, chestType: "silver", check: p => (p.cups || 0) >= 5 },
-  { id: "ach_cups_15",    cat: "lessons", icon: "🏅", name: "Piętnaście Pucharów",        desc: "Zdobądź 15 pucharów",               tier: 3, chestType: "silver", check: p => (p.cups || 0) >= 15 },
-  { id: "ach_cups_30",    cat: "lessons", icon: "🎖️", name: "Wielki Mistrz 30 Pucharów",  desc: "Zdobądź 30 pucharów",               tier: 4, chestType: "gold",   check: p => (p.cups || 0) >= 30 },
-  { id: "ach_perfect_1",  cat: "lessons", icon: "🎯", name: "Bezbłędna Runda",            desc: "Ukończ lekcję bez ani jednego błędu",tier: 2, chestType: "silver", check: p => (p.perfectRounds || 0) >= 1 },
-  { id: "ach_perfect_5",  cat: "lessons", icon: "💎", name: "5 Bezbłędnych Rund",         desc: "Ukończ 5 lekcji bez błędu",         tier: 4, chestType: "gold",   check: p => (p.perfectRounds || 0) >= 5 },
-  { id: "ach_mic_5",      cat: "lessons", icon: "🎤", name: "Młody Mówca",                desc: "Zalicz 5 zadań głosowych mikrofonem",tier: 1, chestType: "bronze", check: p => (p.micCount || 0) >= 5 },
-  { id: "ach_mic_20",     cat: "lessons", icon: "🎙️", name: "Mistrz Wymowy",              desc: "Zalicz 20 zadań głosowych mikrofonem",tier: 3, chestType: "silver", check: p => (p.micCount || 0) >= 20 },
-  { id: "ach_streak_3",   cat: "lessons", icon: "🔥", name: "3 Dni Nauki z Rzędu",        desc: "Graj przez 3 kolejne dni",           tier: 2, chestType: "silver", check: p => (p.streakDays || 0) >= 3 },
-  { id: "ach_streak_7",   cat: "lessons", icon: "🚀", name: "Tydzień Nauki z Rzędu",      desc: "Graj przez 7 kolejnych dni",         tier: 4, chestType: "gold",   check: p => (p.streakDays || 0) >= 7 },
-  { id: "ach_dragon_1",   cat: "battles", icon: "🐉", name: "Pogromca Smoka",             desc: "Pokonaj Smoka (Solo lub we Dwóch)", tier: 2, chestType: "silver", check: p => ((p.soloDragonsDefeated || 0) + (p.coopDragonsDefeated || 0)) >= 1 },
-  { id: "ach_robot_1",    cat: "battles", icon: "🤖", name: "Pogromca Potężnego Robota",  desc: "Pokonaj Potężnego Robota (20 HP)",  tier: 4, chestType: "gold",   check: p => (p.robotsDefeated || 0) >= 1 },
-  { id: "ach_snowman_1",  cat: "battles", icon: "⛄", name: "Zimowy Budowniczy",          desc: "Ulep Bałwanka po angielsku",        tier: 1, chestType: "bronze", check: p => (p.snowmenBuilt || 0) >= 1 },
-  { id: "ach_items_3",    cat: "collection", icon: "👕", name: "Mała Garderoba",          desc: "Zdobądź 3 elementy ubrania",        tier: 1, chestType: "bronze", check: p => (p.unlockedItems || []).length >= 3 },
-  { id: "ach_items_10",   cat: "collection", icon: "👑", name: "Królewska Garderoba",      desc: "Zdobądź 10 elementów ubrania",      tier: 4, chestType: "gold",   check: p => (p.unlockedItems || []).length >= 10 },
-  { id: "ach_pets_2",     cat: "collection", icon: "🐾", name: "Przyjaciel Zwierząt",      desc: "Odblokuj 2 zwierzaki towarzysze",   tier: 2, chestType: "silver", check: p => (p.memoryAnimals || []).length >= 2 }
+  { id: "ach_stars_10",   cat: "stars",      icon: "⭐", name: "Pierwsze 10 Gwiazdek",       desc: "Zdobądź 10 złotych gwiazdek",        tier: 1, chestType: "bronze", check: p => (p.stars || 0) >= 10 },
+  { id: "ach_stars_50",   cat: "stars",      icon: "🌟", name: "Kolekcjoner 50 Gwiazdek",    desc: "Zdobądź 50 złotych gwiazdek",        tier: 2, chestType: "silver", check: p => (p.stars || 0) >= 50 },
+  { id: "ach_stars_150",  cat: "stars",      icon: "💫", name: "Mistrz 150 Gwiazdek",        desc: "Zdobądź 150 złotych gwiazdek",       tier: 3, chestType: "silver", check: p => (p.stars || 0) >= 150 },
+  { id: "ach_stars_300",  cat: "stars",      icon: "👑", name: "Legenda 300 Gwiazdek",       desc: "Zdobądź 300 złotych gwiazdek",       tier: 4, chestType: "gold",   check: p => (p.stars || 0) >= 300 },
+  { id: "ach_cups_1",     cat: "lessons",    icon: "🏆", name: "Pierwszy Puchar",            desc: "Ukończ pierwszą lekcję lub walkę",   tier: 1, chestType: "bronze", check: p => (p.cups || 0) >= 1 },
+  { id: "ach_cups_5",     cat: "lessons",    icon: "🥇", name: "Pięć Pucharów",              desc: "Zdobądź 5 pucharów",                 tier: 2, chestType: "silver", check: p => (p.cups || 0) >= 5 },
+  { id: "ach_cups_15",    cat: "lessons",    icon: "🏅", name: "Piętnaście Pucharów",        desc: "Zdobądź 15 pucharów",                tier: 3, chestType: "silver", check: p => (p.cups || 0) >= 15 },
+  { id: "ach_cups_30",    cat: "lessons",    icon: "🎖️", name: "Wielki Mistrz 30 Pucharów",  desc: "Zdobądź 30 pucharów",                tier: 4, chestType: "gold",   check: p => (p.cups || 0) >= 30 },
+  { id: "ach_perfect_1",  cat: "lessons",    icon: "🎯", name: "Bezbłędna Runda",            desc: "Ukończ lekcję bez ani jednego błędu",tier: 2, chestType: "silver", check: p => (p.perfectRounds || 0) >= 1 },
+  { id: "ach_perfect_5",  cat: "lessons",    icon: "💎", name: "5 Bezbłędnych Rund",         desc: "Ukończ 5 lekcji bez błędu",          tier: 4, chestType: "gold",   check: p => (p.perfectRounds || 0) >= 5 },
+  { id: "ach_mic_5",      cat: "lessons",    icon: "🎤", name: "Młody Mówca",                desc: "Zalicz 5 zadań głosowych mikrofonem",tier: 1, chestType: "bronze", check: p => (p.micCount || 0) >= 5 },
+  { id: "ach_mic_20",     cat: "lessons",    icon: "🎙️", name: "Mistrz Wymowy",              desc: "Zalicz 20 zadań głosowych mikrofonem",tier: 3, chestType: "silver", check: p => (p.micCount || 0) >= 20 },
+  { id: "ach_streak_3",   cat: "lessons",    icon: "🔥", name: "3 Dni Nauki z Rzędu",        desc: "Graj przez 3 kolejne dni",            tier: 2, chestType: "silver", check: p => (p.streakDays || 0) >= 3 },
+  { id: "ach_streak_7",   cat: "lessons",    icon: "🚀", name: "Tydzień Nauki z Rzędu",      desc: "Graj przez 7 kolejnych dni",          tier: 4, chestType: "gold",   check: p => (p.streakDays || 0) >= 7 },
+  { id: "ach_dragon_1",   cat: "battles",    icon: "🐉", name: "Pogromca Smoka",             desc: "Pokonaj Smoka (Solo lub we Dwóch)",  tier: 2, chestType: "silver", check: p => ((p.soloDragonsDefeated || 0) + (p.coopDragonsDefeated || 0)) >= 1 },
+  { id: "ach_robot_1",    cat: "battles",    icon: "🤖", name: "Pogromca Potężnego Robota",  desc: "Pokonaj Potężnego Robota (20 HP)",   tier: 4, chestType: "gold",   check: p => (p.robotsDefeated || 0) >= 1 },
+  { id: "ach_snowman_1",  cat: "battles",    icon: "⛄", name: "Zimowy Budowniczy",          desc: "Ulep Bałwanka po angielsku",         tier: 1, chestType: "bronze", check: p => (p.snowmenBuilt || 0) >= 1 },
+  { id: "ach_items_3",    cat: "collection", icon: "👕", name: "Mała Garderoba",             desc: "Zdobądź 3 elementy ubrania",         tier: 1, chestType: "bronze", check: p => (p.unlockedItems || []).length >= 3 },
+  { id: "ach_items_10",   cat: "collection", icon: "👑", name: "Królewska Garderoba",         desc: "Zdobądź 10 elementów ubrania",       tier: 4, chestType: "gold",   check: p => (p.unlockedItems || []).length >= 10 },
+  { id: "ach_pets_2",     cat: "collection", icon: "🐾", name: "Przyjaciel Zwierząt",         desc: "Odblokuj 2 zwierzaki towarzysze",    tier: 2, chestType: "silver", check: p => (p.memoryAnimals || []).length >= 2 }
 ];
 
 // ------------------------------------------------------------------------
@@ -120,7 +183,7 @@ function renderBoyAvatarSvg(profKey, size = 90) {
     ? ensurePlayerStructure(state.stats[key])
     : { avatar: { head: "", torso: "", legs: "", pet: "", sticker: "" } };
   const av = p.avatar || {};
-  const cal = typeof getAvatarCalibration === "function" ? getAvatarCalibration() : {};
+  const cal = getAvatarCalibration();
 
   const renderLayer = (rawPath, defaultCalibType, zIndex) => {
     if (!rawPath) return "";
@@ -128,14 +191,14 @@ function renderBoyAvatarSvg(profKey, size = 90) {
     const fallback = typeof getFallbackOutfitPath === "function" ? getFallbackOutfitPath(resolved) : resolved;
     const meta = WARDROBE_ITEMS.find(it => it.id === resolved || it.id === fallback);
     const cType = (meta && meta.calibType) || defaultCalibType;
-    const cfg = (cal && cal[cType]) || { top: 0, width: 100, height: 100, scaleX: 1, scaleY: 1 };
+    const cfg = cal[cType] || DEFAULT_AVATAR_CALIBRATION[cType] || DEFAULT_AVATAR_CALIBRATION.shirt;
     const safeFb = String(fallback || "").replace(/'/g, "\\'");
 
     return `
       <img src="${resolved}"
            onerror="if(this.dataset.triedFb!=='1'){this.dataset.triedFb='1';this.src='${safeFb}';}else{this.style.display='none';}"
-           class="absolute left-1/2 pointer-events-none object-contain"
-           style="top:${cfg.top}%; width:${cfg.width}%; height:${cfg.height}%; transform:translateX(-50%) scale(${cfg.scaleX || 1}, ${cfg.scaleY || 1}); z-index:${zIndex};"
+           class="absolute pointer-events-none object-contain"
+           style="top:${cfg.top}%; left:${cfg.left || 50}%; width:${cfg.width}%; height:${cfg.height}%; transform:translateX(-50%) scale(${cfg.scaleX || 1}, ${cfg.scaleY || 1}); z-index:${zIndex};"
            alt="" />
     `;
   };
@@ -218,7 +281,6 @@ function grantRandomChestLoot(profKey, chestType) {
   const tier = chestType === "gold" ? "gold" : (chestType === "silver" ? "silver" : "bronze");
   const lootLines = [];
 
-  // 1. Losowanie elementu ubrania z danej lub niższej rangi
   const allowedTiers = tier === "gold" ? ["gold", "silver"] : (tier === "silver" ? ["silver", "bronze"] : ["bronze"]);
   const unownedItems = WARDROBE_ITEMS.filter(it => allowedTiers.includes(it.tier) && !p.unlockedItems.includes(it.id));
   const fallbackUnowned = WARDROBE_ITEMS.filter(it => !p.unlockedItems.includes(it.id));
@@ -235,7 +297,6 @@ function grantRandomChestLoot(profKey, chestType) {
     lootLines.push(`⭐ Bonusowe gwiazdki (cała garderoba zebrana!): <strong>+${bonus} ⭐</strong>!`);
   }
 
-  // 2. W Srebrnej i Złotej skrzyni szansa na nowego zwierzaka
   if (tier === "gold" || tier === "silver") {
     const unownedPets = COMPANION_PETS.filter(pet => !p.memoryAnimals.includes(pet.id));
     if (unownedPets.length > 0) {
@@ -246,7 +307,6 @@ function grantRandomChestLoot(profKey, chestType) {
     }
   }
 
-  // 3. Naklejka do wspólnego klasera (1–2 szt.)
   const stickersCount = tier === "gold" ? 2 : 1;
   if (!Array.isArray(state.stats.stickers)) state.stats.stickers = [];
   const unownedStickers = STICKERS_DATABASE.filter(s => !state.stats.stickers.includes(s.id));
@@ -257,7 +317,6 @@ function grantRandomChestLoot(profKey, chestType) {
     lootLines.push(`${st.icon} Nowa naklejka do Klasera: <strong>${st.name}</strong>!`);
   }
 
-  // 4. Dodatkowe gwiazdki
   const starGift = tier === "gold" ? 25 : (tier === "silver" ? 15 : 10);
   p.stars = (p.stars || 0) + starGift;
   lootLines.push(`⭐ Dodatkowe gwiazdki: <strong>+${starGift} ⭐</strong>!`);
@@ -318,9 +377,6 @@ function closeRewardPopupModal() {
    KLASER NAKLEJEK ORAZ ODZNAKI OSIĄGNIĘĆ
    ============================================================================ */
 
-// ------------------------------------------------------------------------
-// SKLEPIK ZE SKRZYNIAMI (BRĄZOWA 50 ⭐, SREBRNA 120 ⭐, ZŁOTA 250 ⭐)
-// ------------------------------------------------------------------------
 const CHEST_SHOP_TIERS = [
   {
     tier: "bronze",
@@ -503,7 +559,7 @@ function renderAvatarWardrobeContent() {
           ${list.map(it => {
             const owned = profKey === "tata" || p.unlockedItems.includes(it.id);
             const equipped = p.avatar[slotKey] === it.id;
-            const fb = getFallbackOutfitPath(it.id);
+            const fb = typeof getFallbackOutfitPath === "function" ? getFallbackOutfitPath(it.id) : it.id;
             const tierBadge = it.tier === "gold" ? "👑" : (it.tier === "silver" ? "🥈" : "📦");
             return `
               <button onclick="${owned ? `toggleEquipWardrobeItem('${slotKey}','${it.id}')` : ""}" ${owned ? "" : "disabled"}
@@ -528,7 +584,6 @@ function renderAvatarWardrobeContent() {
     `;
   };
 
-  // Naklejki do przypięcia obok awatara (ze wspólnego Klasera)
   const ownedStickers = STICKERS_DATABASE.filter(s => (state.stats.stickers || []).includes(s.id));
   const stickerSelectorHtml = `
     <div class="p-3 rounded-2xl bg-pink-50/70 border-2 border-pink-200">
@@ -547,7 +602,6 @@ function renderAvatarWardrobeContent() {
     </div>
   `;
 
-  // Zwierzaki towarzysze + Spiżarnia karmienia
   const activePetId = p.avatar.pet;
   const activePetObj = activePetId ? COMPANION_PETS.find(x => x.id === activePetId) : null;
   const activePetXp = activePetId ? ((p.petXp && p.petXp[activePetId]) || 0) : 0;
@@ -598,7 +652,6 @@ function renderAvatarWardrobeContent() {
     </div>
   `;
 
-  // Panel kalibracji ubrań (tylko Tata)
   let calibPanelHtml = "";
   if (profKey === "tata" && window._calibOpen) {
     const cal = getAvatarCalibration();
@@ -610,10 +663,14 @@ function renderAvatarWardrobeContent() {
         <select onchange="window._calibActiveType=this.value; renderAvatarWardrobeContent();" class="w-full p-1.5 rounded-xl border border-indigo-300 font-bold bg-white">
           ${Object.keys(cal).map(k => `<option value="${k}" ${k === actType ? "selected" : ""}>${cal[k].label}</option>`).join("")}
         </select>
-        <div>Góra/Dół (top): <strong>${c.top}%</strong> <input type="range" min="-20" max="80" step="1" value="${c.top}" oninput="updateAvatarCalibProp('${actType}','top',this.value)" class="w-full" /></div>
-        <div>Szerokość (width): <strong>${c.width}%</strong> <input type="range" min="15" max="120" step="1" value="${c.width}" oninput="updateAvatarCalibProp('${actType}','width',this.value)" class="w-full" /></div>
-        <div>Wysokość (height): <strong>${c.height}%</strong> <input type="range" min="15" max="120" step="1" value="${c.height}" oninput="updateAvatarCalibProp('${actType}','height',this.value)" class="w-full" /></div>
-        <button onclick="saveAvatarCalibration(DEFAULT_AVATAR_CALIBRATION); renderAvatarWardrobeContent();" class="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[11px]">Przywróć domyślne</button>
+        <div>⬆️⬇️ Góra/Dół (top): <strong>${c.top}%</strong> <input type="range" min="-20" max="85" step="1" value="${c.top}" oninput="updateAvatarCalibProp('${actType}','top',this.value)" class="w-full" /></div>
+        <div>⬅️➡️ Lewo/Prawo (left): <strong>${c.left}%</strong> <input type="range" min="25" max="75" step="1" value="${c.left}" oninput="updateAvatarCalibProp('${actType}','left',this.value)" class="w-full" /></div>
+        <div>↔️ Szerokość (width): <strong>${c.width}%</strong> <input type="range" min="15" max="110" step="1" value="${c.width}" oninput="updateAvatarCalibProp('${actType}','width',this.value)" class="w-full" /></div>
+        <div>↕️ Wysokość (height): <strong>${c.height}%</strong> <input type="range" min="10" max="110" step="1" value="${c.height}" oninput="updateAvatarCalibProp('${actType}','height',this.value)" class="w-full" /></div>
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button onclick="resetSingleAvatarCalib('${actType}')" class="px-3 py-1 rounded-lg bg-amber-100 text-amber-900 font-bold text-[11px] border border-amber-300">Resetuj tę warstwę</button>
+          <button onclick="resetAllAvatarCalib()" class="px-3 py-1 rounded-lg bg-rose-100 text-rose-800 font-bold text-[11px] border border-rose-300">Przywróć wszystkie domyślne</button>
+        </div>
       </div>
     `;
   }
@@ -642,6 +699,22 @@ function updateAvatarCalibProp(typeKey, prop, val) {
   if (!cal[typeKey]) return;
   cal[typeKey][prop] = parseFloat(val);
   saveAvatarCalibration(cal);
+  renderAvatarWardrobeContent();
+}
+
+function resetSingleAvatarCalib(typeKey) {
+  if (getActiveProfileKey() !== "tata") return;
+  const cal = getAvatarCalibration();
+  if (!DEFAULT_AVATAR_CALIBRATION[typeKey]) return;
+  cal[typeKey] = { ...DEFAULT_AVATAR_CALIBRATION[typeKey] };
+  saveAvatarCalibration(cal);
+  renderAvatarWardrobeContent();
+}
+
+function resetAllAvatarCalib() {
+  if (getActiveProfileKey() !== "tata") return;
+  localStorage.removeItem("akademia_avatar_calib_v1");
+  saveAvatarCalibration(DEFAULT_AVATAR_CALIBRATION);
   renderAvatarWardrobeContent();
 }
 

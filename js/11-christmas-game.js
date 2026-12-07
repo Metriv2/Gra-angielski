@@ -998,7 +998,7 @@ function placeItemOnXmasTreeZone(zoneId) {
       { lang: "en", text: target.en },
       { lang: "pl", text: `Świetnie! ${target.pl} na swoim miejscu!` }
     ], goNext);
-    window._xmasStepGuardTimer = setTimeout(goNext, 5500);
+    window._xmasStepGuardTimer = setTimeout(goNext, state.turtleMode ? 14000 : 11000);
   } else {
     xg.zoneMistakes++;
     playEffect("wrong");
@@ -1032,7 +1032,7 @@ function turnOnXmasLights() {
     { lang: "en", text: "Merry Christmas!" },
     { lang: "pl", text: "Ale pięknie świeci choinka! Teraz upieczemy i pomalujemy świąteczny piernik!" }
   ], goCookie);
-  window._xmasStepGuardTimer = setTimeout(goCookie, 6500);
+  window._xmasStepGuardTimer = setTimeout(goCookie, state.turtleMode ? 15000 : 12000);
 }
 
 // ------------------------------------------------------------------------
@@ -1288,6 +1288,8 @@ function playJingleBellsMelody() {
 function triggerSantaMagicalNight() {
   const xg = state.xmasGame;
   if (!xg || xg._transitioning) return;
+  clearXmasTimers();
+  clearTimeout(window._xmasSpeechDelayTimer);
   xg._transitioning = true;
   xg.santaVisited = true;
   renderChristmasGameStage(true);
@@ -1298,19 +1300,21 @@ function triggerSantaMagicalNight() {
     if (moved || state.xmasGame !== xg) return;
     moved = true;
     clearXmasTimers();
+    clearTimeout(window._xmasSpeechDelayTimer);
     xg._transitioning = false;
     xg.stage = "finale";
     finishChristmasGameAndReward();
   };
 
-  setTimeout(() => {
+  window._xmasSpeechDelayTimer = setTimeout(() => {
+    if (moved || state.xmasGame !== xg) return;
     speakSequence([
       { lang: "en", text: "Ho, ho, ho! Thank you! Merry Christmas!" },
       { lang: "pl", text: "Mikołaj odwiedził nasz dom i zostawił prezenty pod choinką!" }
     ], goFinale);
-  }, 2400);
+  }, 3200);
 
-  window._xmasStepGuardTimer = setTimeout(goFinale, 9500);
+  window._xmasStepGuardTimer = setTimeout(goFinale, state.turtleMode ? 22000 : 18000);
 }
 
 function openXmasEarnedChest() {
@@ -1387,7 +1391,7 @@ function finishChristmasGameAndReward() {
     { lang: "pl", text: finalPlSpeech }
   ], () => {
     if (xg.chestEarnedNow && !xg.chestOpened) {
-      openXmasEarnedChest();
+      setTimeout(() => openXmasEarnedChest(), 1100);
     }
   });
 }

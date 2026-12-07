@@ -855,6 +855,7 @@ function renderCurrentQuestion() {
   if (q.prep && q.container && typeof renderPrepChoosePic === "function") return renderPrepChoosePic(lesson);
   if (q.colorEn && q.objEn) return renderColorMixGame(lesson);
   if (activeMode === "shop_cart_game") return renderShopCartGame(lesson);
+  if (activeMode === "shop_seller_game" && typeof renderShopSellerGame === "function") return renderShopSellerGame(lesson);
   if (activeMode === "doctor_game") return renderDoctorGame(lesson);
   if (activeMode === "riddles_game") return renderRiddlesGame(lesson);
   if (activeMode === "color_mix_game") return renderColorMixGame(lesson);

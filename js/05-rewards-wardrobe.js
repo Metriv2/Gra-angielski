@@ -21,7 +21,8 @@ const AVATAR_LAYER_FALLBACKS = {
 function readAvatarLayerBox(calObj, cType) {
   const fb = AVATAR_LAYER_FALLBACKS[cType] || AVATAR_LAYER_FALLBACKS.shirt;
   const c = (calObj && calObj[cType]) || {};
-  const pickNum = (a, b, def) => Number.isFinite(Number(a)) ? Number(a) : (Number.isFinite(Number(b)) ? Number(b) : def);
+  const isNum = v => v !== null && v !== undefined && v !== "" && Number.isFinite(Number(v));
+  const pickNum = (a, b, def) => isNum(a) ? Number(a) : (isNum(b) ? Number(b) : def);
   const sc = pickNum(c.scale, c.scaleX, fb.scale);
   return {
     label: c.label || cType,
@@ -150,7 +151,7 @@ function renderBoyAvatarSvg(profKey, size = 90) {
     const cType = (meta && meta.calibType) || defaultCalibType;
     const cfg = readAvatarLayerBox(cal, cType);
     const safeFb = String(fallback || "").replace(/'/g, "\\'");
-    return `<img src="${resolved}" onerror="if(this.dataset.triedFb!=='1'){this.dataset.triedFb='1';this.src='${safeFb}';}else{this.style.display='none';}" class="absolute pointer-events-none object-contain" style="top:${cfg.top}%; left:${cfg.left}%; width:${cfg.width}%; height:${cfg.height}%; transform:translateX(-50%) scale(${cfg.scaleX}, ${cfg.scaleY}); z-index:${zIndex};" alt="" />`;
+    return `<img src="${resolved}" onerror="if(this.dataset.triedFb!=='1'){this.dataset.triedFb='1';this.src='${safeFb}';}else{this.style.display='none';}" return `<img src="${resolved}" onerror="if(this.dataset.triedFb!=='1'){this.dataset.triedFb='1';this.src='${safeFb}';}else{this.style.display='none';}" class="absolute pointer-events-none object-fill" style="top:${cfg.top}%; left:${cfg.left}%; width:${cfg.width}%; height:${cfg.height}%; object-fit:fill; transform:translateX(-50%) scale(${cfg.scaleX}, ${cfg.scaleY}); z-index:${zIndex};" alt="" />`;
   };
 
   const petObj = av.pet ? COMPANION_PETS.find(x => x.id === av.pet) : null;

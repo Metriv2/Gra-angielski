@@ -1020,7 +1020,8 @@ function renderMicGame(lesson) {
   const isIgor = isEffectiveIgorMode();
   const isBossMode = typeof isAnyBossBattleMode === "function" ? isAnyBossBattleMode() : Boolean(state.isCoopDragonMode);
   const isBossMic = isBossMode && Boolean(q._dragonMicQuestion);
-  const isTranslation = !isIgor && (Boolean(q._robotTranslateMic) || (!isBossMic && !q._inlineMicQuestion && (state.roundIndex % 2 === 1)));
+  const isBossTranslate = isBossMic && Boolean(q._bossTranslateMic || q._robotTranslateMic);
+  const isTranslation = isBossTranslate || (!isIgor && !isBossMic && !q._inlineMicQuestion && (state.roundIndex % 2 === 1));
   window._micTranslationMode = isTranslation;
 
   const speaker = getActiveMicSpeakerInfo();
@@ -1037,8 +1038,12 @@ function renderMicGame(lesson) {
     badgeTitle = `🎤 Zadanie z mikrofonem dla ${speaker.nameUpper}!`;
   }
 
-  const displayTitle = isTranslation ? `<span class="text-slate-500 font-normal">Jak powiesz: </span>"${q.pl}"?` : `"${q.en}"`;
-  const subTitle = isTranslation ? `<span class="text-rose-600">Nie podglądaj! Przetłumacz i wymów.</span>` : `${q.pl} ${q.phonetic ? '[' + q.phonetic + ']' : ''}`;
+  const displayTitle = isBossTranslate
+    ? `<span class="text-slate-500 font-normal">Powiedz po angielsku: </span>"${q.pl}"`
+    : (isTranslation ? `<span class="text-slate-500 font-normal">Jak powiesz: </span>"${q.pl}"?` : `"${q.en}"`);
+  const subTitle = isBossTranslate
+    ? `<span class="text-rose-600">Powiedz słówko po angielsku do mikrofonu, aby zadać cios!</span>`
+    : (isTranslation ? `<span class="text-rose-600">Nie podglądaj! Przetłumacz i wymów.</span>` : `${q.pl} ${q.phonetic ? '[' + q.phonetic + ']' : ''}`);
 
   const initialBoxClass = (isBossMic && triesCount >= 5)
     ? "p-4 rounded-3xl bg-amber-100 border-4 border-amber-500 font-extrabold text-sm text-amber-950 mb-5 flex flex-col items-center justify-center gap-2 text-center"
@@ -1046,7 +1051,7 @@ function renderMicGame(lesson) {
 
   const initialBoxHtml = (isBossMic && triesCount >= 5)
     ? `👨‍💻 Tato, posłuchaj ${speaker.name === "Igor" ? "Igora" : "Huberta"}! Jeśli powiedział dobrze, kliknij zielony przycisk <strong>🔒 Zalicz (Tata)</strong>!`
-    : `<div>1. Kliknij 🔊 Posłuchaj &nbsp;➔&nbsp; 2. Kliknij 🎤 Mów!</div>
+    : `<div>${isBossTranslate ? `Kliknij <strong>🎤 Mów!</strong> i powiedz po angielsku: <strong>„${q.pl}”</strong>!` : `1. Kliknij 🔊 Posłuchaj &nbsp;➔&nbsp; 2. Kliknij 🎤 Mów!`}</div>
        <div id="eqVisualizer" class="hidden items-end gap-1 h-10 my-1">
          <div class="w-1.5 bg-rose-500 rounded-full eq-bar-1"></div><div class="w-1.5 bg-rose-500 rounded-full eq-bar-2"></div>
          <div class="w-1.5 bg-rose-500 rounded-full eq-bar-3"></div><div class="w-1.5 bg-rose-500 rounded-full eq-bar-4"></div>
@@ -1067,18 +1072,25 @@ function renderMicGame(lesson) {
         ${initialBoxHtml}
       </div>
       <div class="flex flex-wrap justify-center gap-3">
-        <button onclick="listenMicPromptSafely('${safeEnJs}')" class="kid-card px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-base shadow">🔊 Posłuchaj</button>
+        <button onclick="listenMicPromptSafely('${safeEnJs}')" class="kid-card px-5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-base shadow">${isBossTranslate ? '💡🔊 Podpowiedź' : '🔊 Posłuchaj'}</button>
         <button id="btnStartMic" onclick="startSpeechCheck()" class="kid-card px-6 py-3 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-base shadow-lg">🎤 Mów!</button>
         <button id="btnParentMicApprove" onclick="requestParentMicApproval()" class="kid-card px-5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-600 text-emerald-950 font-bold text-sm shadow border-2 border-emerald-600 ${dadBtnHighlight}">🔒 Zalicz (Tata)</button>
       </div>
     </div>
   `;
 
-  if (isBossMic) {
+  if (isBossTranslate) {
+    const enemyGen = state.isRobotBossMode ? "Potężnego Robota" : "Smoka";
+    const spokenPl = String(q.pl || "").replace(/\s*\/\s*/g, " lub ").trim().toLowerCase();
+    speakSequence([
+      { lang: "pl", text: `Uwaga ${speaker.name}! Atak głosowy na ${enemyGen}! Powiedz do mikrofonu, jak będzie po angielsku: ${spokenPl}!` }
+    ]);
+  } else if (isBossMic) {
     const enemyGen = state.isRobotBossMode ? "Potężnego Robota" : "Smoka";
     speakSequence([{ lang: "pl", text: `Uwaga ${speaker.name}! Specjalny atak głosowy na ${enemyGen}! Kliknij Mów i powiedz:` }, { lang: "en", text: q.en }]);
   } else if (isTranslation) {
-    speakSequence([{ lang: "pl", text: `Powiedz głośno po angielsku: ${q.pl}!` }]);
+    const spokenPl = String(q.pl || "").replace(/\s*\/\s*/g, " lub ").trim().toLowerCase();
+    speakSequence([{ lang: "pl", text: `Powiedz głośno po angielsku: ${spokenPl}!` }]);
   } else {
     speakSequence([{ lang: "pl", text: "Posłuchaj, kliknij Mów i powtórz:" }, { lang: "en", text: q.en }]);
   }
@@ -1098,7 +1110,7 @@ function startSpeechCheck() {
 
   if (box) {
     box.className = "p-4 rounded-3xl bg-emerald-100 border-4 border-emerald-500 font-extrabold text-base text-emerald-950 mb-5 flex flex-col items-center justify-center gap-2 text-center";
-    const helperTxt = window._micTranslationMode ? `Tłumaczysz: "${q.pl}"` : `Powiedz słowo: "${q.en}"`;
+    const helperTxt = window._micTranslationMode ? `Powiedz po angielsku: "${q.pl}"` : `Powiedz słowo: "${q.en}"`;
     box.innerHTML = `🟢 SŁUCHAM! MÓW GŁOŚNO PO ANGIELSKU 🎙️<br><span class="text-xs font-bold text-emerald-800">${helperTxt}</span><div id="eqVisualizer" class="flex items-end gap-1 h-10 mt-1"><div class="w-1.5 bg-emerald-600 rounded-full eq-bar-1"></div><div class="w-1.5 bg-emerald-600 rounded-full eq-bar-2"></div><div class="w-1.5 bg-emerald-600 rounded-full eq-bar-3"></div><div class="w-1.5 bg-emerald-600 rounded-full eq-bar-4"></div><div class="w-1.5 bg-emerald-600 rounded-full eq-bar-5"></div></div>`;
   }
 
@@ -1153,7 +1165,7 @@ function startSpeechCheck() {
             const kidGen = speaker.name === "Igor" ? "Igora" : "Huberta";
             if (box) {
               box.className = "p-4 rounded-3xl bg-amber-100 border-4 border-amber-500 font-extrabold text-sm text-amber-950 mb-5 text-center";
-              box.innerHTML = `👨‍💻 Tato, posłuchaj ${kidGen}! Jeśli powiedział dobrze, kliknij zielony przycisk <strong>🔒 Zalicz (Tata)</strong>!<br><span class="text-xs font-bold text-slate-700">${finalHeard ? `(Mikrofon usłyszał: "${finalHeard}", szukamy: "${q.en}")` : `Możecie też spróbować ponownie, klikając 🎤 Mów!`}</span>`;
+              box.innerHTML = `👨‍💻 Tato, posłuchaj ${kidGen}! Jeśli powiedział dobrze, kliknij zielony przycisk <strong>🔒 Zalicz (Tata)</strong>!<br><span class="text-xs font-bold text-slate-700">${finalHeard ? `(Mikrofon usłyszał: "${finalHeard}", szukamy: "${q.en}")` : `Szukamy: „${q.en}” — możecie też spróbować ponownie, klikając 🎤 Mów!`}</span>`;
             }
             if (q._dragonMicTries === 5) {
               speakSequence([{ lang: "pl", text: `Tato, posłuchaj proszę ${kidGen} i jeśli powiedział dobrze, kliknij przycisk Zalicz!` }]);
@@ -1163,8 +1175,10 @@ function startSpeechCheck() {
 
           if (box) {
             box.className = "p-4 rounded-3xl bg-amber-100 border-2 border-amber-400 font-extrabold text-sm text-amber-950 mb-5 text-center";
+            const hideAnswerHint = window._micTranslationMode && q._dragonMicTries < 3;
+            const hintSuffix = hideAnswerHint ? ` — powiedz po angielsku „${q.pl}”` : ` (szukamy: "${q.en}")`;
             box.innerHTML = finalHeard
-              ? `🎧 Usłyszałem: "${finalHeard}" (szukamy: "${q.en}").<br>Spróbuj jeszcze raz! Kliknij 🎤 Mów! (Próba ${q._dragonMicTries + 1})`
+              ? `🎧 Usłyszałem: "${finalHeard}"${hintSuffix}.<br>Spróbuj jeszcze raz! Kliknij 🎤 Mów! (Próba ${q._dragonMicTries + 1})`
               : `🎧 Cicho... Nic nie usłyszałem. Zbliż telefon i kliknij 🎤 Mów! (Próba ${q._dragonMicTries + 1})`;
           }
           return;

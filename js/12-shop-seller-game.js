@@ -1,7 +1,7 @@
 /* ============================================================================
    PLIK: js/12-shop-seller-game.js
-   MINI-GRA: "🧑‍💼 SKLEPIK: SPRZEDAWCA" (3 SCENY: LADA Z AWATAREM -> DUŻY REGAŁ
-   ZE WSZYSTKIMI 28 PRODUKTAMI SPOŻYWCZYMI -> KASA FISKALNA I ZAPŁATA)
+   MINI-GRA: "🧑‍💼 SKLEPIK: SPRZEDAWCA" (3 SCENY: WSTĘP + LADA Z AWATAREM ->
+   DUŻY REGAŁ Z PODŚWIETLANĄ POMOCĄ I KARTKĄ -> KASA FISKALNA I ZAPŁATA)
    ============================================================================ */
 
 (function ensureShopSellerGameStyles() {
@@ -75,7 +75,11 @@ function writeShopSellerChestEarnedDate(playerObj, profKey) {
 
 function clearShopSellerTimers() {
   clearTimeout(window._shopSellerTransitionTimer);
+  clearTimeout(window._shopSellerFinaleSpeechTimer);
+  clearTimeout(window._shopSellerChestTimer);
   window._shopSellerTransitionTimer = null;
+  window._shopSellerFinaleSpeechTimer = null;
+  window._shopSellerChestTimer = null;
 }
 
 // ------------------------------------------------------------------------
@@ -87,7 +91,6 @@ function playShopCashRegisterSound() {
     if (audioCtx.state === "suspended") audioCtx.resume();
     const now = audioCtx.currentTime;
 
-    // Krótkie kliknięcie szuflady kasy
     const clickOsc = audioCtx.createOscillator();
     const clickGain = audioCtx.createGain();
     clickOsc.type = "square";
@@ -100,7 +103,6 @@ function playShopCashRegisterSound() {
     clickOsc.start(now);
     clickOsc.stop(now + 0.07);
 
-    // Dzwonek kasy fiskalnej (E6 -> B6 -> E7)
     [
       [1318.5, 0.08, 0.28, 0.22],
       [1975.5, 0.16, 0.36, 0.24],
@@ -166,25 +168,21 @@ function getShopSellerCatalog() {
 
   const lessonsArr = Array.isArray(state.lessons) ? state.lessons : [];
 
-  // 1. Sklep i Piekarnia (wyłącznie produkty, bez zwrotów)
   const bakery = lessonsArr.find(l => l && (l.id === "bakery_shop" || l.type === "vocab_and_shop"));
   if (bakery && Array.isArray(bakery.items)) {
     bakery.items.filter(it => it && it.isProduct && it.en).forEach(it => pushItem(it.en, it.pl, it.icon));
   }
 
-  // 2. Owoce i Warzywa
   const fruits = lessonsArr.find(l => l && l.id === "fruits_veggies");
   if (fruits && Array.isArray(fruits.items)) {
     fruits.items.filter(it => it && it.en).forEach(it => pushItem(it.en, it.pl, it.icon));
   }
 
-  // 3. Kuchnia Pankejków
   const pancakes = lessonsArr.find(l => l && l.id === "pancakes_cooking");
   if (pancakes && Array.isArray(pancakes.items)) {
     pancakes.items.filter(it => it && it.en).forEach(it => pushItem(it.en, it.pl, it.icon));
   }
 
-  // 4. Słodkości z lekcji świątecznej (Piernik i Laska cukrowa)
   pushItem("Gingerbread", "Piernik", "🍪");
   pushItem("Candy cane", "Laska cukrowa", "🍬");
 
@@ -254,13 +252,12 @@ function startShopSellerMiniGame(lessonObj = null) {
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
   const catalog = getShopSellerCatalog();
-  // Losowo od 5 do 8 różnych produktów (taki sam zakres dla Igora i Huberta)
   const orderCount = Math.min(catalog.length, 5 + Math.floor(Math.random() * 4));
   const orderItems = shuffleArray(catalog).slice(0, orderCount);
   const shelfItems = shuffleArray(catalog);
 
   state.shopSellerGame = {
-    stage: "counter_order", // counter_order -> shelf_pick -> checkout_finale
+    stage: "counter_order",
     orderItems,
     shelfItems,
     collectedIds: [],
@@ -284,14 +281,13 @@ function getShopSellerDailyChestBadgeHtml() {
     : `<span class="px-2.5 py-1 rounded-full bg-amber-100 text-amber-900 font-extrabold text-[11px] border border-amber-400">🎁 Dzisiejsza skrzynia sprzedawcy: 1/1 dostępna!</span>`;
 }
 
-function speakShopSellerOrderList(onlyRemaining = false) {
-  const sg = state.shopSellerGame;
-  if (!sg) return;
-  const list = onlyRemaining
-    ? sg.orderItems.filter(it => !sg.collectedIds.includes(it.id))
-    : sg.orderItems;
-  if (list.length === 0) return;
+function setShopSellerRepeatHighlight(active) {
+  const btn = document.getElementById("shopSellerRepeatBtn");
+  if (!btn) return;
+  btn.classList.toggle("tutorial-highlight", Boolean(active));
+}
 
+function buildShopOrderSpeechSegments(list, onlyRemaining = false) {
   const setChipGlow = (id, active) => {
     const el = document.getElementById(`shopOrderChip_${id}`);
     if (el) el.classList.toggle("word-glow", Boolean(active));
@@ -316,7 +312,35 @@ function speakShopSellerOrderList(onlyRemaining = false) {
     });
   });
 
+  return segments;
+}
+
+function speakShopSellerOrderList(onlyRemaining = false, withPolishIntro = false) {
+  const sg = state.shopSellerGame;
+  if (!sg) return;
+  const list = onlyRemaining
+    ? sg.orderItems.filter(it => !sg.collectedIds.includes(it.id))
+    : sg.orderItems;
+  if (list.length === 0) return;
+
+  const segments = [];
+  if (withPolishIntro) {
+    segments.push({
+      lang: "pl",
+      text: "Witaj w sklepiku! Dzisiaj jesteś sprzedawcą za ladą! Zaraz podejdzie Sówka i powie po angielsku, jakie produkty chce kupić. Zapamiętaj je dobrze!"
+    });
+  }
+  segments.push(...buildShopOrderSpeechSegments(list, onlyRemaining));
   speakSequence(segments);
+}
+
+function handleShopSellerRepeatClick() {
+  const sg = state.shopSellerGame;
+  if (!sg || sg.stage !== "shelf_pick") return;
+  sg.showNoteList = true;
+  setShopSellerRepeatHighlight(false);
+  renderShopSellerStage(true);
+  speakShopSellerOrderList(true, false);
 }
 
 function goToShopSellerShelf() {
@@ -327,14 +351,6 @@ function goToShopSellerShelf() {
   sg.stage = "shelf_pick";
   sg.wrongStreak = 0;
   renderShopSellerStage(false);
-}
-
-function toggleShopSellerNoteList() {
-  const sg = state.shopSellerGame;
-  if (!sg) return;
-  sg.showNoteList = !sg.showNoteList;
-  playEffect("beep");
-  renderShopSellerStage(true);
 }
 
 function renderShopSellerStage(skipSpeech = false) {
@@ -350,7 +366,7 @@ function renderShopSellerStage(skipSpeech = false) {
   const sellerName = PROFILE_META[profKey] ? PROFILE_META[profKey].name : "SPRZEDAWCA";
 
   // ----------------------------------------------------------------------
-  // SCENA 1: PRZY LADZIE (AWATAR CHŁOPCA + SÓWKA SKŁADA ZAMÓWIENIE)
+  // SCENA 1: PRZY LADZIE (WSTĘP + AWATAR CHŁOPCA + ZAMÓWIENIE SÓWKI)
   // ----------------------------------------------------------------------
   if (sg.stage === "counter_order") {
     const countLabel = typeof plCount === "function"
@@ -360,7 +376,6 @@ function renderShopSellerStage(skipSpeech = false) {
     mc.innerHTML = `
       ${renderTopGameBar(bakeryLesson)}
       <div class="bg-white rounded-3xl shadow-2xl border-4 border-emerald-400 overflow-hidden max-w-4xl mx-auto">
-        <!-- Markiza sklepowa -->
         <div class="shop-awning h-8 w-full relative flex items-center justify-center">
           <span class="px-4 py-0.5 rounded-full bg-amber-950 text-amber-200 font-extrabold text-xs tracking-wider shadow">
             🏪 SKLEPIK I PIEKARNIA • ${sellerName} ZA LADĄ
@@ -370,17 +385,16 @@ function renderShopSellerStage(skipSpeech = false) {
         <div class="p-4 md:p-5 text-center bg-gradient-to-b from-amber-50/70 via-white to-orange-50/60">
           <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
             <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-xs">
-              🧑‍💼 Scena 1/3: Klient Sówka składa zamówienie (${countLabel})
+              🧑‍💼 Scena 1/3: Jesteś sprzedawcą! Zapamiętaj zamówienie Sówki (${countLabel})
             </span>
             ${getShopSellerDailyChestBadgeHtml()}
           </div>
 
-          <!-- Dymek z zamówieniem Sówki -->
           <div class="bg-amber-50 border-3 border-amber-300 rounded-3xl p-3.5 md:p-4 mb-4 shadow-sm text-left">
             <div class="flex items-start gap-3">
-              <button onclick="speakShopSellerOrderList(false)" class="kid-card w-12 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-2xl shadow flex items-center justify-center shrink-0" title="Posłuchaj zamówienia jeszcze raz">🔊</button>
+              <button onclick="speakShopSellerOrderList(false, false)" class="kid-card w-12 h-12 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-2xl shadow flex items-center justify-center shrink-0" title="Posłuchaj zamówienia jeszcze raz">🔊</button>
               <div class="flex-1">
-                <div class="text-xs font-extrabold uppercase text-amber-800">🦉 Klient Sówka mówi po angielsku:</div>
+                <div class="text-xs font-extrabold uppercase text-amber-800">🦉 Klient Sówka podchodzi do lady i mówi po angielsku:</div>
                 <div class="text-base md:text-lg font-extrabold text-slate-900 mt-0.5">"Good morning! Please give me..."</div>
                 <div class="flex flex-wrap gap-1.5 mt-2">
                   ${sg.orderItems.map(it => `
@@ -393,10 +407,8 @@ function renderShopSellerStage(skipSpeech = false) {
             </div>
           </div>
 
-          <!-- Scenka sklepowa: Awatar za ladą + Sówka przed ladą -->
           <div class="relative rounded-3xl border-3 border-amber-300 bg-gradient-to-b from-sky-100 via-amber-50 to-amber-100 pt-4 overflow-hidden shadow-inner">
             <div class="flex items-end justify-around px-3 sm:px-8">
-              <!-- Sprzedawca (Awatar chłopca) -->
               <div class="flex flex-col items-center relative z-10 -mb-5">
                 <span class="mb-1 px-2.5 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold text-[10px] shadow">
                   🧑‍💼 ${sellerName}
@@ -404,7 +416,6 @@ function renderShopSellerStage(skipSpeech = false) {
                 ${typeof renderBoyAvatarSvg === "function" ? renderBoyAvatarSvg(profKey, 126) : `<div class="text-7xl">👦</div>`}
               </div>
 
-              <!-- Kasa fiskalna na środku -->
               <div class="hidden sm:flex flex-col items-center z-20 mb-1">
                 <div class="px-2.5 py-1 rounded-xl bg-slate-800 text-emerald-300 font-mono font-extrabold text-xs border-2 border-slate-500 shadow">
                   🧾 0.00 £
@@ -412,7 +423,6 @@ function renderShopSellerStage(skipSpeech = false) {
                 <div class="text-4xl drop-shadow">🖥️</div>
               </div>
 
-              <!-- Klient Sówka -->
               <div class="flex flex-col items-center z-20 mb-2">
                 <div class="text-6xl md:text-7xl float-anim drop-shadow-md">🦉</div>
                 <span class="px-2.5 py-0.5 rounded-full bg-amber-200 text-amber-950 font-extrabold text-[10px] border border-amber-400">
@@ -421,7 +431,6 @@ function renderShopSellerStage(skipSpeech = false) {
               </div>
             </div>
 
-            <!-- Drewniana lada -->
             <div class="shop-wood-counter relative z-20 h-14 w-full flex items-center justify-center gap-3 px-4">
               <span class="text-2xl">🧺</span>
               <span class="text-amber-100 font-extrabold text-xs md:text-sm tracking-wide drop-shadow">
@@ -431,7 +440,7 @@ function renderShopSellerStage(skipSpeech = false) {
           </div>
 
           <div class="mt-4 flex flex-col sm:flex-row items-center justify-center gap-2.5">
-            <button onclick="speakShopSellerOrderList(false)" class="kid-card w-full sm:w-auto px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold text-sm shadow">
+            <button onclick="speakShopSellerOrderList(false, false)" class="kid-card w-full sm:w-auto px-5 py-3 rounded-2xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold text-sm shadow">
               🔊 Posłuchaj zamówienia jeszcze raz
             </button>
             <button onclick="goToShopSellerShelf()" class="kid-card w-full sm:w-auto px-7 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:brightness-105 text-white font-extrabold text-base shadow-lg">
@@ -443,7 +452,7 @@ function renderShopSellerStage(skipSpeech = false) {
     `;
 
     if (!skipSpeech) {
-      speakShopSellerOrderList(false);
+      speakShopSellerOrderList(false, true);
     }
     return;
   }
@@ -457,7 +466,6 @@ function renderShopSellerStage(skipSpeech = false) {
     const totalOrder = sg.orderItems.length;
     const collectedCount = sg.collectedIds.length;
 
-    // Podział regału na drewniane półki po 7 produktów w rzędzie (na telefonie zawija się w 4 kolumny)
     const shelfRows = [];
     for (let i = 0; i < sg.shelfItems.length; i += 7) {
       shelfRows.push(sg.shelfItems.slice(i, i + 7));
@@ -480,10 +488,10 @@ function renderShopSellerStage(skipSpeech = false) {
       `;
     }).join("");
 
-    const noteHtml = sg.showNoteList
-      ? `<div class="mb-2.5 p-2.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-xs font-extrabold text-amber-950 flex flex-wrap items-center justify-center gap-1.5">
-           <span>📝 Zostało do zebrania:</span>
-           ${remainingItems.map(it => `<span id="shopOrderChip_${it.id}" class="px-2.5 py-0.5 rounded-xl bg-white border border-amber-400 text-slate-900">${it.en}</span>`).join("")}
+    const noteHtml = (sg.showNoteList && remainingItems.length > 0)
+      ? `<div class="mb-2.5 p-2.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-xs font-extrabold text-amber-950 flex flex-wrap items-center justify-center gap-1.5 shadow-sm">
+           <span>📝 Kartka — zostało do zebrania:</span>
+           ${remainingItems.map(it => `<span id="shopOrderChip_${it.id}" class="px-2.5 py-0.5 rounded-xl bg-white border-2 border-amber-400 text-slate-900 transition-all">${it.en}</span>`).join("")}
          </div>`
       : "";
 
@@ -496,14 +504,9 @@ function renderShopSellerStage(skipSpeech = false) {
             <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-xs">
               🛒 Scena 2/3: Duży Regał Sklepowy • Zebrano: ${collectedCount}/${totalOrder}
             </span>
-            <div class="flex flex-wrap gap-1.5">
-              <button onclick="speakShopSellerOrderList(true)" class="kid-card px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs shadow flex items-center gap-1">
-                <span>🦉🔊</span> Powtórz brakujące (${remainingItems.length})
-              </button>
-              <button onclick="toggleShopSellerNoteList()" class="kid-card px-3 py-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-extrabold text-xs border border-amber-400">
-                ${sg.showNoteList ? "🙈 Ukryj kartkę" : "📝 Kartka z zamówieniem"}
-              </button>
-            </div>
+            <button id="shopSellerRepeatBtn" onclick="handleShopSellerRepeatClick()" class="kid-card px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs md:text-sm shadow flex items-center gap-1.5 border-2 border-emerald-700">
+              <span>🦉🔊</span> Powtórz brakujące (${remainingItems.length})
+            </button>
           </div>
 
           ${noteHtml}
@@ -511,7 +514,6 @@ function renderShopSellerStage(skipSpeech = false) {
             <span class="text-slate-600">Kliknij na regale produkty z zamówienia Sówki (w dowolnej kolejności)!</span>
           </div>
 
-          <!-- Drewniany regał sklepowy -->
           <div class="rounded-3xl border-4 border-amber-800 bg-amber-100/80 p-2.5 md:p-3.5 shadow-inner space-y-3">
             ${shelfRows.map(row => `
               <div>
@@ -536,7 +538,6 @@ function renderShopSellerStage(skipSpeech = false) {
             `).join("")}
           </div>
 
-          <!-- Koszyk Sówki pod regałem -->
           <div class="mt-3 p-3 rounded-2xl bg-gradient-to-r from-amber-50 to-emerald-50 border-2 border-amber-300 flex flex-wrap items-center justify-center gap-2">
             <div class="flex items-center gap-1.5 font-extrabold text-xs md:text-sm text-amber-950 mr-1">
               <span class="text-2xl">🧺</span> Koszyk Sówki (${collectedCount}/${totalOrder}):
@@ -551,8 +552,19 @@ function renderShopSellerStage(skipSpeech = false) {
 
     if (!skipSpeech) {
       speakSequence([
-        { lang: "pl", text: "Jesteśmy przy dużym regale! Zbierz do koszyka wszystkie produkty z zamówienia Sówki w dowolnej kolejności! Jeśli zapomnisz, kliknij przycisk Powtórz brakujące!" }
-      ]);
+        {
+          lang: "pl",
+          text: "Jesteśmy przy dużym regale! Wybierz z półek wszystkie produkty, które wymieniła Sówka, w dowolnej kolejności!"
+        },
+        {
+          lang: "pl",
+          text: "Jeśli będziesz potrzebować pomocy, kliknij podświetlony przycisk Powtórz brakujące!",
+          onStart: () => setShopSellerRepeatHighlight(true),
+          onEnd: () => setShopSellerRepeatHighlight(false)
+        }
+      ], () => {
+        setShopSellerRepeatHighlight(false);
+      });
     }
     return;
   }
@@ -584,7 +596,6 @@ function renderShopSellerStage(skipSpeech = false) {
           </div>
           <h2 class="text-2xl md:text-3xl font-extrabold text-emerald-900 mb-3">"Thank you! Here is your money! Goodbye!"</h2>
 
-          <!-- Scenka finałowa za ladą z zebranymi produktami -->
           <div class="relative rounded-3xl border-3 border-amber-300 bg-gradient-to-b from-sky-100 via-amber-50 to-amber-100 pt-4 overflow-hidden shadow-inner mb-4">
             <div class="flex items-end justify-around px-3 sm:px-6">
               <div class="flex flex-col items-center relative z-10 -mb-5">
@@ -602,7 +613,6 @@ function renderShopSellerStage(skipSpeech = false) {
               </div>
             </div>
 
-            <!-- Lada z wystawionym zamówieniem -->
             <div class="shop-wood-counter relative z-20 py-2.5 px-3 flex flex-wrap items-center justify-center gap-2">
               ${sg.orderItems.map(it => `
                 <div class="px-2 py-1 rounded-xl bg-white/95 border border-amber-300 flex items-center gap-1 shadow-sm">
@@ -623,7 +633,7 @@ function renderShopSellerStage(skipSpeech = false) {
             ` : ""}
             <div class="grid grid-cols-2 gap-2">
               <button onclick="startShopSellerMiniGame()" class="kid-card py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-sm shadow">🔄 Nowy klient (nowa lista!)</button>
-              <button onclick="startLesson('${bakeryLesson.id}','listen_pick')" class="kid-card py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm shadow">👂 Zagraj w Quiz</button>
+              <button onclick="clearShopSellerTimers(); startLesson('${bakeryLesson.id}','listen_pick')" class="kid-card py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm shadow">👂 Zagraj w Quiz</button>
             </div>
             <button onclick="clearShopSellerTimers(); showLessonMenu();" class="kid-card w-full py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">🏠 Wróć do Lekcji</button>
           </div>
@@ -673,7 +683,7 @@ function pickShopShelfProduct(itemId) {
         { lang: "en", text: `Yes! ${chosen.en}!` },
         { lang: "pl", text: "Świetnie! Masz już wszystkie zakupy dla Sówki! Wracamy za ladę do kasy!" }
       ], goCheckout);
-      window._shopSellerTransitionTimer = setTimeout(goCheckout, 7000);
+      window._shopSellerTransitionTimer = setTimeout(goCheckout, 8000);
       return;
     }
 
@@ -717,15 +727,19 @@ function pickShopShelfProduct(itemId) {
 }
 
 function openShopSellerEarnedChest() {
+  clearTimeout(window._shopSellerChestTimer);
+  window._shopSellerChestTimer = null;
   const sg = state.shopSellerGame;
-  if (!sg || !sg.chestEarnedNow || sg.chestOpened) return;
+  if (!sg) return;
   const modal = document.getElementById("rewardPopupModal");
   const isModalOpen = modal && !modal.classList.contains("hidden");
   if (isModalOpen) return;
 
-  sg.chestOpened = true;
-  const btn = document.getElementById("shopSellerOpenChestBtn");
-  if (btn) btn.classList.add("hidden");
+  if (sg.chestEarnedNow) {
+    sg.chestOpened = true;
+    const btn = document.getElementById("shopSellerOpenChestBtn");
+    if (btn) btn.classList.add("hidden");
+  }
 
   if (Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0 && typeof processNextRewardInQueue === "function") {
     processNextRewardInQueue();
@@ -775,25 +789,44 @@ function finishShopSellerGameAndReward() {
   }
 
   if (typeof recordPlayerActivity === "function") recordPlayerActivity(profKey, "bakery_shop");
-  if (typeof checkAndUnlockAchievements === "function") checkAndUnlockAchievements(profKey);
+
+  // Wstrzymujemy natychmiastowe wyskoczenie popupu odznaki, żeby Sówka mogła spokojnie dokończyć mówić
+  const origProcessQueue = window.processNextRewardInQueue;
+  window.processNextRewardInQueue = function() {};
+  try {
+    if (typeof checkAndUnlockAchievements === "function") checkAndUnlockAchievements(profKey);
+  } finally {
+    window.processNextRewardInQueue = origProcessQueue;
+  }
+
   saveCloudData();
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
   playShopCashRegisterSound();
   renderShopSellerStage(true);
 
-  const finalPlSpeech = sg.chestEarnedNow
-    ? "Brawo! Świetnie obsłużyłeś Sówkę w sklepiku! Zdobywasz pięć złotych gwiazdek oraz dzisiejszą skrzynię sprzedawcy!"
-    : "Brawo! Kolejny zadowolony klient obsłużony! Dostajesz pięć złotych gwiazdek, a kolejna skrzynia sprzedawcy będzie czekać jutro!";
+  const finalPlLine1 = sg.chestEarnedNow
+    ? "Brawo! Świetnie obsłużyłeś Sówkę w sklepiku!"
+    : "Brawo! Kolejny zadowolony klient obsłużony!";
+  const finalPlLine2 = sg.chestEarnedNow
+    ? "Zdobywasz pięć złotych gwiazdek oraz dzisiejszą skrzynię sprzedawcy!"
+    : "Dostajesz pięć złotych gwiazdek, a kolejna skrzynia sprzedawcy będzie czekać jutro!";
 
-  setTimeout(() => {
+  window._shopSellerFinaleSpeechTimer = setTimeout(() => {
+    if (state.shopSellerGame !== sg || sg.stage !== "checkout_finale") return;
     speakSequence([
       { lang: "en", text: "Thank you! Here is your money! Goodbye!" },
-      { lang: "pl", text: finalPlSpeech }
+      { lang: "pl", text: finalPlLine1 },
+      { lang: "pl", text: finalPlLine2 }
     ], () => {
-      if (sg.chestEarnedNow && !sg.chestOpened) {
-        setTimeout(() => openShopSellerEarnedChest(), 900);
+      if (state.shopSellerGame !== sg || sg.stage !== "checkout_finale") return;
+      const hasPendingRewards = (sg.chestEarnedNow && !sg.chestOpened) || (Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0);
+      if (hasPendingRewards) {
+        window._shopSellerChestTimer = setTimeout(() => {
+          if (state.shopSellerGame !== sg || sg.stage !== "checkout_finale") return;
+          openShopSellerEarnedChest();
+        }, 2200);
       }
     });
-  }, 450);
+  }, 750);
 }

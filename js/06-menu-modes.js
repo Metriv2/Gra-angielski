@@ -1146,18 +1146,36 @@ function startSoloDragonBattle() {
   for (let i = 0; i < poolCount; i++) {
     const item = Object.assign({}, shuffled[i % shuffled.length]);
     item._dragonMicQuestion = false;
+    item._bossTranslateMic = false;
     item._dragonMicTries = 0;
     rawQuestions.push(item);
   }
 
-  const micTargetCount = isIgor ? 1 : 2;
-  const eligibleMicIdx = [];
+  // Min. 2 pytania PL -> EN do mikrofonu w głównej fazie (losowo 2–3 + szansa na kolejne w rezerwie)
+  const mainEligibleMicIdx = [];
+  const reserveEligibleMicIdx = [];
   rawQuestions.forEach((q, idx) => {
-    if (idx > 0 && idx < dragonHp + 2 && isWordEligibleForMicPrompt(q)) eligibleMicIdx.push(idx);
+    if (!isWordEligibleForMicPrompt(q)) return;
+    if (idx >= 1 && idx < dragonHp) mainEligibleMicIdx.push(idx);
+    else if (idx >= dragonHp) reserveEligibleMicIdx.push(idx);
   });
-  shuffleArray(eligibleMicIdx).slice(0, micTargetCount).forEach(idx => {
+  if (mainEligibleMicIdx.length < 2 && isWordEligibleForMicPrompt(rawQuestions[0])) {
+    mainEligibleMicIdx.push(0);
+  }
+
+  const micTargetCount = Math.min(mainEligibleMicIdx.length, 2 + Math.floor(Math.random() * 2));
+  shuffleArray(mainEligibleMicIdx).slice(0, micTargetCount).forEach(idx => {
     rawQuestions[idx]._dragonMicQuestion = true;
+    rawQuestions[idx]._bossTranslateMic = true;
     rawQuestions[idx]._dragonMicTries = 0;
+  });
+
+  reserveEligibleMicIdx.forEach(idx => {
+    if (Math.random() < 0.30) {
+      rawQuestions[idx]._dragonMicQuestion = true;
+      rawQuestions[idx]._bossTranslateMic = true;
+      rawQuestions[idx]._dragonMicTries = 0;
+    }
   });
 
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.3);
@@ -1234,30 +1252,50 @@ function startRobotBossBattle() {
       : shuffledHubert[hubertIdx++ % shuffledHubert.length];
     const item = Object.assign({}, srcItem);
     item._dragonMicQuestion = false;
+    item._bossTranslateMic = false;
     item._robotTranslateMic = false;
     item._dragonMicTries = 0;
     rawQuestions.push(item);
   }
 
-  const hubertEligible = [];
-  const igorEligible = [];
+  // Min. 4 pytania PL -> EN do mikrofonu (min. 2 dla Igora + min. 2 dla Huberta, losowo 4–8 + rezerwa)
+  const igorMainEligible = [];
+  const hubertMainEligible = [];
+  const reserveEligible = [];
+
   rawQuestions.forEach((q, idx) => {
-    if (idx < 1 || idx >= 24 || !isWordEligibleForMicPrompt(q)) return;
-    if (idx % 2 === 1) hubertEligible.push(idx);
-    else igorEligible.push(idx);
+    if (!isWordEligibleForMicPrompt(q)) return;
+    if (idx < robotHp) {
+      if (idx % 2 === 1) hubertMainEligible.push(idx);
+      else if (idx >= 2) igorMainEligible.push(idx);
+    } else {
+      reserveEligible.push(idx);
+    }
   });
+  if (igorMainEligible.length < 2 && isWordEligibleForMicPrompt(rawQuestions[0])) {
+    igorMainEligible.push(0);
+  }
 
-  const pickedHubertMic = shuffleArray(hubertEligible).slice(0, 6);
-  pickedHubertMic.forEach((idx, pos) => {
+  const igorMicCount = Math.min(igorMainEligible.length, 2 + Math.floor(Math.random() * 3));
+  const hubertMicCount = Math.min(hubertMainEligible.length, 2 + Math.floor(Math.random() * 3));
+
+  [
+    ...shuffleArray(igorMainEligible).slice(0, igorMicCount),
+    ...shuffleArray(hubertMainEligible).slice(0, hubertMicCount)
+  ].forEach(idx => {
     rawQuestions[idx]._dragonMicQuestion = true;
-    rawQuestions[idx]._robotTranslateMic = (pos % 2 === 1);
+    rawQuestions[idx]._bossTranslateMic = true;
+    rawQuestions[idx]._robotTranslateMic = true;
     rawQuestions[idx]._dragonMicTries = 0;
   });
 
-  shuffleArray(igorEligible).slice(0, 4).forEach(idx => {
-    rawQuestions[idx]._dragonMicQuestion = true;
-    rawQuestions[idx]._robotTranslateMic = false;
-    rawQuestions[idx]._dragonMicTries = 0;
+  reserveEligible.forEach(idx => {
+    if (Math.random() < 0.30) {
+      rawQuestions[idx]._dragonMicQuestion = true;
+      rawQuestions[idx]._bossTranslateMic = true;
+      rawQuestions[idx]._robotTranslateMic = true;
+      rawQuestions[idx]._dragonMicTries = 0;
+    }
   });
 
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.25);
@@ -1310,21 +1348,37 @@ function startCoopDragonBattle() {
       : shuffledHubert[hubertIdx++ % shuffledHubert.length];
     const item = Object.assign({}, srcItem);
     item._dragonMicQuestion = false;
+    item._bossTranslateMic = false;
     item._dragonMicTries = 0;
     rawQuestions.push(item);
   }
 
-  const hubertTurnIndices = [1, 3, 5, 7, 9, 11].filter(idx => rawQuestions[idx] && isWordEligibleForMicPrompt(rawQuestions[idx]));
-  shuffleArray(hubertTurnIndices).slice(0, 2).forEach(idx => {
+  // Min. 2 pytania PL -> EN do mikrofonu (min. 1 dla Igora + min. 1 dla Huberta, losowo 2–4 + rezerwa)
+  const igorMainEligible = [2, 4, 6, 8].filter(idx => rawQuestions[idx] && isWordEligibleForMicPrompt(rawQuestions[idx]));
+  if (igorMainEligible.length < 1 && rawQuestions[0] && isWordEligibleForMicPrompt(rawQuestions[0])) {
+    igorMainEligible.push(0);
+  }
+  const hubertMainEligible = [1, 3, 5, 7, 9].filter(idx => rawQuestions[idx] && isWordEligibleForMicPrompt(rawQuestions[idx]));
+
+  const igorMicCount = Math.min(igorMainEligible.length, 1 + Math.floor(Math.random() * 2));
+  const hubertMicCount = Math.min(hubertMainEligible.length, 1 + Math.floor(Math.random() * 2));
+
+  [
+    ...shuffleArray(igorMainEligible).slice(0, igorMicCount),
+    ...shuffleArray(hubertMainEligible).slice(0, hubertMicCount)
+  ].forEach(idx => {
     rawQuestions[idx]._dragonMicQuestion = true;
+    rawQuestions[idx]._bossTranslateMic = true;
     rawQuestions[idx]._dragonMicTries = 0;
   });
 
-  const igorTurnIndices = [2, 4, 6, 8, 10].filter(idx => rawQuestions[idx] && isWordEligibleForMicPrompt(rawQuestions[idx]));
-  shuffleArray(igorTurnIndices).slice(0, 1).forEach(idx => {
-    rawQuestions[idx]._dragonMicQuestion = true;
-    rawQuestions[idx]._dragonMicTries = 0;
-  });
+  for (let idx = 10; idx < rawQuestions.length; idx++) {
+    if (isWordEligibleForMicPrompt(rawQuestions[idx]) && Math.random() < 0.30) {
+      rawQuestions[idx]._dragonMicQuestion = true;
+      rawQuestions[idx]._bossTranslateMic = true;
+      rawQuestions[idx]._dragonMicTries = 0;
+    }
+  }
 
   state.roundQuestions = injectAudioOnlyQuestionsIntoRound(rawQuestions, 0.35);
   updateHeaderUI();

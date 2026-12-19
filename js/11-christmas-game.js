@@ -1,7 +1,6 @@
 /* ============================================================================
    PLIK: js/11-christmas-game.js (CZĘŚĆ 1/2)
-   LEKCJA I MINI-GRA: "🎄 ŚWIĘTA I CHOINKA" (DOWOLNE MIEJSCE NA GAŁĄZKACH DLA
-   BOMBKI, SKARPETY, DZWONKA I LASKI + PEŁNOEKRANOWE ŚCIEMNIENIE NOCNE)
+   LEKCJA I MINI-GRA: "🎄 ŚWIĘTA I CHOINKA" + GALERIA POMALOWANEGO PIERNIKA
    ============================================================================ */
 
 (function ensureChristmasGameStyles() {
@@ -160,6 +159,72 @@ function writeChristmasChestEarnedDate(playerObj, profKey) {
 }
 
 // ------------------------------------------------------------------------
+// GALERIA OSTATNIEGO POMALOWANEGO PIERNIKA (OSOBNO NA PROFIL W LOCALSTORAGE)
+// ------------------------------------------------------------------------
+function saveLastXmasCookieForProfile(profKey, dataUrl, shapeId) {
+  if (!profKey || !dataUrl) return;
+  try {
+    const payload = {
+      dataUrl,
+      shapeId: shapeId || "gingerbread_man",
+      savedAt: new Date().toLocaleDateString("pl-PL")
+    };
+    localStorage.setItem(`akademia_xmas_last_cookie_${profKey}`, JSON.stringify(payload));
+  } catch (e) {}
+}
+
+function getLastXmasCookieForProfile(profKey) {
+  if (!profKey) return null;
+  try {
+    const raw = localStorage.getItem(`akademia_xmas_last_cookie_${profKey}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return (parsed && parsed.dataUrl) ? parsed : null;
+  } catch (e) {
+    return null;
+  }
+}
+
+function openSavedXmasCookieModal() {
+  const profKey = getActiveProfileKey();
+  const saved = getLastXmasCookieForProfile(profKey);
+  if (!saved) return;
+  const playerName = PROFILE_META[profKey] ? PROFILE_META[profKey].name : "BOHATER";
+  const shapeObj = XMAS_COOKIE_SHAPES.find(s => s.id === saved.shapeId);
+  const shapeName = shapeObj ? `${shapeObj.pl} (${shapeObj.en})` : "Piernik (Gingerbread)";
+
+  let m = document.getElementById("savedXmasCookieModal");
+  if (!m) {
+    m = document.createElement("div");
+    m.id = "savedXmasCookieModal";
+    document.body.appendChild(m);
+  }
+  m.className = "fixed inset-0 z-[80] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4";
+  m.innerHTML = `
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 border-4 border-amber-400 shadow-2xl text-center relative">
+      <button onclick="closeSavedXmasCookieModal()" class="absolute top-3 right-3 text-xl bg-slate-100 hover:bg-slate-200 w-9 h-9 rounded-full font-bold text-slate-600">✖</button>
+      <div class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-950 font-extrabold text-xs mb-2">
+        🍪 Galeria Piernika • ${playerName}
+      </div>
+      <h3 class="text-xl font-extrabold text-slate-900 mb-1">${shapeName}</h3>
+      <p class="text-xs font-bold text-slate-500 mb-3">Namalowany: ${saved.savedAt || "ostatnio"}</p>
+      <div class="mx-auto w-60 h-60 rounded-3xl border-4 border-amber-300 bg-gradient-to-b from-sky-50 to-amber-50 flex items-center justify-center p-2 shadow-inner mb-4">
+        <img src="${saved.dataUrl}" class="w-full h-full object-contain drop-shadow-md" alt="Saved Gingerbread" />
+      </div>
+      <button onclick="closeSavedXmasCookieModal()" class="kid-card w-full py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-sm shadow">
+        Śliczny pierniczek! Zamknij
+      </button>
+    </div>
+  `;
+  playEffect("beep");
+}
+
+function closeSavedXmasCookieModal() {
+  const m = document.getElementById("savedXmasCookieModal");
+  if (m) m.remove();
+}
+
+// ------------------------------------------------------------------------
 // KONFIGURACJA OZDÓB CHOINKOWYCH (4 OZDÓBKI DOWOLNIE NA GAŁĄZKACH + GWIAZDA + PREZENT)
 // ------------------------------------------------------------------------
 const XMAS_BRANCH_SLOTS = [
@@ -250,6 +315,13 @@ const XMAS_ICING_PENS = [
   { id: "pink",   en: "Pink",   pl: "Różowy",   color: "#f472b6" }
 ];
 
+function cleanupXmasCookieCanvasListeners() {
+  if (window._xmasCookieEndDrawFn) {
+    window.removeEventListener("mouseup", window._xmasCookieEndDrawFn);
+    window._xmasCookieEndDrawFn = null;
+  }
+}
+
 function hideXmasNightOverlay() {
   const ov = document.getElementById("xmasNightOverlay");
   if (ov) {
@@ -275,8 +347,11 @@ function stopXmasSpeechRec() {
 function clearXmasTimers() {
   clearTimeout(window._xmasStepGuardTimer);
   clearTimeout(window._xmasSpeechDelayTimer);
+  clearTimeout(window._xmasChestTimer);
   window._xmasStepGuardTimer = null;
   window._xmasSpeechDelayTimer = null;
+  window._xmasChestTimer = null;
+  cleanupXmasCookieCanvasListeners();
   hideXmasNightOverlay();
 }
 
@@ -374,7 +449,7 @@ function startChristmasTreeGame() {
     trayOrder,
     stepIdx: 0,
     placed: [],
-    branchPlacements: {}, // { bauble: { slotId, x, y }, ... }
+    branchPlacements: {},
     holdingId: "",
     zoneMistakes: 0,
     lightsOn: false,
@@ -487,10 +562,8 @@ function buildInteractiveChristmasTreeSvg(xg, extraPresent = false) {
       ` : ""}
       <ellipse cx="120" cy="252" rx="135" ry="30" fill="#e2e8f0" stroke="#cbd5e1" stroke-width="2"/>
 
-      <!-- Pień choinki -->
       <rect x="104" y="212" width="32" height="32" rx="4" fill="#78350f" stroke="#451a03" stroke-width="2"/>
 
-      <!-- 3 piętra choinki -->
       <polygon points="120,145 36,218 204,218" fill="#15803d" stroke="#14532d" stroke-width="2.5" stroke-linejoin="round"/>
       <polygon points="120,95 50,162 190,162" fill="#16a34a" stroke="#14532d" stroke-width="2.5" stroke-linejoin="round"/>
       <polygon points="120,44 68,108 172,108" fill="#22c55e" stroke="#14532d" stroke-width="2.5" stroke-linejoin="round"/>
@@ -498,14 +571,12 @@ function buildInteractiveChristmasTreeSvg(xg, extraPresent = false) {
       ${lightsSvg}
       ${branchOrnamentsHtml}
 
-      <!-- Gwiazda na czubku -->
       ${placed.has("star") ? `
         <g class="xmas-pop">
           <polygon points="120,12 125,26 140,26 128,35 132,49 120,40 108,49 112,35 100,26 115,26" fill="#facc15" stroke="#ca8a04" stroke-width="2"/>
         </g>
       ` : ""}
 
-      <!-- Prezent pod choinką -->
       ${placed.has("present") ? `
         <g class="xmas-pop">
           <rect x="46" y="218" width="38" height="30" rx="4" fill="#3b82f6" stroke="#1d4ed8" stroke-width="2"/>
@@ -514,7 +585,6 @@ function buildInteractiveChristmasTreeSvg(xg, extraPresent = false) {
         </g>
       ` : ""}
 
-      <!-- Dodatkowy prezent od Mikołaja po magicznej nocy -->
       ${extraPresent ? `
         <g class="xmas-pop">
           <rect x="154" y="214" width="42" height="34" rx="4" fill="#ef4444" stroke="#991b1b" stroke-width="2"/>
@@ -572,6 +642,10 @@ function renderChristmasGameStage(skipSpeech = false) {
   const mc = document.getElementById("mainContainer");
   if (!mc || !xg) return;
 
+  if (xg.stage !== "gingerbread_draw") {
+    cleanupXmasCookieCanvasListeners();
+  }
+
   // ETAP 1: UBIERANIE CHOINKI + LAMPKI
   if (xg.stage === "tree_dress") {
     const target = getCurrentXmasOrnamentTarget();
@@ -581,6 +655,10 @@ function renderChristmasGameStage(skipSpeech = false) {
       .map(id => XMAS_TREE_ORNAMENTS.find(o => o.id === id))
       .filter(Boolean);
     const showHintGlow = isHoldingTarget && xg.zoneMistakes >= 1;
+    const savedCookie = getLastXmasCookieForProfile(getActiveProfileKey());
+    const savedCookieBtnHtml = savedCookie
+      ? `<button type="button" onclick="openSavedXmasCookieModal()" class="kid-card px-2.5 py-1 rounded-full bg-amber-50 hover:bg-amber-100 text-amber-950 font-extrabold text-[11px] border border-amber-400 shadow-sm">🍪 Mój ostatni piernik</button>`
+      : "";
 
     let zonesHtml = "";
     if (isHoldingTarget) {
@@ -684,7 +762,10 @@ function renderChristmasGameStage(skipSpeech = false) {
           <span class="px-3 py-1 rounded-full bg-red-100 text-red-900 font-extrabold text-xs">
             🎄 Etap 1/4: Ubieramy Choinkę (${Math.min(xg.stepIdx + 1, xg.order.length)}/${xg.order.length})
           </span>
-          ${getChristmasDailyChestBadgeHtml()}
+          <div class="flex flex-wrap items-center gap-1.5">
+            ${savedCookieBtnHtml}
+            ${getChristmasDailyChestBadgeHtml()}
+          </div>
         </div>
 
         <div class="bg-red-50 p-3 rounded-2xl border-2 border-red-200 mb-3 flex items-center justify-between gap-2">
@@ -822,7 +903,6 @@ function renderChristmasGameStage(skipSpeech = false) {
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 my-3 items-center">
-          <!-- Mikołaj + Mleko -->
           <div class="p-3.5 rounded-2xl border-3 ${xg.milkServed ? 'border-emerald-400 bg-emerald-50 text-slate-900' : 'border-red-300 bg-red-50/60 text-slate-900'} flex flex-col items-center">
             <div class="text-5xl mb-1">🎅</div>
             <div class="font-extrabold text-sm">Santa (Mikołaj)</div>
@@ -832,7 +912,6 @@ function renderChristmasGameStage(skipSpeech = false) {
               : `<button onclick="serveSantaMilkClick()" class="kid-card w-full py-2 px-3 rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-extrabold text-xs shadow">🥛 Podaj Milk</button>`}
           </div>
 
-          <!-- Talerzyk z własnoręcznym piernikiem -->
           <div class="p-3 rounded-2xl border-3 border-amber-300 bg-amber-50 text-slate-900 flex flex-col items-center justify-center">
             <div class="text-[11px] font-extrabold uppercase text-amber-900 mb-1">🍪 Twój piernik</div>
             ${xg.cookieDataUrl
@@ -841,7 +920,6 @@ function renderChristmasGameStage(skipSpeech = false) {
             <div class="text-[11px] font-bold text-amber-900 mt-1">Gingerbread</div>
           </div>
 
-          <!-- Renifer + Marchewka -->
           <div class="p-3.5 rounded-2xl border-3 ${xg.carrotServed ? 'border-emerald-400 bg-emerald-50 text-slate-900' : 'border-amber-300 bg-amber-50/60 text-slate-900'} flex flex-col items-center">
             <div class="text-5xl mb-1">🦌</div>
             <div class="font-extrabold text-sm">Reindeer (Renifer)</div>
@@ -879,6 +957,8 @@ function renderChristmasGameStage(skipSpeech = false) {
            ℹ️ Dzisiejsza skrzynia świąteczna (1/1) została już odebrana! W nagrodę dostajesz <strong>+5 ⭐</strong> — kolejna skrzynia czeka jutro!
          </div>`;
 
+    const hasPendingBtn = (xg.chestEarnedNow && !xg.chestOpened) || (Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0 && !xg.chestOpened);
+
     mc.innerHTML = `
       ${renderTopGameBar(activeLesson)}
       <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 p-5 md:p-6 text-center max-w-2xl mx-auto">
@@ -893,7 +973,7 @@ function renderChristmasGameStage(skipSpeech = false) {
           </div>
           ${xg.cookieDataUrl ? `
             <div class="p-3 rounded-3xl border-4 border-amber-300 bg-amber-50 flex flex-col items-center shadow-md">
-              <div class="text-xs font-extrabold text-amber-950 mb-1">🍪 Twój pierniczek:</div>
+              <div class="text-xs font-extrabold text-amber-950 mb-1">🍪 Twój pierniczek (zapisano w galerii!):</div>
               <img src="${xg.cookieDataUrl}" class="w-36 h-36 object-contain drop-shadow" alt="Decorated Gingerbread" />
             </div>
           ` : ""}
@@ -902,16 +982,16 @@ function renderChristmasGameStage(skipSpeech = false) {
         ${chestBannerHtml}
 
         <div class="flex flex-col gap-2">
-          ${(xg.chestEarnedNow && !xg.chestOpened) ? `
+          ${hasPendingBtn ? `
             <button id="xmasOpenChestBtn" onclick="openXmasEarnedChest()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow-lg">
               🎁 Otwórz Świąteczną Skrzynię!
             </button>
           ` : ""}
           <div class="grid grid-cols-2 gap-2">
             <button onclick="startChristmasTreeGame()" class="kid-card py-3 rounded-2xl bg-red-600 hover:bg-red-700 text-white font-extrabold text-sm shadow">🔄 Zagraj jeszcze raz</button>
-            <button onclick="startLesson('christmas_santa','listen_pick')" class="kid-card py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm shadow">👂 Zagraj w Quiz</button>
+            <button onclick="clearXmasTimers(); startLesson('christmas_santa','listen_pick')" class="kid-card py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm shadow">👂 Zagraj w Quiz</button>
           </div>
-          <button onclick="showLessonMenu()" class="kid-card w-full py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">🏠 Wróć do Lekcji</button>
+          <button onclick="clearXmasTimers(); showLessonMenu();" class="kid-card w-full py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">🏠 Wróć do Lekcji</button>
         </div>
       </div>
     `;
@@ -926,6 +1006,7 @@ function pickXmasTrayItem(itemId) {
   const xg = state.xmasGame;
   const target = getCurrentXmasOrnamentTarget();
   if (!xg || !target || xg._transitioning || xg.holdingId === target.id) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
 
   const chosen = XMAS_TREE_ORNAMENTS.find(o => o.id === itemId);
   const fb = document.getElementById("xmasFeedback");
@@ -960,6 +1041,7 @@ function voicePickXmasOrnament() {
   const xg = state.xmasGame;
   const target = getCurrentXmasOrnamentTarget();
   if (!xg || !target || xg._transitioning || xg.holdingId === target.id) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
 
   if (window._xmasMicListening) {
     stopXmasSpeechRec();
@@ -1062,6 +1144,7 @@ function handleXmasTreeBoxClick(e) {
   const xg = state.xmasGame;
   const target = getCurrentXmasOrnamentTarget();
   if (!xg || !target || xg._transitioning || xg.holdingId !== target.id) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
 
   const box = document.getElementById("xmasTreeBox");
   if (!box) return;
@@ -1095,6 +1178,7 @@ function placeItemOnXmasTreeZone(zoneId) {
   const xg = state.xmasGame;
   const target = getCurrentXmasOrnamentTarget();
   if (!xg || !target || xg._transitioning || xg.holdingId !== target.id) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
 
   if (target.anyBranch) {
     const slot = XMAS_BRANCH_SLOTS.find(s => s.id === zoneId) || XMAS_BRANCH_SLOTS[0];
@@ -1228,6 +1312,7 @@ function drawCookieShapeClipPath(ctx, shapeId, w, h) {
 }
 
 function initXmasCookieCanvas() {
+  cleanupXmasCookieCanvasListeners();
   const xg = state.xmasGame;
   const canvas = document.getElementById("xmasCookieCanvas");
   if (!xg || !canvas) return;
@@ -1296,6 +1381,7 @@ function initXmasCookieCanvas() {
     drawing = false;
   };
 
+  window._xmasCookieEndDrawFn = endDraw;
   canvas.onmousedown = startDraw;
   canvas.onmousemove = moveDraw;
   window.addEventListener("mouseup", endDraw);
@@ -1333,8 +1419,12 @@ function finishXmasCookieDrawing() {
   const canvas = document.getElementById("xmasCookieCanvas");
   if (!xg) return;
   if (canvas) {
-    try { xg.cookieDataUrl = canvas.toDataURL("image/png"); } catch (e) {}
+    try {
+      xg.cookieDataUrl = canvas.toDataURL("image/png");
+      saveLastXmasCookieForProfile(getActiveProfileKey(), xg.cookieDataUrl, xg.selectedShape);
+    } catch (e) {}
   }
+  cleanupXmasCookieCanvasListeners();
   xg.stage = "santa_treat";
   playEffect("success");
   renderChristmasGameStage(false);
@@ -1465,8 +1555,10 @@ function triggerSantaMagicalNight() {
 }
 
 function openXmasEarnedChest() {
+  clearTimeout(window._xmasChestTimer);
+  window._xmasChestTimer = null;
   const xg = state.xmasGame;
-  if (!xg || !xg.chestEarnedNow || xg.chestOpened) return;
+  if (!xg || xg.chestOpened) return;
   const modal = document.getElementById("rewardPopupModal");
   const isModalOpen = modal && !modal.classList.contains("hidden");
   if (isModalOpen) return;
@@ -1490,6 +1582,7 @@ function finishChristmasGameAndReward() {
   const p = ensurePlayerStructure(state.stats[profKey]);
 
   p.stars = (p.stars || 0) + 5;
+  p.christmasTreesDone = (p.christmasTreesDone || 0) + 1;
   state.lastPlayedLessonId = "christmas_santa";
   state.lastPlayedSubMode = "christmas_tree_game";
 
@@ -1523,7 +1616,15 @@ function finishChristmasGameAndReward() {
   }
 
   if (typeof recordPlayerActivity === "function") recordPlayerActivity(profKey, "christmas_santa");
-  if (typeof checkAndUnlockAchievements === "function") checkAndUnlockAchievements(profKey);
+
+  const origProcessQueue = window.processNextRewardInQueue;
+  window.processNextRewardInQueue = function() {};
+  try {
+    if (typeof checkAndUnlockAchievements === "function") checkAndUnlockAchievements(profKey);
+  } finally {
+    window.processNextRewardInQueue = origProcessQueue;
+  }
+
   saveCloudData();
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
@@ -1537,8 +1638,13 @@ function finishChristmasGameAndReward() {
     { lang: "en", text: "Merry Christmas! Happy New Year!" },
     { lang: "pl", text: finalPlSpeech }
   ], () => {
-    if (xg.chestEarnedNow && !xg.chestOpened) {
-      setTimeout(() => openXmasEarnedChest(), 1100);
+    if (state.xmasGame !== xg || xg.stage !== "finale") return;
+    const hasPending = (xg.chestEarnedNow && !xg.chestOpened) || (Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0);
+    if (hasPending) {
+      window._xmasChestTimer = setTimeout(() => {
+        if (state.xmasGame !== xg || xg.stage !== "finale") return;
+        openXmasEarnedChest();
+      }, 1100);
     }
   });
 }

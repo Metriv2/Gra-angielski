@@ -30,10 +30,13 @@ function stopAllActiveMicrophonesSafely() {
 }
 
 function playEffect(type) {
+  if (type === "wrong") {
+    window._armWrongSpeechLockAt = Date.now();
+    if (typeof state !== "undefined" && state) {
+      state.inputLockedUntil = Math.max(state.inputLockedUntil || 0, Date.now() + 900);
+    }
+  }
   try {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
-    const now = audioCtx.currentTime;
 
     const compressor = audioCtx.createDynamicsCompressor();
     compressor.threshold.setValueAtTime(-12, now);
@@ -257,11 +260,14 @@ function playEffect(type) {
     });
   } catch (e) {}
 }
-
 function cancelAllSpeechAndTimers() {
   stopAllActiveMicrophonesSafely();
   activeSpeechToken++;
   if (pendingAdvanceTimer) { clearTimeout(pendingAdvanceTimer); pendingAdvanceTimer = null; }
+  if (window._wrongAnswerLocked) {
+    window._wrongAnswerLocked = false;
+    if (typeof state !== "undefined" && state) state.inputLockedUntil = 0;
+  }
   if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   document.querySelectorAll(".tutorial-highlight").forEach(el => el.classList.remove("tutorial-highlight", "word-glow"));
   setOwlFloatingGuide(false);
@@ -269,11 +275,35 @@ function cancelAllSpeechAndTimers() {
 }
 
 function speakSequence(segments, onComplete = null) {
+  const lockUntilSpeechDone = Boolean(window._armWrongSpeechLockAt && (Date.now() - window._armWrongSpeechLockAt) < 400);
+  window._armWrongSpeechLockAt = 0;
+
   stopAllActiveMicrophonesSafely();
   cancelAllSpeechAndTimers();
   const myToken = activeSpeechToken;
+
+  const releaseWrongLock = () => {
+    if (lockUntilSpeechDone && myToken === activeSpeechToken) {
+      window._wrongAnswerLocked = false;
+      if (typeof state !== "undefined" && state) state.inputLockedUntil = 0;
+    }
+  };
+
+  if (lockUntilSpeechDone) {
+    const totalChars = (Array.isArray(segments) ? segments : []).reduce(
+      (acc, s) => acc + ((s && s.text) ? String(s.text).length : 0),
+      0
+    );
+    const maxLockMs = Math.min(14000, Math.max(4500, totalChars * 140 + 1800));
+    window._wrongAnswerLocked = true;
+    if (typeof state !== "undefined" && state) state.inputLockedUntil = Date.now() + maxLockMs;
+  }
+
   if (!("speechSynthesis" in window) || !segments || !segments.length) {
-    if (onComplete) pendingAdvanceTimer = setTimeout(onComplete, 800);
+    pendingAdvanceTimer = setTimeout(() => {
+      releaseWrongLock();
+      if (onComplete && myToken === activeSpeechToken) onComplete();
+    }, 800);
     return;
   }
   let idx = 0;
@@ -282,6 +312,7 @@ function speakSequence(segments, onComplete = null) {
   function next() {
     if (myToken !== activeSpeechToken) return;
     if (idx >= segments.length) {
+      releaseWrongLock();
       if (onComplete) pendingAdvanceTimer = setTimeout(() => { if (myToken === activeSpeechToken) onComplete(); }, 450);
       return;
     }

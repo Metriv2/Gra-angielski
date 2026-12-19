@@ -1,6 +1,6 @@
 /* ============================================================================
-   PLIK: js/09-parent-init.js
-   PANEL RODZICA (V16.0): ZATWIERDZANIE V16, AKTYWNOŚĆ 7 DNI, BACKUP 14 DNI, POTWIERDZENIA
+   PLIK: js/09-parent-init.js (CZĘŚĆ 1/3)
+   PANEL RODZICA (V16.1): BAZA GENERATORA, PIN, NAWIGACJA I RAPORT 7 DNI
    ============================================================================ */
 
 let _pendingPinAction = "dashboard";
@@ -443,6 +443,8 @@ function getLessonShortNameForReport(lessonId) {
   const specials = {
     grand_exam: "🎓 Wielki Sprawdzian",
     hard_words_training: "🎯 Trudne słówka",
+    quick_daily_training: "⚡ Trening Dnia (3 min)",
+    sentence_builder: "🧩 Budowniczy Zdań",
     dragon_coop: "🐉 Smok we Dwóch",
     dragon_solo: "🐉 Smok Solo",
     robot_boss: "🤖 Potężny Robot",
@@ -552,6 +554,10 @@ function renderParentWeeklyActivityBox() {
     </div>
   `;
 }
+/* ============================================================================
+   PLIK: js/09-parent-init.js (CZĘŚĆ 2/3)
+   KOPIE 14 DNI, GENERATOR LEKCJI AI, CENTRUM TESTOWE I WIDOCZNOŚĆ SEZONOWA
+   ============================================================================ */
 
 // ------------------------------------------------------------------------
 // AUTOMATYCZNA 14-DNIOWA HISTORIA KOPII ZAPASOWYCH (TELEFON / LAPTOP)
@@ -985,6 +991,10 @@ function parentCreateNewLesson(publishImmediately = false) {
   };
 
   if (publishImmediately) {
+    state.lessonVisibilityUpdatedAt = Date.now();
+    if (typeof persistHiddenLessonIds === "function") {
+      persistHiddenLessonIds((state.hiddenLessonIds || []).filter(id => id !== newId));
+    }
     persistApprovedLessonIds([...(state.approvedLessonIds || []), newId]);
   } else {
     newLessonObj.testOnly = true;
@@ -1080,11 +1090,50 @@ function parentApproveTestLesson(lessonId) {
   if (Array.isArray(lesson.items)) {
     lesson.items.forEach(it => { if (it.testOnly) delete it.testOnly; });
   }
+  state.lessonVisibilityUpdatedAt = Date.now();
+  if (typeof persistHiddenLessonIds === "function") {
+    persistHiddenLessonIds((state.hiddenLessonIds || []).filter(id => id !== lessonId));
+  }
   persistApprovedLessonIds([...(state.approvedLessonIds || []), lessonId]);
   saveCloudData();
   refreshAllParentWidgets();
   if (state.profile && typeof showLessonMenu === "function") showLessonMenu();
   showParentStatus(`✅ Lekcja „${lesson.title}” została zatwierdzona i jest już dostępna dla Igora i Huberta!`);
+}
+
+function parentToggleLessonVisibilityForKids(lessonId) {
+  const lesson = state.lessons.find(l => l.id === lessonId);
+  if (!lesson) return;
+  const currentlyHidden = Boolean(lesson.testOnly);
+  const msg = currentlyHidden
+    ? `Odkryjesz lekcję „${lesson.title}” — będzie znów widoczna dla Igora i Huberta (oraz w Arenie Walk).`
+    : `Ukryjesz lekcję „${lesson.title}” przed Igorem i Hubertem (zostanie widoczna tylko na koncie TATA i nie będzie się losować w walkach z bossami).`;
+  if (!confirmParentAction(msg)) return;
+
+  state.lessonVisibilityUpdatedAt = Date.now();
+  if (currentlyHidden) {
+    delete lesson.testOnly;
+    if (Array.isArray(lesson.items)) {
+      lesson.items.forEach(it => { if (it.testOnly) delete it.testOnly; });
+    }
+    if (typeof persistHiddenLessonIds === "function") {
+      persistHiddenLessonIds((state.hiddenLessonIds || []).filter(id => id !== lessonId));
+    }
+    persistApprovedLessonIds([...(state.approvedLessonIds || []), lessonId]);
+  } else {
+    lesson.testOnly = true;
+    persistApprovedLessonIds((state.approvedLessonIds || []).filter(id => id !== lessonId));
+    if (typeof persistHiddenLessonIds === "function") {
+      persistHiddenLessonIds([...(state.hiddenLessonIds || []), lessonId]);
+    }
+  }
+
+  saveCloudData();
+  refreshAllParentWidgets();
+  if (state.profile && typeof showLessonMenu === "function") showLessonMenu();
+  showParentStatus(currentlyHidden
+    ? `👁️ Lekcja „${lesson.title}” jest teraz WIDOCZNA dla Igora i Huberta!`
+    : `🙈 Lekcja „${lesson.title}” została UKRYTA dla synów (widoczna wyłącznie na koncie TATA).`);
 }
 
 function parentToggleV16ForKids() {
@@ -1150,7 +1199,7 @@ function renderParentTestCenter() {
   const regularLessons = state.lessons.filter(l => l.type !== "memory_game");
 
   box.innerHTML = `
-    <h3 class="font-extrabold text-teal-950 text-lg mb-2">🧪 Centrum Testowe i Poziomy</h3>
+    <h3 class="font-extrabold text-teal-950 text-lg mb-2">🧪 Centrum Testowe, Widoczność Sezonowa i Poziomy</h3>
 
     <div class="mb-4 space-y-2">
       <div class="text-xs font-extrabold text-teal-900 uppercase mb-1">Nowe funkcje w testach (widoczne najpierw tylko u Taty):</div>
@@ -1160,7 +1209,7 @@ function renderParentTestCenter() {
           <div class="font-extrabold text-sm text-slate-900">🚀 Pakiet Wersji 16.0: Nowe Menu + Arena Walk, 🤖 Robot (20 HP), 🐉 Smok Solo, ✨ Naklejki na ubrania, 🏅 Nowe Odznaki</div>
           <div class="text-[11px] font-bold ${v16Published ? "text-emerald-700" : "text-rose-700"} mt-0.5">
             ${v16Published
-              ? "✅ Zatwierdzone — aktywne u Igora i Huberta (razem z oknem „Co nowego?” v16.0)"
+              ? "✅ Zatwierdzone — aktywne u Igora i Huberta (razem z oknem „Co nowego?” v16.1)"
               : "🧪 Obecnie widoczne wyłącznie na koncie TATA do sprawdzenia przed udostępnieniem synom"}
           </div>
         </div>
@@ -1181,21 +1230,20 @@ function renderParentTestCenter() {
     </div>
 
     <div class="mb-4">
-      <div class="text-xs font-extrabold text-teal-900 uppercase mb-1.5">Lekcje testowe (widoczne tylko na koncie Taty):</div>
-      ${testLessons.length === 0
-        ? `<div class="p-3 rounded-2xl bg-white border border-teal-200 text-xs font-bold text-slate-500">Brak oczekujących lekcji testowych – wszystkie lekcje są aktywne dla chłopców.</div>`
-        : `<div class="space-y-2">${testLessons.map(l => `
-            <div class="p-3 rounded-2xl bg-white border-2 border-amber-300 flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <div class="font-extrabold text-sm text-slate-900">${l.icon} ${l.title} (${fmtPlCount((l.items || []).length, "słówko", "słówka", "słówek")})</div>
-                <div class="text-[11px] text-slate-500">${l.subtitle || ""}</div>
-              </div>
-              <div class="flex gap-2">
-                <button onclick="parentApproveTestLesson('${l.id}')" class="kid-card px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs">✅ Zatwierdź dla synów</button>
-                <button onclick="parentDeleteLesson('${l.id}')" class="kid-card px-3 py-1.5 rounded-xl bg-rose-100 text-rose-800 font-bold text-xs">🗑️ Usuń</button>
-              </div>
+      <div class="text-xs font-extrabold text-teal-900 uppercase mb-1.5">👁️ Widoczność lekcji u synów (włącz lub ukryj lekcje sezonowe np. po Świętach):</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-64 overflow-y-auto pr-1">
+        ${state.lessons.map(l => {
+          const isHidden = Boolean(l.testOnly);
+          return `
+            <div class="p-2.5 rounded-2xl bg-white border-2 ${isHidden ? "border-amber-300 bg-amber-50/40" : "border-emerald-200"} flex items-center justify-between gap-2">
+              <span class="text-xs font-extrabold text-slate-800 truncate" title="${l.title}">${l.icon || "📘"} ${l.title}</span>
+              <button onclick="parentToggleLessonVisibilityForKids('${l.id}')" class="px-2.5 py-1 rounded-xl font-extrabold text-[11px] shrink-0 ${isHidden ? "bg-amber-400 text-amber-950" : "bg-emerald-600 text-white"}">
+                ${isHidden ? "🙈 Ukryta (TATA)" : "👁️ Widoczna ✓"}
+              </button>
             </div>
-          `).join("")}</div>`}
+          `;
+        }).join("")}
+      </div>
     </div>
 
     <div>
@@ -1216,6 +1264,10 @@ function renderParentTestCenter() {
     </div>
   `;
 }
+/* ============================================================================
+   PLIK: js/09-parent-init.js (CZĘŚĆ 3/3)
+   GARDEROBA, EDYCJA LEKCJI, TRUDNE SŁÓWKA, SKANER AI, BACKUP I PEŁNY RESET
+   ============================================================================ */
 
 // ------------------------------------------------------------------------
 // GARDEROBA I PRZEBRANIA (PROCENTOWY POSTĘP + ZARZĄDZANIE OSOBNO NA PROFIL)
@@ -1433,7 +1485,7 @@ function renderParentWardrobeManager() {
 
   const all131 = typeof getAll131OutfitsFlat === "function" ? getAll131OutfitsFlat() : [];
   const allPets = typeof COMPANION_PETS !== "undefined" ? COMPANION_PETS : [];
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1";
 
   const activeStats = getPlayerWardrobeProgressStats(profKey);
   const igStats = getPlayerWardrobeProgressStats("igor");
@@ -1889,18 +1941,22 @@ function parentImportBackupJson(inputEl) {
 function resetEverythingAll() {
   if (!confirmParentAction("UWAGA! Wyzerujesz WSZYSTKIE postępy, gwiazdki, ubrania, zwierzaki i własne lekcje!")) return;
   if (!confirmParentAction("DRUGIE POTWIERDZENIE: tej operacji nie da się cofnąć bez kopii zapasowej (.json).")) return;
-  localStorage.removeItem("akademia_save_v14");
-  localStorage.removeItem("akademia_save_v12");
-  localStorage.removeItem("akademia_save_v10");
-  localStorage.removeItem("akademia_approved_lessons_v1");
-  localStorage.removeItem("akademia_fw_published_v1");
-  localStorage.removeItem("akademia_v16_published_v1");
-  localStorage.removeItem("akademia_robot_boss_defeated");
-  localStorage.removeItem("akademia_snowman_chest_igor");
-  localStorage.removeItem("akademia_snowman_chest_hubert");
-  localStorage.removeItem("akademia_snowman_chest_tata");
+  [
+    "akademia_save_v14", "akademia_save_v12", "akademia_save_v10",
+    "akademia_approved_lessons_v1", "akademia_hidden_lessons_v1",
+    "akademia_fw_published_v1", "akademia_v16_published_v1",
+    "akademia_robot_boss_defeated",
+    "akademia_snowman_chest_igor", "akademia_snowman_chest_hubert", "akademia_snowman_chest_tata",
+    "akademia_xmas_chest_igor", "akademia_xmas_chest_hubert", "akademia_xmas_chest_tata",
+    "akademia_shop_seller_chest_igor", "akademia_shop_seller_chest_hubert", "akademia_shop_seller_chest_tata",
+    "akademia_grinch_chest_igor", "akademia_grinch_chest_hubert", "akademia_grinch_chest_tata",
+    "akademia_xmas_last_cookie_igor", "akademia_xmas_last_cookie_hubert", "akademia_xmas_last_cookie_tata"
+  ].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
+
   state.lessons = JSON.parse(JSON.stringify(FULL_LESSONS_DATABASE));
   state.approvedLessonIds = [];
+  state.hiddenLessonIds = [];
+  state.lessonVisibilityUpdatedAt = Date.now();
   state.equalizedLessonsForIgor = [];
   state.fortuneWheelPublishedForKids = false;
   state.v16PublishedForKids = false;

@@ -612,7 +612,7 @@ function toggleFilenameFirstLetterCase(path) {
 
 function handleOutfitImgError(imgEl, primarySrc, fallbackSrc) {
   if (!imgEl) return;
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1";
   const attempt = parseInt(imgEl.dataset.retry || "0", 10);
 
   if (attempt === 0) {
@@ -646,8 +646,8 @@ function handleOutfitImgError(imgEl, primarySrc, fallbackSrc) {
   imgEl.style.display = "none";
 }
 /* ============================================================================
-   PLIK: js/05-rewards-wardrobe.js (CZĘŚĆ 2/2)
-   ZWIERZAKI, NAKLEJKI, ODZNAKI (Z BOSSAMI I BAŁWANKIEM), SKLEPIK I GARDEROBA
+   PLIK: js/05-rewards-wardrobe.js (CZĘŚĆ 2/3)
+   ZWIERZAKI, NAKLEJKI, SKLEPIK ZE SKRZYNIAMI ORAZ NOWE ODZNAKI (V16.1)
    ============================================================================ */
 
 const COMPANION_PETS = [
@@ -1201,13 +1201,18 @@ function getAllAchievements() {
     });
   });
   [
-    { key: "soloDragonsDefeated", idPref: "solo_dragon", icon: "🐉", name: "Pogromca Smoka Solo", desc: n => `Pokonaj Smoka Solo ${plCount(n, "raz", "razy", "razy")}!` },
-    { key: "coopDragonsDefeated", idPref: "coop_dragon", icon: "🛡️", name: "Drużyna Smoka",       desc: n => `Pokonaj Groźnego Smoka we dwóch ${plCount(n, "raz", "razy", "razy")}!` },
-    { key: "robotsDefeated",      idPref: "robot_boss",  icon: "🤖", name: "Łowca Robotów",       desc: n => `Pokonaj Potężnego Robota ${plCount(n, "raz", "razy", "razy")}!` },
-    { key: "snowmenBuilt",        idPref: "snowman",     icon: "⛄", name: "Mistrz Bałwanków",    desc: n => `Ulep i ubierz bałwanka ${plCount(n, "raz", "razy", "razy")}!` }
+    { key: "soloDragonsDefeated",  idPref: "solo_dragon",  icon: "🐉", name: "Pogromca Smoka Solo", steps: [1, 3, 7, 15], desc: n => `Pokonaj Smoka Solo ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "coopDragonsDefeated",  idPref: "coop_dragon",  icon: "🛡️", name: "Drużyna Smoka",       steps: [1, 3, 7, 15], desc: n => `Pokonaj Groźnego Smoka we dwóch ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "robotsDefeated",       idPref: "robot_boss",   icon: "🤖", name: "Łowca Robotów",       steps: [1, 3, 7, 15], desc: n => `Pokonaj Potężnego Robota ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "snowmenBuilt",         idPref: "snowman",      icon: "⛄", name: "Mistrz Bałwanków",    steps: [1, 3, 7, 15], desc: n => `Ulep i ubierz bałwanka ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "shopSellersCompleted", idPref: "shop_seller",  icon: "🧑‍💼", name: "Super Sprzedawca",    steps: [1, 3, 7, 15], desc: n => `Obsłuż Sówkę w trybie Sprzedawca ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "christmasTreesDone",   idPref: "xmas_tree",    icon: "🎄", name: "Mistrz Choinki",      steps: [1, 3, 7, 15], desc: n => `Ubierz choinkę i ugość Mikołaja ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "grinchCaughtCount",    idPref: "grinch_catch", icon: "🚨", name: "Łowca Grincha",       steps: [1, 3, 7],     desc: n => `Złap psotnego Grincha za 0 błędów ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "grinchCheeredCount",   idPref: "grinch_cheer", icon: "💚", name: "Przyjaciel Grincha",  steps: [1, 3, 7],     desc: n => `Rozwesel Grincha w mini-grze ${plCount(n, "raz", "razy", "razy")}!` },
+    { key: "sentencesBuilt",       idPref: "sentences",    icon: "🧩", name: "Budowniczy Zdań",     steps: [5, 15, 30, 60], desc: n => `Ułóż poprawnie ${plCount(n, "zdanie", "zdania", "zdań")} w Budowniczym Zdań!` }
   ].forEach(cfg => {
-    [1, 3, 7, 15].forEach(n => {
-      const tier = n === 1 ? 1 : n === 3 ? 2 : n === 7 ? 3 : 4;
+    cfg.steps.forEach((n, idx) => {
+      const tier = idx === 0 ? 1 : idx === 1 ? 2 : idx === 2 ? 3 : 4;
       list.push({
         id: `${cfg.idPref}_${n}`, cat: "special", tier, icon: cfg.icon,
         name: `${cfg.name} (${n}x)`,
@@ -1269,6 +1274,10 @@ function checkAndUnlockAchievements(profKey) {
     processNextRewardInQueue();
   }
 }
+/* ============================================================================
+   PLIK: js/05-rewards-wardrobe.js (CZĘŚĆ 3/3)
+   SKRZYNIE, KLASER, ODZNAKI, GARDEROBA I GŁODNY TOWARZYSZ W SPIŻARNI
+   ============================================================================ */
 
 function buyChestWithStars(tier, cost) {
   const profKey = getActiveProfileKey();
@@ -1406,7 +1415,7 @@ function openChestReal(profKey, tier) {
     p.wardrobeUpdatedAt = Date.now();
     const plInfo = getOutfitPolishInfo(outfit.src);
     rewardName = plInfo.display;
-    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
+    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1";
     rewardHtml = `<img src="${outfit.src}?v=${ver}" decoding="async" class="w-28 h-28 object-contain mx-auto my-2 drop-shadow-xl pop-correct bg-white/70 rounded-full p-2" onerror="handleOutfitImgError(this, '${outfit.src}', '${outfit.fallbackSrc}')" />`;
     speechSegments.push({ lang: "pl", text: `Gratulacje ${kidName}! Dostałeś ${plInfo.acc}!` });
   } else {
@@ -1671,6 +1680,44 @@ function updateAvatarPreviewWithCalibrator() {
 function changeCalibVal(typeKey, prop, val) { const cal = getAvatarCalibration(); cal[typeKey][prop] = parseFloat(val); saveAvatarCalibration(cal); updateAvatarPreviewWithCalibrator(); if (typeof updateHeaderUI === "function") updateHeaderUI(); }
 function resetCalibDefaults() { state.calibration = JSON.parse(JSON.stringify(DEFAULT_AVATAR_CALIBRATION)); localStorage.removeItem("akademia_avatar_calib_v4"); saveCloudData(); updateAvatarPreviewWithCalibrator(); if (typeof updateHeaderUI === "function") updateHeaderUI(); }
 
+// ------------------------------------------------------------------------
+// GŁODNY TOWARZYSZ W SPIŻARNI (PROŚBA PO ANGIELSKU -> BONUS 2x XP + 2 ⭐)
+// ------------------------------------------------------------------------
+function formatEnglishFoodPhrase(enName) {
+  const clean = String(enName || "").trim().toLowerCase();
+  if (!clean) return "some food";
+  if (["honey", "broccoli", "corn", "grapes"].includes(clean)) return `some ${clean}`;
+  if (/^[aeiou]/.test(clean)) return `an ${clean}`;
+  return `a ${clean}`;
+}
+
+function ensurePetCravingFood(p, ownedFoods, avoidId = "") {
+  if (!p || !Array.isArray(ownedFoods) || ownedFoods.length === 0) {
+    if (p) p.petCravingFoodId = "";
+    return null;
+  }
+  const existing = ownedFoods.find(f => f.id === p.petCravingFoodId && f.id !== avoidId);
+  if (existing) return existing;
+
+  const pool = ownedFoods.length > 1 && avoidId
+    ? ownedFoods.filter(f => f.id !== avoidId)
+    : ownedFoods;
+  const pick = pool[Math.floor(Math.random() * pool.length)];
+  p.petCravingFoodId = pick ? pick.id : "";
+  return pick || null;
+}
+
+function speakPetCravingPrompt() {
+  const profKey = getActiveProfileKey();
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  const ownedFoods = PET_FOOD_POOL.filter(f => (p.petFood && p.petFood[f.id]) > 0);
+  const petObj = COMPANION_PETS.find(a => a.id === (p.avatar && p.avatar.pet));
+  const craving = ensurePetCravingFood(p, ownedFoods);
+  if (!petObj || !craving) return;
+  const phrase = `I'm hungry! Please give me ${formatEnglishFoodPhrase(craving.en)}!`;
+  speakSequence([{ lang: "en", text: phrase }]);
+}
+
 function feedCompanionPet(foodId) {
   const profKey = getActiveProfileKey(), p = ensurePlayerStructure(state.stats[profKey]), petId = p.avatar && p.avatar.pet;
   if (!petId) { playEffect("wrong"); speakSequence([{ lang: "pl", text: "Najpierw wybierz swojego zwierzaka towarzysza z listy powyżej!" }]); return; }
@@ -1679,17 +1726,44 @@ function feedCompanionPet(foodId) {
   const foodObj = (typeof PET_FOOD_POOL !== "undefined" ? PET_FOOD_POOL : []).find(f => f.id === foodId);
   const petObj = (typeof COMPANION_PETS !== "undefined" ? COMPANION_PETS : []).find(a => a.id === petId);
   if (!foodObj || !petObj) return;
+
+  const matchedCraving = Boolean(p.petCravingFoodId && p.petCravingFoodId === foodId);
+  const xpGain = matchedCraving ? 2 : 1;
+
   p.petFood[foodId] = currentQty - 1;
   if (p.petFood[foodId] <= 0) delete p.petFood[foodId];
   if (!p.petXp) p.petXp = {};
   const oldLv = getPetLevelInfo(p.petXp[petId] || 0).level;
-  p.petXp[petId] = (p.petXp[petId] || 0) + 1;
+  p.petXp[petId] = (p.petXp[petId] || 0) + xpGain;
   const newLvInfo = getPetLevelInfo(p.petXp[petId]);
+
+  if (matchedCraving) {
+    p.stars = (p.stars || 0) + 2;
+    if (typeof advanceDailyQuestProgress === "function") advanceDailyQuestProgress(profKey, "stars", 2);
+  }
+
+  const remainingFoods = PET_FOOD_POOL.filter(f => (p.petFood && p.petFood[f.id]) > 0);
+  if (matchedCraving || !remainingFoods.some(f => f.id === p.petCravingFoodId)) {
+    ensurePetCravingFood(p, remainingFoods, foodId);
+  }
+
   state.stats[profKey] = p;
   if (typeof advanceDailyQuestProgress === "function") advanceDailyQuestProgress(profKey, "feed_pet", 1);
-  saveCloudData(); playEffect("success");
-  updateAvatarPreviewWithCalibrator(); renderAvatarItems(); if (typeof updateHeaderUI === "function") updateHeaderUI();
-  const segs = [{ lang: "pl", text: `Mniam, mniam! ${petObj.pl} zjada ze smakiem: ${foodObj.pl}!` }, { lang: "en", text: `Yummy ${foodObj.en}!` }];
+  saveCloudData();
+  playEffect(matchedCraving ? "fanfare" : "success");
+  updateAvatarPreviewWithCalibrator();
+  renderAvatarItems();
+  if (typeof updateHeaderUI === "function") updateHeaderUI();
+
+  const segs = matchedCraving
+    ? [
+        { lang: "en", text: `Yummy ${foodObj.en}! Thank you!` },
+        { lang: "pl", text: `Super! Dokładnie o to prosił ${petObj.pl}! Bonus: podwójna przyjaźń i dwie złote gwiazdki!` }
+      ]
+    : [
+        { lang: "pl", text: `Mniam, mniam! ${petObj.pl} zjada ze smakiem: ${foodObj.pl}!` },
+        { lang: "en", text: `Yummy ${foodObj.en}!` }
+      ];
   if (newLvInfo.level > oldLv) segs.push({ lang: "pl", text: `Brawo! ${petObj.pl} awansuje na poziom przyjaźni ${newLvInfo.level}!` });
   speakSequence(segs);
 }
@@ -1700,7 +1774,7 @@ function renderAvatarItems() {
   const container = document.getElementById("avatarItemsContainer");
   if (!container) return;
   const all131 = typeof getAll131OutfitsFlat === "function" ? getAll131OutfitsFlat() : [];
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1";
   const countOwned = list => list.filter(it => p.unlockedItems.includes(it.src)).length;
   const tierTabs = [
     { id: "all", label: `Wszystkie (${countOwned(all131)}/${all131.length})` },
@@ -1771,7 +1845,22 @@ function renderAvatarItems() {
   const ownedFoods = foodPool.filter(f => (p.petFood && p.petFood[f.id]) > 0);
   const activePetObj = allPets.find(a => a.id === (p.avatar && p.avatar.pet));
   const lvInfo = activePetObj ? getPetLevelInfo((p.petXp && p.petXp[activePetObj.id]) || 0) : null;
-  html += `<div id="petPantrySection" class="mb-3 p-3 rounded-2xl bg-emerald-50/90 border-2 border-emerald-300 shadow-sm"><div class="text-xs font-extrabold text-emerald-950 mb-2">🍎 Spiżarnia Zwierzaka ${activePetObj ? `• Karmisz: ${activePetObj.icon} ${activePetObj.pl} (Poziom ${lvInfo.level} • ${lvInfo.inLevel}/3 🍎)` : `• (Wybierz zwierzaka poniżej!)`}</div>${ownedFoods.length === 0 ? `<div class="text-[11px] font-bold text-slate-500 bg-white/80 p-2.5 rounded-xl border border-emerald-200">Koszyk w spiżarni jest pusty! Otwieraj skrzynie z nagrodami, aby wylosować owoce i warzywa (po 1–5 sztuk)!</div>` : `<div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">${ownedFoods.map(f => `<button onclick="feedCompanionPet('${f.id}')" class="kid-card cursor-pointer p-2 rounded-xl bg-white hover:bg-emerald-100 border-2 border-emerald-300 flex flex-col items-center shadow-sm"><div class="text-2xl">${f.icon}</div><div class="text-[10px] font-extrabold text-slate-800 mt-0.5">${f.pl}</div><span class="mt-0.5 px-2 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold text-[9px]">Ilość: ${p.petFood[f.id]}x</span></button>`).join("")}</div>`}</div>`;
+  const cravingFood = (activePetObj && ownedFoods.length > 0) ? ensurePetCravingFood(p, ownedFoods) : null;
+
+  const cravingBannerHtml = (activePetObj && cravingFood)
+    ? `<div class="mb-2.5 p-2.5 rounded-xl bg-amber-50 border-2 border-amber-300 flex items-center justify-between gap-2 shadow-sm">
+         <div class="flex items-center gap-2 min-w-0">
+           <span class="text-2xl shrink-0">${activePetObj.icon}</span>
+           <div class="min-w-0">
+             <div class="text-[11px] font-extrabold text-amber-950 truncate">„I'm hungry! Please give me ${formatEnglishFoodPhrase(cravingFood.en)}!”</div>
+             <div class="text-[10px] font-bold text-emerald-700">🎁 Za podanie właściwego jedzenia: <strong>2x XP ❤️ oraz +2 ⭐</strong>!</div>
+           </div>
+         </div>
+         <button type="button" onclick="speakPetCravingPrompt()" class="kid-card px-2.5 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold text-xs shrink-0 shadow">🔊 Posłuchaj</button>
+       </div>`
+    : "";
+
+  html += `<div id="petPantrySection" class="mb-3 p-3 rounded-2xl bg-emerald-50/90 border-2 border-emerald-300 shadow-sm"><div class="text-xs font-extrabold text-emerald-950 mb-2">🍎 Spiżarnia Zwierzaka ${activePetObj ? `• Karmisz: ${activePetObj.icon} ${activePetObj.pl} (Poziom ${lvInfo.level} • ${lvInfo.inLevel}/3 🍎)` : `• (Wybierz zwierzaka poniżej!)`}</div>${cravingBannerHtml}${ownedFoods.length === 0 ? `<div class="text-[11px] font-bold text-slate-500 bg-white/80 p-2.5 rounded-xl border border-emerald-200">Koszyk w spiżarni jest pusty! Otwieraj skrzynie z nagrodami, aby wylosować owoce i warzywa (po 1–5 sztuk)!</div>` : `<div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2">${ownedFoods.map(f => `<button onclick="feedCompanionPet('${f.id}')" class="kid-card cursor-pointer p-2 rounded-xl bg-white hover:bg-emerald-100 border-2 border-emerald-300 flex flex-col items-center shadow-sm"><div class="text-2xl">${f.icon}</div><div class="text-[10px] font-extrabold text-slate-800 mt-0.5">${f.pl}</div><span class="mt-0.5 px-2 py-0.5 rounded-full bg-emerald-600 text-white font-extrabold text-[9px]">Ilość: ${p.petFood[f.id]}x</span></button>`).join("")}</div>`}</div>`;
   html += `<div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-5 gap-2"><div onclick="equipAvatarItem('pet', '')" class="cursor-pointer rounded-2xl border-3 ${!p.avatar.pet ? 'border-emerald-500 bg-emerald-50 ring-2 ring-emerald-400' : 'border-slate-200 bg-slate-50 hover:bg-white'} p-2 flex flex-col items-center justify-center text-center shadow-sm h-full min-h-[75px]"><div class="text-xl opacity-50 mb-1">❌</div><div class="text-[9px] font-bold text-slate-600">Schowaj</div></div>`;
   sortedPets.forEach(an => {
     const isUnlocked = (p.memoryAnimals || []).includes(an.id), isEquipped = p.avatar && p.avatar.pet === an.id, lv = getPetLevelInfo((p.petXp && p.petXp[an.id]) || 0);

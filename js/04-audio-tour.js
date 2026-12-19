@@ -14,6 +14,9 @@ function stopAllActiveMicrophonesSafely() {
     if (typeof stopXmasSpeechRec === "function") stopXmasSpeechRec();
   } catch (e) {}
   try {
+    if (typeof stopGrinchSpeechRec === "function") stopGrinchSpeechRec();
+  } catch (e) {}
+  try {
     if (window._activeSpeechRec) {
       try { window._activeSpeechRec.onresult = null; window._activeSpeechRec.onend = null; window._activeSpeechRec.onerror = null; } catch (err) {}
       try { window._activeSpeechRec.abort(); } catch (err) {}
@@ -37,6 +40,9 @@ function playEffect(type) {
     }
   }
   try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    const now = audioCtx.currentTime;
 
     const compressor = audioCtx.createDynamicsCompressor();
     compressor.threshold.setValueAtTime(-12, now);
@@ -260,6 +266,7 @@ function playEffect(type) {
     });
   } catch (e) {}
 }
+
 function cancelAllSpeechAndTimers() {
   stopAllActiveMicrophonesSafely();
   activeSpeechToken++;
@@ -485,7 +492,9 @@ function openWhatsNewModal(startTourAfter = false) {
   if (menuBtn) menuBtn.classList.remove("tutorial-highlight");
 
   const xmasLesson = Array.isArray(state.lessons) ? state.lessons.find(l => l && l.id === "christmas_santa") : null;
+  const grinchLesson = Array.isArray(state.lessons) ? state.lessons.find(l => l && l.id === "grinch_story") : null;
   const canPlayXmas = Boolean(xmasLesson && (!xmasLesson.testOnly || state.profile === "tata"));
+  const canPlayGrinch = Boolean(grinchLesson && (!grinchLesson.testOnly || state.profile === "tata"));
 
   const itemsList = v16On
     ? [
@@ -498,6 +507,11 @@ function openWhatsNewModal(startTourAfter = false) {
           icon: "🧑‍💼🛍️",
           title: "Nowa opcja w lekcji „Sklep i Piekarnia”: Sprzedawca!",
           desc: "W lekcji Sklep i Piekarnia doszła nowa opcja Sprzedawca! Teraz to Ty stajesz za ladą sklepową i podajesz Sówce produkty, o które poprosi po angielsku!"
+        },
+        {
+          icon: "💚🏔️",
+          title: "Nowa lekcja: Grinch i Emocje + tajna niespodzianka za 0 błędów!",
+          desc: "Poznaj słówka o Grinchu i emocjach (Happy, Sad, Grumpy, Cave, Heart), a jeśli przejdziesz rundę bez ani jednego błędu — uważaj, bo Grinch spróbuje coś ukraść!"
         }
       ]
     : [
@@ -516,15 +530,20 @@ function openWhatsNewModal(startTourAfter = false) {
   const box = document.getElementById("whatsNewContentBox");
   if (box) {
     const quickToursHtml = (state.profile && state.profile !== "duel" && v16On)
-      ? `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 mt-2">
+      ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
            ${canPlayXmas ? `
-             <button onclick="closeWhatsNewModal(); startLesson('christmas_santa','christmas_tree_game');" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-red-500 to-emerald-600 hover:opacity-95 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center justify-center gap-1.5">
-               <span>🎄🎅</span> Zagraj w Święta i Choinkę!
+             <button onclick="closeWhatsNewModal(); startLesson('christmas_santa','christmas_tree_game');" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-red-500 to-emerald-600 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
+               <span>🎄🎅</span> Święta i Choinka!
              </button>
            ` : ""}
-           <button onclick="launchShopSellerFromWhatsNew()" class="kid-card py-3 px-4 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:opacity-95 text-white font-extrabold text-xs md:text-sm shadow-lg flex items-center justify-center gap-1.5">
-             <span>🧑‍💼🛍️</span> Wypróbuj Sprzedawcę w Sklepie!
+           <button onclick="launchShopSellerFromWhatsNew()" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
+             <span>🧑‍💼🛍️</span> Sprzedawca w Sklepie!
            </button>
+           ${canPlayGrinch ? `
+             <button onclick="closeWhatsNewModal(); startLesson('grinch_story');" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-lime-500 to-emerald-700 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
+               <span>💚🏔️</span> Grinch i Emocje!
+             </button>
+           ` : ""}
          </div>`
       : "";
 
@@ -591,19 +610,28 @@ function speakWhatsNewTour(onlyStep = 0) {
       stepId: 1, lang: "pl",
       text: `Cześć ${kidName}! W wersji ${ver} powstała zupełnie nowa gra: Święta i Choinka! Możesz ubrać choinkę, pomalować piernika palcem kolorowymi pisakami i przygotować poczęstunek dla Mikołaja i renifera!`,
       onStart: () => {
-        setOwlFloatingGuide(true, "🎄 Krok 1 z 2: Nowa gra — Święta i Choinka!", "Ubierz choinkę, pomaluj piernika palcem i ugość Mikołaja!");
+        setOwlFloatingGuide(true, "🎄 Krok 1 z 3: Nowa gra — Święta i Choinka!", "Ubierz choinkę, pomaluj piernika palcem i ugość Mikołaja!");
         hl("lessonCard_christmas_santa", true);
       },
       onEnd: () => hl("lessonCard_christmas_santa", false)
     },
     {
       stepId: 2, lang: "pl",
-      text: "A w lekcji Sklep i Piekarnia doszła nowa opcja Sprzedawca! Teraz stajesz za ladą sklepową i podajesz Sówce zakupy po angielsku! Miłej zabawy!",
+      text: "W lekcji Sklep i Piekarnia doszła nowa opcja Sprzedawca! Teraz stajesz za ladą sklepową i podajesz Sówce zakupy po angielsku!",
       onStart: () => {
-        setOwlFloatingGuide(true, "🧑‍💼 Krok 2 z 2: Nowa opcja — Sprzedawca!", "Wejdź w Sklep i Piekarnię i kliknij u góry przycisk Sprzedawca!");
+        setOwlFloatingGuide(true, "🧑‍💼 Krok 2 z 3: Nowa opcja — Sprzedawca!", "Wejdź w Sklep i Piekarnię i kliknij u góry przycisk Sprzedawca!");
         if (shopCardId) hl(shopCardId, true);
       },
       onEnd: () => { if (shopCardId) hl(shopCardId, false); }
+    },
+    {
+      stepId: 3, lang: "pl",
+      text: "A tutaj czeka lekcja Grinch i Emocje! Jeśli zrobisz całą rundę bez ani jednego błędu, czeka na Ciebie zabawna niespodzianka z Grinchem! Miłej zabawy!",
+      onStart: () => {
+        setOwlFloatingGuide(true, "💚 Krok 3 z 3: Grinch i Emocje!", "Zrób 0 błędów w lekcji Grincha i złap psotnika!");
+        hl("lessonCard_grinch_story", true);
+      },
+      onEnd: () => hl("lessonCard_grinch_story", false)
     }
   ] : [
     {

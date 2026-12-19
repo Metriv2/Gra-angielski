@@ -106,7 +106,7 @@ const SNOWMAN_LESSON_DEF = {
     { en: "Scarf",       pl: "Szalik",         phonetic: "skarf",      icon: getCustomSnowmanItemSvg("scarf", "1em"),   age: [4, 6] },
     { en: "Buttons",     pl: "Guziki",         phonetic: "batons",     icon: getCustomSnowmanItemSvg("buttons", "1em"), age: [4, 6] },
     { en: "Eyes",        pl: "Oczy",           phonetic: "ajs",        icon: getCustomSnowmanItemSvg("eyes", "1em"),    age: [4, 6] },
-    { en: "Nose",        pl: "Nos ",           phonetic: "nołz",       icon: "🥕",                                      age: [4, 6] },
+    { en: "Nose",        pl: "Nos",            phonetic: "nołz",       icon: "🥕",                                      age: [4, 6] },
     { en: "It's cold!",  pl: "Jest zimno!",    phonetic: "its kold",   icon: "🥶❄️",                                    age: [4, 6] },
     { en: "Look at me!", pl: "Spójrz na mnie!",phonetic: "luk at mi",  icon: "👀👋",                                    age: [6] },
     { en: "Mittens",     pl: "Rękawiczki",     phonetic: "mitens",     icon: getCustomSnowmanItemSvg("mittens", "1em"), age: [6] },
@@ -771,6 +771,8 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
            ℹ️ Dzisiejsza skrzynia za ulepienie bałwanka (1/1) została już zdobyta! W nagrodę dostajesz <strong>+5 ⭐</strong> — kolejna skrzynia za bałwanka czeka jutro!
          </div>`;
 
+    const hasPendingBtn = (sg.chestEarnedNow && !sg.chestOpened) || (Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0 && !sg.chestOpened);
+
     mc.innerHTML = `
       ${renderTopGameBar(activeLesson)}
       <div class="bg-white rounded-3xl shadow-2xl border-4 border-amber-400 p-5 md:p-6 text-center max-w-xl mx-auto">
@@ -787,7 +789,7 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
         ${chestBannerHtml}
 
         <div class="flex flex-col gap-2">
-          ${(sg.chestEarnedNow && !sg.chestOpened) ? `
+          ${hasPendingBtn ? `
             <button id="snowmanOpenChestBtn" onclick="openSnowmanEarnedChest()" class="kid-card w-full py-3 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-base shadow-lg">
               🎁 Otwórz Zimową Skrzynię!
             </button>
@@ -796,7 +798,7 @@ function renderSnowmanBuilderStage(skipSpeech = false) {
             <button onclick="startSnowmanBuilderGame()" class="kid-card py-3 rounded-2xl bg-cyan-500 hover:bg-cyan-600 text-white font-extrabold text-sm shadow">🔄 Ulep jeszcze raz</button>
             <button onclick="startLesson('snowman_winter','listen_pick')" class="kid-card py-3 rounded-2xl bg-sky-500 hover:bg-sky-600 text-white font-extrabold text-sm shadow">👂 Zagraj w Quiz</button>
           </div>
-          <button onclick="showLessonMenu()" class="kid-card w-full py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">🏠 Wróć do Lekcji</button>
+          <button onclick="clearSnowmanTransitionTimers(); showLessonMenu();" class="kid-card w-full py-2.5 rounded-2xl bg-slate-200 hover:bg-slate-300 text-slate-800 font-bold text-sm">🏠 Wróć do Lekcji</button>
         </div>
       </div>
     `;
@@ -841,6 +843,7 @@ function pickSnowmanTrayItem(itemId) {
   const sg = state.snowmanGame;
   const target = getCurrentSnowmanTarget();
   if (!sg || !target || sg._transitioning || sg.holdingId === target.id) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
 
   const chosen = SNOWMAN_PARTS_CONFIG.find(p => p.id === itemId);
   const fb = document.getElementById("snowmanFeedback");
@@ -870,6 +873,7 @@ function voicePickSnowmanItem() {
   const sg = state.snowmanGame;
   const target = getCurrentSnowmanTarget();
   if (!sg || !target || sg._transitioning || sg.holdingId === target.id) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
 
   if (window._snowmanMicListening) {
     stopSnowmanSpeechRec();
@@ -962,6 +966,7 @@ function placeItemOnSnowmanZone(zoneId) {
   const sg = state.snowmanGame;
   const target = getCurrentSnowmanTarget();
   if (!sg || !target || sg._transitioning || sg.holdingId !== target.id) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
 
   const canvasBox = document.getElementById("snowmanCanvasBox");
 
@@ -1026,8 +1031,10 @@ function warmUpSnowmanClick() {
 }
 
 function openSnowmanEarnedChest() {
+  clearTimeout(window._snowmanChestTimer);
+  window._snowmanChestTimer = null;
   const sg = state.snowmanGame;
-  if (!sg || !sg.chestEarnedNow || sg.chestOpened) return;
+  if (!sg || sg.chestOpened) return;
   const modal = document.getElementById("rewardPopupModal");
   const isModalOpen = modal && !modal.classList.contains("hidden");
   if (isModalOpen) return;
@@ -1085,7 +1092,15 @@ function finishSnowmanBuilderAndReward() {
   }
 
   if (typeof recordPlayerActivity === "function") recordPlayerActivity(profKey, "snowman_winter");
-  if (typeof checkAndUnlockAchievements === "function") checkAndUnlockAchievements(profKey);
+
+  const origProcessQueue = window.processNextRewardInQueue;
+  window.processNextRewardInQueue = function() {};
+  try {
+    if (typeof checkAndUnlockAchievements === "function") checkAndUnlockAchievements(profKey);
+  } finally {
+    window.processNextRewardInQueue = origProcessQueue;
+  }
+
   saveCloudData();
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
@@ -1109,8 +1124,13 @@ function finishSnowmanBuilderAndReward() {
     { lang: "en", text: "I wear a hat and scarf!", onStart: () => setHl("hat") },
     { lang: "pl", text: finalPlSpeech, onStart: () => setHl("") }
   ], () => {
-    if (sg.chestEarnedNow && !sg.chestOpened) {
-      openSnowmanEarnedChest();
+    if (state.snowmanGame !== sg || sg.stage !== "finale") return;
+    const hasPending = (sg.chestEarnedNow && !sg.chestOpened) || (Array.isArray(state.rewardQueue) && state.rewardQueue.length > 0);
+    if (hasPending) {
+      window._snowmanChestTimer = setTimeout(() => {
+        if (state.snowmanGame !== sg || sg.stage !== "finale") return;
+        openSnowmanEarnedChest();
+      }, 1200);
     }
   });
 }

@@ -1,7 +1,7 @@
 /* ============================================================================
    PLIK: js/12-shop-seller-game.js
-   MINI-GRA: "🧑‍💼 SKLEPIK: SPRZEDAWCA" (3 SCENY: WSTĘP + LADA Z AWATAREM ->
-   DUŻY REGAŁ Z PODŚWIETLANĄ POMOCĄ I KARTKĄ -> KASA FISKALNA I ZAPŁATA)
+   MINI-GRA: "🧑‍💼 SKLEPIK: SPRZEDAWCA" (3 SCENY + BLOKADA REGAŁU DO KOŃCA
+   KOMUNIKATU SÓWKI PRZY BŁĘDZIE)
    ============================================================================ */
 
 (function ensureShopSellerGameStyles() {
@@ -77,9 +77,11 @@ function clearShopSellerTimers() {
   clearTimeout(window._shopSellerTransitionTimer);
   clearTimeout(window._shopSellerFinaleSpeechTimer);
   clearTimeout(window._shopSellerChestTimer);
+  clearTimeout(window._shopSellerWrongUnlockTimer);
   window._shopSellerTransitionTimer = null;
   window._shopSellerFinaleSpeechTimer = null;
   window._shopSellerChestTimer = null;
+  window._shopSellerWrongUnlockTimer = null;
 }
 
 // ------------------------------------------------------------------------
@@ -124,7 +126,6 @@ function playShopCashRegisterSound() {
 
 // ------------------------------------------------------------------------
 // KATALOG PRODUKTÓW SPOŻYWCZYCH NA REGAŁ (SKLEP + OWOCE/WARZYWA + PANKEJKI + ŚWIĘTA)
-// BEZ LEKCJI 18 (food_drinks)
 // ------------------------------------------------------------------------
 function resolveShopProductIcons(en, rawIcon) {
   const k = String(en || "").trim().toLowerCase();
@@ -267,7 +268,8 @@ function startShopSellerMiniGame(lessonObj = null) {
     chestEarnedNow: false,
     chestOpened: false,
     _rewarded: false,
-    _transitioning: false
+    _transitioning: false,
+    _wrongLock: false
   };
 
   renderShopSellerStage(false);
@@ -285,6 +287,32 @@ function setShopSellerRepeatHighlight(active) {
   const btn = document.getElementById("shopSellerRepeatBtn");
   if (!btn) return;
   btn.classList.toggle("tutorial-highlight", Boolean(active));
+}
+
+function setShopSellerWrongLockUi(locked) {
+  const shelfWrap = document.getElementById("shopSellerShelfWrap");
+  const repeatBtn = document.getElementById("shopSellerRepeatBtn");
+  if (shelfWrap) {
+    shelfWrap.classList.toggle("opacity-70", Boolean(locked));
+    shelfWrap.classList.toggle("pointer-events-none", Boolean(locked));
+  }
+  if (repeatBtn) {
+    repeatBtn.classList.toggle("opacity-60", Boolean(locked));
+    repeatBtn.classList.toggle("pointer-events-none", Boolean(locked));
+  }
+}
+
+function unlockShopSellerWrongLock(sgRef) {
+  clearTimeout(window._shopSellerWrongUnlockTimer);
+  window._shopSellerWrongUnlockTimer = null;
+  if (!sgRef || state.shopSellerGame !== sgRef) return;
+  sgRef._wrongLock = false;
+  setShopSellerWrongLockUi(false);
+  const waitTag = document.getElementById("shopSellerWaitTag");
+  if (waitTag) {
+    waitTag.className = "ml-1.5 text-emerald-700";
+    waitTag.textContent = "✅ Możesz wybrać kolejny produkt!";
+  }
 }
 
 function buildShopOrderSpeechSegments(list, onlyRemaining = false) {
@@ -336,7 +364,8 @@ function speakShopSellerOrderList(onlyRemaining = false, withPolishIntro = false
 
 function handleShopSellerRepeatClick() {
   const sg = state.shopSellerGame;
-  if (!sg || sg.stage !== "shelf_pick") return;
+  if (!sg || sg.stage !== "shelf_pick" || sg._transitioning || sg._wrongLock) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
   sg.showNoteList = true;
   setShopSellerRepeatHighlight(false);
   renderShopSellerStage(true);
@@ -350,6 +379,7 @@ function goToShopSellerShelf() {
   playEffect("beep");
   sg.stage = "shelf_pick";
   sg.wrongStreak = 0;
+  sg._wrongLock = false;
   renderShopSellerStage(false);
 }
 
@@ -504,7 +534,7 @@ function renderShopSellerStage(skipSpeech = false) {
             <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900 font-extrabold text-xs">
               🛒 Scena 2/3: Duży Regał Sklepowy • Zebrano: ${collectedCount}/${totalOrder}
             </span>
-            <button id="shopSellerRepeatBtn" onclick="handleShopSellerRepeatClick()" class="kid-card px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs md:text-sm shadow flex items-center gap-1.5 border-2 border-emerald-700">
+            <button id="shopSellerRepeatBtn" onclick="handleShopSellerRepeatClick()" class="kid-card px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs md:text-sm shadow flex items-center gap-1.5 border-2 border-emerald-700 transition-opacity">
               <span>🦉🔊</span> Powtórz brakujące (${remainingItems.length})
             </button>
           </div>
@@ -514,7 +544,7 @@ function renderShopSellerStage(skipSpeech = false) {
             <span class="text-slate-600">Kliknij na regale produkty z zamówienia Sówki (w dowolnej kolejności)!</span>
           </div>
 
-          <div class="rounded-3xl border-4 border-amber-800 bg-amber-100/80 p-2.5 md:p-3.5 shadow-inner space-y-3">
+          <div id="shopSellerShelfWrap" class="rounded-3xl border-4 border-amber-800 bg-amber-100/80 p-2.5 md:p-3.5 shadow-inner space-y-3 transition-opacity">
             ${shelfRows.map(row => `
               <div>
                 <div class="grid grid-cols-4 sm:grid-cols-7 gap-2 pb-2">
@@ -644,11 +674,12 @@ function renderShopSellerStage(skipSpeech = false) {
 }
 
 // ------------------------------------------------------------------------
-// KLIKANIE PRODUKTÓW NA REGAŁACH I FINAŁ Z KASĄ FISKALNĄ
+// KLIKANIE PRODUKTÓW NA REGAŁACH (Z BLOKADĄ DO KOŃCA MOWY SÓWKI PRZY BŁĘDZIE)
 // ------------------------------------------------------------------------
 function pickShopShelfProduct(itemId) {
   const sg = state.shopSellerGame;
-  if (!sg || sg.stage !== "shelf_pick" || sg._transitioning) return;
+  if (!sg || sg.stage !== "shelf_pick" || sg._transitioning || sg._wrongLock) return;
+  if (typeof isQuestionInputLocked === "function" && isQuestionInputLocked()) return;
   if (sg.collectedIds.includes(itemId)) return;
 
   const chosen = sg.shelfItems.find(it => it.id === itemId);
@@ -696,32 +727,41 @@ function pickShopShelfProduct(itemId) {
   } else {
     sg.mistakes++;
     sg.wrongStreak++;
+    sg._wrongLock = true;
+    setShopSellerWrongLockUi(true);
     playEffect("wrong");
+
     if (btn) {
       btn.classList.add("shake-wrong");
       setTimeout(() => btn.classList.remove("shake-wrong"), 520);
     }
+
+    clearTimeout(window._shopSellerWrongUnlockTimer);
+    window._shopSellerWrongUnlockTimer = setTimeout(
+      () => unlockShopSellerWrongLock(sg),
+      state.turtleMode ? 14000 : 10000
+    );
 
     const remaining = sg.orderItems.filter(it => !sg.collectedIds.includes(it.id));
     if (sg.wrongStreak >= 2 && remaining.length > 0) {
       const hintItem = remaining[0];
       sg.wrongStreak = 0;
       if (fb) {
-        fb.innerHTML = `<span class="text-rose-600 font-extrabold">❌ To jest ${chosen.pl} (${chosen.en}) — Sówka tego nie zamawiała! 💡 Podpowiedź: poszukaj „${hintItem.en}”!</span>`;
+        fb.innerHTML = `<span class="text-rose-600 font-extrabold">❌ To jest ${chosen.pl} (${chosen.en}) — Sówka tego nie zamawiała! 💡 Podpowiedź: „${hintItem.en}”!<span id="shopSellerWaitTag" class="ml-1.5 text-amber-700">⏳ Słuchaj Sówki...</span></span>`;
       }
       speakSequence([
         { lang: "en", text: "No, thank you!" },
         { lang: "pl", text: `To jest ${chosen.pl}. Podpowiadam, czego jeszcze szukać:` },
         { lang: "en", text: hintItem.en }
-      ]);
+      ], () => unlockShopSellerWrongLock(sg));
     } else {
       if (fb) {
-        fb.innerHTML = `<span class="text-rose-600 font-extrabold">❌ Sówka mówi: „No, thank you!” — to jest ${chosen.pl} (${chosen.en}).</span>`;
+        fb.innerHTML = `<span class="text-rose-600 font-extrabold">❌ Sówka mówi: „No, thank you!” — to jest ${chosen.pl} (${chosen.en}).<span id="shopSellerWaitTag" class="ml-1.5 text-amber-700">⏳ Słuchaj Sówki...</span></span>`;
       }
       speakSequence([
         { lang: "en", text: "No, thank you!" },
         { lang: "pl", text: `To jest ${chosen.pl}, Sówka tego nie zamawiała!` }
-      ]);
+      ], () => unlockShopSellerWrongLock(sg));
     }
   }
 }
@@ -790,7 +830,6 @@ function finishShopSellerGameAndReward() {
 
   if (typeof recordPlayerActivity === "function") recordPlayerActivity(profKey, "bakery_shop");
 
-  // Wstrzymujemy natychmiastowe wyskoczenie popupu odznaki, żeby Sówka mogła spokojnie dokończyć mówić
   const origProcessQueue = window.processNextRewardInQueue;
   window.processNextRewardInQueue = function() {};
   try {

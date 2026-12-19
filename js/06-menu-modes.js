@@ -1,6 +1,6 @@
 /* ============================================================================
    PLIK: js/06-menu-modes.js (CZĘŚĆ 1/2)
-   KOLOROWE PRZEDMIOTY, PULOWANIE WG WIEKU DLA BRACI, ZADANIE DNIA I KOŁO FORTUNY
+   KOLOROWE PRZEDMIOTY, FILTR ARENY WALK, PULE WIEKOWE, ZADANIE DNIA I KOŁO
    ============================================================================ */
 
 const COLOR_MIX_COLORS = [
@@ -157,48 +157,110 @@ function getVisibleLessonItems(items, applyAgeFilter = true, lessonIdOverride = 
   return list;
 }
 
-function collectBrothersPoolsByAge() {
+// ------------------------------------------------------------------------
+// WYBÓR ZAKRESU LEKCJI DO ARENY WALK (WSZYSTKIE VS WYBRANE / OSTATNIE)
+// ------------------------------------------------------------------------
+window._arenaFilterExpanded = false;
+
+function getArenaSelectableLessons() {
+  const isTataContext = isTataSandboxBrothersMode();
+  return (state.lessons || []).filter(l =>
+    l && (!l.testOnly || isTataContext) &&
+    l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game" && l.type !== "sentence_builder" &&
+    Array.isArray(l.items) && l.items.length > 0
+  );
+}
+
+function getEffectiveArenaLessonFilterSet() {
+  const raw = Array.isArray(state.arenaSelectedLessonIds) ? state.arenaSelectedLessonIds : [];
+  if (raw.length === 0) return null;
+  const validIds = new Set(getArenaSelectableLessons().map(l => l.id));
+  const filtered = raw.filter(id => validIds.has(id));
+  return filtered.length > 0 ? new Set(filtered) : null;
+}
+
+function toggleArenaLessonFilter(lessonId) {
+  if (!Array.isArray(state.arenaSelectedLessonIds)) state.arenaSelectedLessonIds = [];
+  if (state.arenaSelectedLessonIds.includes(lessonId)) {
+    state.arenaSelectedLessonIds = state.arenaSelectedLessonIds.filter(id => id !== lessonId);
+  } else {
+    state.arenaSelectedLessonIds.push(lessonId);
+  }
+  playEffect("beep");
+  if (typeof showLessonMenu === "function") showLessonMenu();
+}
+
+function setArenaLessonFilterPreset(mode) {
+  if (mode === "recent") {
+    const selectable = getArenaSelectableLessons();
+    state.arenaSelectedLessonIds = selectable.slice(-3).map(l => l.id);
+    window._arenaFilterExpanded = true;
+  } else {
+    state.arenaSelectedLessonIds = [];
+  }
+  playEffect("beep");
+  if (typeof showLessonMenu === "function") showLessonMenu();
+}
+
+function collectBrothersPoolsByAge(useArenaFilter = true) {
   if (state && state.lessons && typeof normalizePancakesIconsInLessons === "function") {
     normalizePancakesIconsInLessons(state.lessons);
   }
-  const igorPool = [];
-  const hubertPool = [];
+  const filterSet = useArenaFilter ? getEffectiveArenaLessonFilterSet() : null;
   const isTataContext = isTataSandboxBrothersMode();
   const eqList = Array.isArray(state.equalizedLessonsForIgor)
     ? state.equalizedLessonsForIgor
     : ((state.stats && Array.isArray(state.stats.equalizedLessonsForIgor)) ? state.stats.equalizedLessonsForIgor : []);
 
-  state.lessons.filter(l => !l.testOnly || isTataContext).forEach(l => {
-    if (l.type === "prepositions" || l.type === "mic_only" || l.type === "memory_game") return;
-    const baseItems = (Array.isArray(l.items) ? l.items : []).filter(it => it && it.en && (isTataContext || !it.testOnly));
-    if (baseItems.length === 0) return;
+  const buildPools = (activeFilter) => {
+    const igorPool = [];
+    const hubertPool = [];
+    state.lessons.filter(l => !l.testOnly || isTataContext).forEach(l => {
+      if (l.type === "prepositions" || l.type === "mic_only" || l.type === "memory_game" || l.type === "sentence_builder") return;
+      if (activeFilter && !activeFilter.has(l.id)) return;
+      const baseItems = (Array.isArray(l.items) ? l.items : []).filter(it => it && it.en && (isTataContext || !it.testOnly));
+      if (baseItems.length === 0) return;
 
-    baseItems.forEach(it => hubertPool.push(it));
+      baseItems.forEach(it => hubertPool.push(it));
 
-    if (eqList.includes(l.id)) {
-      baseItems.forEach(it => igorPool.push(it));
-    } else {
-      const age4Items = baseItems.filter(it => !Array.isArray(it.age) || it.age.includes(4));
-      (age4Items.length > 0 ? age4Items : baseItems).forEach(it => igorPool.push(it));
-    }
-  });
+      if (eqList.includes(l.id)) {
+        baseItems.forEach(it => igorPool.push(it));
+      } else {
+        const age4Items = baseItems.filter(it => !Array.isArray(it.age) || it.age.includes(4));
+        (age4Items.length > 0 ? age4Items : baseItems).forEach(it => igorPool.push(it));
+      }
+    });
+    return { igorPool, hubertPool };
+  };
 
-  return { igorPool, hubertPool };
+  let pools = buildPools(filterSet);
+  if (filterSet && pools.hubertPool.length === 0) {
+    pools = buildPools(null);
+  }
+  return pools;
 }
 
 function collectAllWordsForBrothersModes() {
-  return collectBrothersPoolsByAge().hubertPool;
+  return collectBrothersPoolsByAge(true).hubertPool;
 }
 
-function collectWordsForActiveSinglePlayer() {
-  let all = [];
-  state.lessons.filter(l => !l.testOnly || state.profile === "tata").forEach(l => {
-    if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game") {
+function collectWordsForActiveSinglePlayer(useArenaFilter = false) {
+  const filterSet = useArenaFilter ? getEffectiveArenaLessonFilterSet() : null;
+  const gather = (activeFilter) => {
+    const out = [];
+    state.lessons.filter(l => !l.testOnly || state.profile === "tata").forEach(l => {
+      if (l.type === "prepositions" || l.type === "mic_only" || l.type === "memory_game" || l.type === "sentence_builder") return;
+      if (activeFilter && !activeFilter.has(l.id)) return;
       getVisibleLessonItems(l.items, true, l.id).forEach(it => {
-        if (it && it.en) all.push(it);
+        if (it && it.en) out.push(it);
       });
-    }
-  });
+    });
+    return out;
+  };
+  let all = gather(filterSet);
+  if (filterSet && all.length === 0) {
+    all = gather(null);
+  }
   return all;
 }
 
@@ -222,6 +284,7 @@ function resetBrothersAndOverlayState(restoreSingleProfile = true) {
   state.isCoopDragonMode = false;
   state.isSoloDragonMode = false;
   state.isRobotBossMode = false;
+  state.isQuickTrainingMode = false;
   state.duelReadyWaiting = false;
   state.duelTurn = "igor";
 
@@ -532,7 +595,7 @@ function spinFortuneWheel() {
 }
 /* ============================================================================
    PLIK: js/06-menu-modes.js (CZĘŚĆ 2/2)
-   NAGŁÓWEK, EKRAN PROFILI, MENU ZAKŁADKOWE ORAZ STARTY LEKCJI I ARENY WALK
+   NAGŁÓWEK, EKRAN PROFILI, MENU ZAKŁADKOWE, TRENING 3 MIN I ARENA WALK
    ============================================================================ */
 
 function updateHeaderUI() {
@@ -763,6 +826,45 @@ function buildLessonCardsGridHtml(visibleLessons, pKey, eqList) {
   `;
 }
 
+function buildArenaLessonFilterBoxHtml() {
+  const selectable = getArenaSelectableLessons();
+  const activeSet = getEffectiveArenaLessonFilterSet();
+  const selectedCount = activeSet ? activeSet.size : 0;
+  const statusText = selectedCount === 0
+    ? `Wszystkie aktywne lekcje (${selectable.length})`
+    : `Wybrane lekcje: ${selectedCount} z ${selectable.length}`;
+
+  return `
+    <div class="mb-4 p-3 rounded-2xl bg-indigo-50/90 border-2 border-indigo-200 text-left">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="text-xs font-extrabold text-indigo-950">
+          🎯 Zakres słówek w Arenie Walk: <span class="text-indigo-700">${statusText}</span>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <button type="button" onclick="setArenaLessonFilterPreset('all')" class="px-2.5 py-1 rounded-xl font-extrabold text-[11px] border ${selectedCount === 0 ? 'bg-indigo-600 text-white border-indigo-800' : 'bg-white text-indigo-900 border-indigo-300'}">Wszystkie</button>
+          <button type="button" onclick="setArenaLessonFilterPreset('recent')" class="px-2.5 py-1 rounded-xl font-extrabold text-[11px] border bg-white hover:bg-indigo-100 text-indigo-900 border-indigo-300">Ostatnie 3</button>
+          <button type="button" onclick="window._arenaFilterExpanded=!window._arenaFilterExpanded; showLessonMenu();" class="px-2.5 py-1 rounded-xl font-extrabold text-[11px] border bg-white hover:bg-indigo-100 text-indigo-900 border-indigo-300">
+            ${window._arenaFilterExpanded ? "▲ Zwiń listę" : "▼ Wybierz lekcje"}
+          </button>
+        </div>
+      </div>
+      ${window._arenaFilterExpanded ? `
+        <div class="mt-2.5 pt-2 border-t border-indigo-200 flex flex-wrap gap-1.5">
+          ${selectable.map(l => {
+            const isSel = activeSet && activeSet.has(l.id);
+            const shortName = l.title.replace(/^\d+\.\s*/, "");
+            return `
+              <button type="button" onclick="toggleArenaLessonFilter('${l.id}')" class="px-2.5 py-1 rounded-xl text-[11px] font-bold border-2 transition-all ${isSel ? 'bg-indigo-600 text-white border-indigo-800 shadow-sm' : 'bg-white text-slate-700 border-slate-200 hover:border-indigo-300'}">
+                ${l.icon || "📘"} ${shortName} ${isSel ? "✓" : ""}
+              </button>
+            `;
+          }).join("")}
+        </div>
+      ` : ""}
+    </div>
+  `;
+}
+
 function showLessonMenu() {
   cancelAllSpeechAndTimers();
   resetBrothersAndOverlayState(true);
@@ -771,6 +873,7 @@ function showLessonMenu() {
   state.currentLessonId = null;
   state.isExamMode = false;
   state.isHardWordsMode = false;
+  state.isQuickTrainingMode = false;
   state.isSkippedReplayPhase = false;
   state.skippedQueue = [];
   state.skippedCount = 0;
@@ -781,7 +884,7 @@ function showLessonMenu() {
   const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
   const baseVisible = state.lessons.filter(l => !l.testOnly || state.profile === "tata");
   const visibleLessons = state.profile === "duel"
-    ? baseVisible.filter(l => l.type !== "mic_only" && l.type !== "memory_game")
+    ? baseVisible.filter(l => l.type !== "mic_only" && l.type !== "memory_game" && l.type !== "sentence_builder")
     : baseVisible;
 
   const pKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
@@ -801,6 +904,12 @@ function showLessonMenu() {
          <span class="text-base">🎡</span>
          <span>Koło Fortuny</span>
          <span class="px-2 py-0.5 rounded-lg ${wheelShouldGlow ? 'bg-white text-amber-950' : 'bg-emerald-100 text-emerald-800'} text-[10px]">${wheelBadgeText}</span>
+       </button>`
+    : "";
+
+  const quickTrainBtnHtml = state.profile !== "duel"
+    ? `<button onclick="startQuickDailyTraining()" class="kid-card px-3.5 py-2 rounded-2xl bg-gradient-to-r from-indigo-500 to-sky-600 text-white font-extrabold text-xs md:text-sm shadow flex items-center gap-1.5 border-2 border-indigo-300">
+         <span>⚡</span> Trening Dnia (3 min)
        </button>`
     : "";
 
@@ -862,7 +971,7 @@ function showLessonMenu() {
     `;
     const topActionHtml = state.profile === "duel"
       ? `<div class="flex flex-wrap gap-2 items-center">${alwaysBrothersButtons}</div>`
-      : `<div class="flex flex-wrap gap-2 items-center">${hardWordsBtnHtml}${alwaysBrothersButtons}<button onclick="startGrandExam()" class="kid-card px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs md:text-sm shadow-lg">🎓👑 Wielki Sprawdzian</button></div>`;
+      : `<div class="flex flex-wrap gap-2 items-center">${quickTrainBtnHtml}${hardWordsBtnHtml}${alwaysBrothersButtons}<button onclick="startGrandExam()" class="kid-card px-4 py-2 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 text-white font-extrabold text-xs md:text-sm shadow-lg">🎓👑 Wielki Sprawdzian</button></div>`;
 
     mc.innerHTML = `
       <div class="bg-white/95 rounded-3xl shadow-xl border-4 border-sky-200 p-4 md:p-6">
@@ -881,6 +990,12 @@ function showLessonMenu() {
   const soloDragonDaily = getDailySoloDragonChestStatus(pKey);
   const robotDaily = getDailyRobotBossStatus();
   const snowmanDone = typeof hasEarnedSnowmanChestToday === "function" ? hasEarnedSnowmanChestToday(pKey) : false;
+  const xmasDone = typeof hasEarnedChristmasChestToday === "function" ? hasEarnedChristmasChestToday(pKey) : false;
+  const sellerDone = typeof hasEarnedShopSellerChestToday === "function" ? hasEarnedShopSellerChestToday(pKey) : false;
+  const grinchDone = typeof hasEarnedGrinchChestToday === "function" ? hasEarnedGrinchChestToday(pKey) : false;
+
+  const xmasVisible = state.lessons.some(l => l && l.id === "christmas_santa" && (!l.testOnly || isTata));
+  const grinchMiniReady = typeof startGrinchCheerMiniGame === "function" && state.lessons.some(l => l && l.id === "grinch_story" && (!l.testOnly || isTata));
 
   const arenaAlertsCount =
     (robotDaily.canFight ? 1 : 0) +
@@ -920,7 +1035,7 @@ function showLessonMenu() {
   let tabBodyHtml = "";
 
   if (activeTab === "lessons") {
-    const compactTopBar = [fortuneWheelBtnHtml, hardWordsBtnHtml, tataSimSwitchHtml].filter(Boolean).join("");
+    const compactTopBar = [fortuneWheelBtnHtml, quickTrainBtnHtml, hardWordsBtnHtml, tataSimSwitchHtml].filter(Boolean).join("");
     tabBodyHtml = `
       ${compactTopBar ? `<div class="flex flex-wrap items-center justify-between gap-2 mb-3 pb-3 border-b border-slate-100"><div class="flex flex-wrap gap-2 items-center">${compactTopBar}</div></div>` : ""}
       ${dailyQuestBanner}
@@ -934,11 +1049,14 @@ function showLessonMenu() {
     const dailyTreasuresStrip = state.profile !== "duel"
       ? `<div class="mb-4 p-3 rounded-2xl bg-slate-50 border-2 border-slate-200">
            <div class="text-[11px] font-extrabold uppercase text-slate-600 mb-2">🗺️ Dzisiejsze skarby do zdobycia:</div>
-           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-extrabold">
-             ${showWheelForProfile ? `<div onclick="openFortuneWheelModal()" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(spunToday)}">🎡 Koło: ${spunToday ? '✓ Odebrane' : 'Dostępne!'}</div>` : ""}
+           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs font-extrabold">
+             ${showWheelForProfile ? `<div onclick="openFortuneWheelModal()" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(spunToday)}">🎡 Koło: ${spunToday ? '✓' : '⭐'}</div>` : ""}
              <div onclick="startLesson('snowman_winter','snowman_builder_game')" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(snowmanDone)}">⛄ Bałwanek: ${snowmanDone ? '✓ 1/1' : '🎁 1/1'}</div>
-             <div onclick="startSoloDragonBattle()" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(soloDragonDaily.remaining === 0)}">🐉 Smok Solo: ${isTata ? '🧪 TEST' : `🎁 ${soloDragonDaily.remaining}/${soloDragonDaily.limit}`}</div>
-             <div onclick="startRobotBossBattle()" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(!robotDaily.canFight)}">🤖 Robot: ${isTata ? '🧪 TEST' : (robotDaily.canFight ? '⚡ 1/1 dziś!' : '✓ Pokonany')}</div>
+             <div onclick="startLesson('bakery_shop','shop_seller_game')" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(sellerDone)}">🧑‍💼 Sklepik: ${sellerDone ? '✓ 1/1' : '🎁 1/1'}</div>
+             ${xmasVisible ? `<div onclick="startLesson('christmas_santa','christmas_tree_game')" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(xmasDone)}">🎄 Choinka: ${xmasDone ? '✓ 1/1' : '🎁 1/1'}</div>` : ""}
+             ${grinchMiniReady ? `<div onclick="startLesson('grinch_story','grinch_cheer_game')" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(grinchDone)}">💚 Grinch: ${grinchDone ? '✓ 1/1' : '🎁 1/1'}</div>` : ""}
+             <div onclick="startSoloDragonBattle()" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(soloDragonDaily.remaining === 0)}">🐉 Solo: ${isTata ? '🧪 TEST' : `🎁 ${soloDragonDaily.remaining}/${soloDragonDaily.limit}`}</div>
+             <div onclick="startRobotBossBattle()" class="cursor-pointer p-2 rounded-xl border-2 text-center ${pillCls(!robotDaily.canFight)}">🤖 Robot: ${isTata ? '🧪 TEST' : (robotDaily.canFight ? '⚡ 1/1' : '✓')}</div>
            </div>
          </div>`
       : "";
@@ -962,7 +1080,7 @@ function showLessonMenu() {
             </div>
             <h3 class="text-xl md:text-2xl font-extrabold leading-tight">⚡ POTĘŻNY ROBOT (20 HP)</h3>
             <p class="text-xs md:text-sm ${robotCanClick ? 'text-cyan-100' : 'text-slate-500'} mt-1">
-              Długa, wspólna bitwa na zmianę (20 HP Robota • ${robotTeamHearts} ❤️ drużyny + aż 10 ataków głosowych do mikrofonu)!<br>
+              Długa, wspólna bitwa na zmianę (20 HP Robota • ${robotTeamHearts} ❤️ drużyny + min. 4 ataki głosowe do mikrofonu, losowo więcej)!<br>
               <strong>Nagroda za zwycięstwo:</strong> 🥈 Srebrna + 👑 Złota Skrzynia dla każdego z braci!
             </p>
           </div>
@@ -983,7 +1101,7 @@ function showLessonMenu() {
                </span>
              </div>
              <h3 class="text-lg font-extrabold text-emerald-950">Smok Solo (Samemu!)</h3>
-             <p class="text-xs text-slate-700 mt-1">Walcz ze Smokiem w pojedynkę (${soloDragonHp} HP Smoka • ${soloDragonHearts} ❤️ • ${isIgorView ? '4 opcje' : '6 opcji'} + mikrofon)!</p>
+             <p class="text-xs text-slate-700 mt-1">Walcz ze Smokiem w pojedynkę (${soloDragonHp} HP Smoka • ${soloDragonHearts} ❤️ • ${isIgorView ? '4 opcje' : '6 opcji'} + min. 2x mikrofon)!</p>
            </div>
            <div class="mt-3 pt-2 border-t border-emerald-200 flex justify-end">
              <span class="px-4 py-1.5 rounded-xl bg-emerald-600 text-white font-extrabold text-xs shadow">Walczę sam! ▶</span>
@@ -1001,7 +1119,7 @@ function showLessonMenu() {
             </span>
           </div>
           <h3 class="text-lg font-extrabold text-rose-950">Smok we Dwóch (Kooperacja)</h3>
-          <p class="text-xs text-slate-700 mt-1">Wspólna walka Igora i Huberta przeciwko Smokowi (10 HP Smoka • 4 ❤️ drużyny)!</p>
+          <p class="text-xs text-slate-700 mt-1">Wspólna walka Igora i Huberta przeciwko Smokowi (10 HP Smoka • 4 ❤️ drużyny + min. 2x mikrofon)!</p>
         </div>
         <div class="mt-3 pt-2 border-t border-rose-200 flex justify-end">
           <span class="px-4 py-1.5 rounded-xl bg-rose-600 text-white font-extrabold text-xs shadow">Walczymy we dwóch! ▶</span>
@@ -1046,6 +1164,7 @@ function showLessonMenu() {
     tabBodyHtml = `
       ${isTata ? `<div class="mb-3 flex justify-end">${tataSimSwitchHtml}</div>` : ""}
       ${dailyTreasuresStrip}
+      ${buildArenaLessonFilterBoxHtml()}
       ${robotCardHtml}
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
         ${soloDragonCardHtml}
@@ -1069,6 +1188,83 @@ function shuffleArray(arr) {
   const c = [...arr];
   for (let i = c.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [c[i], c[j]] = [c[j], c[i]]; }
   return c;
+}
+
+// ------------------------------------------------------------------------
+// SZYBKI TRENING DNIA (3 MINUTY): 5 PYTAŃ (2 TRUDNE + 2 Z MNIEJ ĆWICZONYCH + 1 MIKROFON)
+// ------------------------------------------------------------------------
+function startQuickDailyTraining() {
+  cancelAllSpeechAndTimers();
+  resetBrothersAndOverlayState(true);
+  if (!state.profile || state.profile === "duel") return showLessonMenu();
+
+  const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  state.stats[profKey] = p;
+
+  const picked = [];
+  const seenEn = new Set();
+  const pushUnique = (item) => {
+    if (!item || !item.en) return false;
+    const k = String(item.en).trim().toLowerCase();
+    if (seenEn.has(k)) return false;
+    seenEn.add(k);
+    const copy = Object.assign({}, item);
+    if (typeof normalizeCustomIconForWord === "function") normalizeCustomIconForWord(copy, false);
+    picked.push(copy);
+    return true;
+  };
+
+  // 1) Do 2 słówek z trudnych słówek
+  const hardPool = shuffleArray(Array.isArray(p.hardWords) ? p.hardWords : []);
+  for (const hw of hardPool) {
+    if (picked.length >= 2) break;
+    pushUnique(hw);
+  }
+
+  // 2) Słowa z najmniej ćwiczonych lekcji
+  const eligibleLessons = state.lessons
+    .filter(l => l && (!l.testOnly || state.profile === "tata") && l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game" && l.type !== "sentence_builder" && Array.isArray(l.items) && l.items.length > 0)
+    .sort((a, b) => ((p.lessonCounts && p.lessonCounts[a.id]) || 0) - ((p.lessonCounts && p.lessonCounts[b.id]) || 0));
+
+  for (const les of eligibleLessons) {
+    if (picked.length >= 5) break;
+    const items = shuffleArray(getVisibleLessonItems(les.items, true, les.id));
+    for (const it of items) {
+      if (picked.length >= 5) break;
+      pushUnique(it);
+    }
+  }
+
+  if (picked.length === 0) return showLessonMenu();
+
+  // Ostatnie eligible pytanie zamieniamy w mikrofon
+  const micIdx = picked.map((q, idx) => (isWordEligibleForMicPrompt(q) ? idx : -1)).filter(i => i >= 0).pop();
+  if (micIdx !== undefined && micIdx >= 0) {
+    picked[micIdx]._inlineMicQuestion = true;
+    picked[micIdx]._audioOnlyQuestion = false;
+  }
+
+  state.currentLessonId = "quick_daily_training";
+  state.lastPlayedLessonId = "quick_daily_training";
+  state.currentSubMode = "listen_pick";
+  state.isExamMode = false;
+  state.isHardWordsMode = false;
+  state.isQuickTrainingMode = true;
+  state.isSkippedReplayPhase = false;
+  state.skippedQueue = [];
+  state.skippedCount = 0;
+  state.roundIndex = 0;
+  state.roundScore = 0;
+  state.roundMistakes = 0;
+  state.roundResults = [];
+  state.currentQuestionMistakes = 0;
+  window._letterTargetWord = "";
+  window._letterRoundIdx = -1;
+
+  state.roundQuestions = injectAudioOnlyQuestionsIntoRound(picked, 0.25);
+  updateHeaderUI();
+  renderCurrentQuestion();
 }
 
 function startHardWordsTraining() {
@@ -1140,7 +1336,7 @@ function startSoloDragonBattle() {
     animClass: ""
   };
 
-  const all = collectWordsForActiveSinglePlayer();
+  const all = collectWordsForActiveSinglePlayer(true);
   const shuffled = shuffleArray(all);
   const rawQuestions = [];
   for (let i = 0; i < poolCount; i++) {
@@ -1151,7 +1347,6 @@ function startSoloDragonBattle() {
     rawQuestions.push(item);
   }
 
-  // Min. 2 pytania PL -> EN do mikrofonu w głównej fazie (losowo 2–3 + szansa na kolejne w rezerwie)
   const mainEligibleMicIdx = [];
   const reserveEligibleMicIdx = [];
   rawQuestions.forEach((q, idx) => {
@@ -1238,7 +1433,7 @@ function startRobotBossBattle() {
     animClass: ""
   };
 
-  const { igorPool, hubertPool } = collectBrothersPoolsByAge();
+  const { igorPool, hubertPool } = collectBrothersPoolsByAge(true);
   const shuffledIgor = shuffleArray(igorPool.length > 0 ? igorPool : hubertPool);
   const shuffledHubert = shuffleArray(hubertPool);
   const totalPool = robotHp + teamHp + 10;
@@ -1258,7 +1453,6 @@ function startRobotBossBattle() {
     rawQuestions.push(item);
   }
 
-  // Min. 4 pytania PL -> EN do mikrofonu (min. 2 dla Igora + min. 2 dla Huberta, losowo 4–8 + rezerwa)
   const igorMainEligible = [];
   const hubertMainEligible = [];
   const reserveEligible = [];
@@ -1335,7 +1529,7 @@ function startCoopDragonBattle() {
     animClass: ""
   };
 
-  const { igorPool, hubertPool } = collectBrothersPoolsByAge();
+  const { igorPool, hubertPool } = collectBrothersPoolsByAge(true);
   const shuffledIgor = shuffleArray(igorPool.length > 0 ? igorPool : hubertPool);
   const shuffledHubert = shuffleArray(hubertPool);
   const rawQuestions = [];
@@ -1353,7 +1547,6 @@ function startCoopDragonBattle() {
     rawQuestions.push(item);
   }
 
-  // Min. 2 pytania PL -> EN do mikrofonu (min. 1 dla Igora + min. 1 dla Huberta, losowo 2–4 + rezerwa)
   const igorMainEligible = [2, 4, 6, 8].filter(idx => rawQuestions[idx] && isWordEligibleForMicPrompt(rawQuestions[idx]));
   if (igorMainEligible.length < 1 && rawQuestions[0] && isWordEligibleForMicPrompt(rawQuestions[0])) {
     igorMainEligible.push(0);
@@ -1401,6 +1594,9 @@ function startLesson(lessonId, subMode = null) {
 
   if (lesson.type === "memory_game") {
     if (typeof startMemoryGame === "function") return startMemoryGame();
+  }
+  if (lesson.type === "sentence_builder") {
+    if (typeof startSentenceBuilderGame === "function") return startSentenceBuilderGame();
   }
 
   if (!subMode) {
@@ -1487,7 +1683,7 @@ function startDuelAllWords() {
   initDuelBattleState();
   window._letterTargetWord = ""; window._letterRoundIdx = -1;
 
-  const { igorPool, hubertPool } = collectBrothersPoolsByAge();
+  const { igorPool, hubertPool } = collectBrothersPoolsByAge(true);
   const shuffledIgor = shuffleArray(igorPool.length > 0 ? igorPool : hubertPool);
   const shuffledHubert = shuffleArray(hubertPool);
   const rawQuestions = [];
@@ -1516,7 +1712,7 @@ function startGrandExam() {
 
   let allListen = [];
   state.lessons.filter(l => !l.testOnly || state.profile === "tata").forEach(l => {
-    if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game") {
+    if (l.type !== "prepositions" && l.type !== "mic_only" && l.type !== "memory_game" && l.type !== "sentence_builder") {
       getVisibleLessonItems(l.items, true, l.id).forEach(it => allListen.push(it));
     }
   });

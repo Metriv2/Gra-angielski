@@ -1,6 +1,6 @@
 /* ============================================================================
-   PLIK: js/03-state-cloud.js
-   STAN GRY (V16.0), ZATWIERDZANIE V16, SMOK SOLO, POTĘŻNY ROBOT, POMINIĘTE PYTANIA
+   PLIK: js/03-state-cloud.js (CZĘŚĆ 1/2)
+   STAN GRY (V16.1), DZIENNE LIMITY, PUBLIKACJA V16, KALIBRACJA I NORMALIZACJA
    ============================================================================ */
 
 const PROFILE_META = {
@@ -431,12 +431,19 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
 
   return item;
 }
+/* ============================================================================
+   PLIK: js/03-state-cloud.js (CZĘŚĆ 2/2)
+   STRUKTURA GRACZA, SCALANIE CHMURY, BACKUP 14 DNI I WIDOCZNOŚĆ LEKCJI
+   ============================================================================ */
 
 function createDefaultPlayerStats() {
   return {
     stars: 0, cups: 0, perfectRounds: 0, examsDone: 0, duelsWon: 0, streakDays: 0, lastPlayDate: "", micCount: 0,
     soloDragonsDefeated: 0, coopDragonsDefeated: 0, robotsDefeated: 0, snowmenBuilt: 0,
-    lastBirthdayRewardYear: 0, lastWheelSpinDate: "", lastSnowmanChestDate: "", nakedStartMigrated: true, seenVersion: "",
+    shopSellersCompleted: 0, christmasTreesDone: 0, grinchCaughtCount: 0, grinchCheeredCount: 0, sentencesBuilt: 0,
+    lastBirthdayRewardYear: 0, lastWheelSpinDate: "", lastSnowmanChestDate: "",
+    lastXmasChestDate: "", lastShopSellerChestDate: "", lastGrinchChestDate: "",
+    nakedStartMigrated: true, seenVersion: "",
     wardrobeUpdatedAt: 0, pendingChestsUpdatedAt: 0,
     badges: [], avatar: { head: "", torso: "", legs: "", pet: "", sticker: "" },
     favoriteOutfit: { head: "", torso: "", legs: "", pet: "", sticker: "" },
@@ -446,7 +453,7 @@ function createDefaultPlayerStats() {
     soloDragonChestDaily: { date: "", count: 0 },
     duelChestDaily: { date: "", count: 0 },
     robotBossDaily: { date: "", defeated: false },
-    petFood: {}, petXp: {},
+    petFood: {}, petXp: {}, petCravingFoodId: "",
     dailyQuest: { date: "", type: "", title: "", target: 1, progress: 0, rewardStars: 30, claimed: false },
     lessonCounts: {}, activityLog: {}, equipped: {}
   };
@@ -503,9 +510,18 @@ function ensurePlayerStructure(p) {
     coopDragonsDefeated: Number(p.coopDragonsDefeated) || 0,
     robotsDefeated: Number(p.robotsDefeated) || 0,
     snowmenBuilt: Number(p.snowmenBuilt) || 0,
+    shopSellersCompleted: Number(p.shopSellersCompleted) || 0,
+    christmasTreesDone: Number(p.christmasTreesDone) || 0,
+    grinchCaughtCount: Number(p.grinchCaughtCount) || 0,
+    grinchCheeredCount: Number(p.grinchCheeredCount) || 0,
+    sentencesBuilt: Number(p.sentencesBuilt) || 0,
     lastBirthdayRewardYear: p.lastBirthdayRewardYear || 0,
     lastWheelSpinDate: p.lastWheelSpinDate || "",
     lastSnowmanChestDate: p.lastSnowmanChestDate || (p.equipped && p.equipped.lastSnowmanChestDate) || "",
+    lastXmasChestDate: p.lastXmasChestDate || (p.equipped && p.equipped.lastXmasChestDate) || "",
+    lastShopSellerChestDate: p.lastShopSellerChestDate || (p.equipped && p.equipped.lastShopSellerChestDate) || "",
+    lastGrinchChestDate: p.lastGrinchChestDate || (p.equipped && p.equipped.lastGrinchChestDate) || "",
+    petCravingFoodId: p.petCravingFoodId || "",
     nakedStartMigrated: true,
     seenVersion: p.seenVersion || "",
     wardrobeUpdatedAt: Number(p.wardrobeUpdatedAt) || 0,
@@ -646,6 +662,8 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
     : [...(cld.pendingChests || [])];
   const finalPendingChestsUpdatedAt = Math.max(locCTime, cldCTime);
 
+  const pickMaxDate = (d1, d2) => ((d2 || "") >= (d1 || "") ? (d2 || "") : (d1 || ""));
+
   return {
     ...loc,
     ...cld,
@@ -660,11 +678,20 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
     coopDragonsDefeated: Math.max(loc.coopDragonsDefeated || 0, cld.coopDragonsDefeated || 0),
     robotsDefeated: Math.max(loc.robotsDefeated || 0, cld.robotsDefeated || 0),
     snowmenBuilt: Math.max(loc.snowmenBuilt || 0, cld.snowmenBuilt || 0),
-    lastPlayDate: (cld.lastPlayDate || "") >= (loc.lastPlayDate || "") ? cld.lastPlayDate : loc.lastPlayDate,
-    lastWheelSpinDate: (cld.lastWheelSpinDate || "") >= (loc.lastWheelSpinDate || "") ? cld.lastWheelSpinDate : loc.lastWheelSpinDate,
-    lastSnowmanChestDate: (cld.lastSnowmanChestDate || "") >= (loc.lastSnowmanChestDate || "") ? cld.lastSnowmanChestDate : loc.lastSnowmanChestDate,
+    shopSellersCompleted: Math.max(loc.shopSellersCompleted || 0, cld.shopSellersCompleted || 0),
+    christmasTreesDone: Math.max(loc.christmasTreesDone || 0, cld.christmasTreesDone || 0),
+    grinchCaughtCount: Math.max(loc.grinchCaughtCount || 0, cld.grinchCaughtCount || 0),
+    grinchCheeredCount: Math.max(loc.grinchCheeredCount || 0, cld.grinchCheeredCount || 0),
+    sentencesBuilt: Math.max(loc.sentencesBuilt || 0, cld.sentencesBuilt || 0),
+    lastPlayDate: pickMaxDate(loc.lastPlayDate, cld.lastPlayDate),
+    lastWheelSpinDate: pickMaxDate(loc.lastWheelSpinDate, cld.lastWheelSpinDate),
+    lastSnowmanChestDate: pickMaxDate(loc.lastSnowmanChestDate, cld.lastSnowmanChestDate),
+    lastXmasChestDate: pickMaxDate(loc.lastXmasChestDate, cld.lastXmasChestDate),
+    lastShopSellerChestDate: pickMaxDate(loc.lastShopSellerChestDate, cld.lastShopSellerChestDate),
+    lastGrinchChestDate: pickMaxDate(loc.lastGrinchChestDate, cld.lastGrinchChestDate),
     lastBirthdayRewardYear: Math.max(loc.lastBirthdayRewardYear || 0, cld.lastBirthdayRewardYear || 0),
     seenVersion: cld.seenVersion || loc.seenVersion || "",
+    petCravingFoodId: cld.petCravingFoodId || loc.petCravingFoodId || "",
     wardrobeUpdatedAt: finalWardrobeUpdatedAt,
     pendingChestsUpdatedAt: finalPendingChestsUpdatedAt,
     badges: Array.from(new Set([...(loc.badges || []), ...(cld.badges || [])])),
@@ -703,6 +730,7 @@ var state = {
   roundCombo: 0, roundBonusStars: 0, isRematchPhase: false, rematchQueue: [], inputLockedUntil: 0,
   isSkippedReplayPhase: false, skippedQueue: [], skippedCount: 0,
   robotMistakes: [], battleMistakes: [],
+  arenaSelectedLessonIds: [],
   letterBuilt: "", letterPool: [],
   duelScores: { igor: 0, hubert: 0 }, duelTurn: "igor", duelReadyWaiting: false,
   dragonBattle: { dragonHp: 10, maxDragonHp: 10, teamHp: 4, maxTeamHp: 4, statusText: "", animClass: "" },
@@ -711,6 +739,8 @@ var state = {
   fortuneWheelPublishedForKids: getStoredFortuneWheelPublished(),
   v16PublishedForKids: getStoredV16Published(),
   approvedLessonIds: [],
+  hiddenLessonIds: [],
+  lessonVisibilityUpdatedAt: 0,
   equalizedLessonsForIgor: [],
   lessons: JSON.parse(JSON.stringify(FULL_LESSONS_DATABASE)),
   calibration: loadInitialCalibrationFromStorage(),
@@ -743,7 +773,7 @@ function getLocalDailyBackups() {
 function recordDailyLocalBackup() {
   try {
     const today = getLocalTodayDateStr();
-    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0";
+    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1";
     let list = getLocalDailyBackups();
     const snapshot = {
       date: today,
@@ -792,6 +822,17 @@ function getStoredApprovedLessonIds() {
   return [];
 }
 
+function getStoredHiddenLessonIds() {
+  try {
+    const raw = localStorage.getItem("akademia_hidden_lessons_v1");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) return parsed;
+    }
+  } catch (e) {}
+  return [];
+}
+
 function persistApprovedLessonIds(idsArr) {
   const unique = Array.from(new Set((idsArr || []).filter(Boolean)));
   state.approvedLessonIds = unique;
@@ -799,15 +840,34 @@ function persistApprovedLessonIds(idsArr) {
   try { localStorage.setItem("akademia_approved_lessons_v1", JSON.stringify(unique)); } catch (e) {}
 }
 
+function persistHiddenLessonIds(idsArr) {
+  const unique = Array.from(new Set((idsArr || []).filter(Boolean)));
+  state.hiddenLessonIds = unique;
+  state.stats.hiddenLessonIds = unique;
+  try { localStorage.setItem("akademia_hidden_lessons_v1", JSON.stringify(unique)); } catch (e) {}
+}
+
 function applyApprovedLessonsPersistence(lessonsArr) {
+  const hiddenSet = new Set([
+    ...(state.hiddenLessonIds || []),
+    ...((state.stats && state.stats.hiddenLessonIds) || []),
+    ...getStoredHiddenLessonIds()
+  ]);
   const approvedSet = new Set([
     ...(state.approvedLessonIds || []),
     ...((state.stats && state.stats.approvedLessonIds) || []),
     ...getStoredApprovedLessonIds()
   ]);
+  hiddenSet.forEach(id => approvedSet.delete(id));
+
   persistApprovedLessonIds(Array.from(approvedSet));
+  persistHiddenLessonIds(Array.from(hiddenSet));
+
   (lessonsArr || []).forEach(l => {
-    if (approvedSet.has(l.id) && l.testOnly) {
+    if (!l || !l.id) return;
+    if (hiddenSet.has(l.id)) {
+      l.testOnly = true;
+    } else if (approvedSet.has(l.id) && l.testOnly) {
       delete l.testOnly;
     }
     if (Array.isArray(l.items)) {
@@ -861,7 +921,7 @@ function toggleTataPreviewAge() {
   playEffect("beep");
   if (typeof updateHeaderUI === "function") updateHeaderUI();
   if (state.currentLessonId && typeof startLesson === "function" &&
-      !["grand_exam", "hard_words_training", "dragon_coop", "dragon_solo", "robot_boss"].includes(state.currentLessonId)) {
+      !["grand_exam", "hard_words_training", "dragon_coop", "dragon_solo", "robot_boss", "quick_daily_training"].includes(state.currentLessonId)) {
     startLesson(state.currentLessonId, state.currentSubMode);
   } else if (typeof showLessonMenu === "function") {
     showLessonMenu();
@@ -898,6 +958,8 @@ function loadCloudData() {
         state.stats.tata = ensurePlayerStructure(parsed.stats.tata);
         if (Array.isArray(parsed.stats.stickers)) state.stats.stickers = parsed.stats.stickers;
         if (Array.isArray(parsed.stats.approvedLessonIds)) persistApprovedLessonIds(parsed.stats.approvedLessonIds);
+        if (Array.isArray(parsed.stats.hiddenLessonIds)) persistHiddenLessonIds(parsed.stats.hiddenLessonIds);
+        if (parsed.stats.lessonVisibilityUpdatedAt) state.lessonVisibilityUpdatedAt = Number(parsed.stats.lessonVisibilityUpdatedAt) || 0;
         if (Array.isArray(parsed.stats.equalizedLessonsForIgor)) state.equalizedLessonsForIgor = parsed.stats.equalizedLessonsForIgor;
         if (typeof parsed.stats.fortuneWheelPublishedForKids === "boolean") {
           state.fortuneWheelPublishedForKids = parsed.stats.fortuneWheelPublishedForKids;
@@ -926,8 +988,22 @@ function loadCloudData() {
         const cloudStickers = Array.isArray(pStats.stickers) ? pStats.stickers : [];
         state.stats.stickers = Array.from(new Set([...localStickers, ...cloudStickers]));
 
+        const localVisTs = Number(state.lessonVisibilityUpdatedAt) || 0;
+        const cloudVisTs = Number(pStats.lessonVisibilityUpdatedAt) || 0;
         const cloudApproved = Array.isArray(pStats.approvedLessonIds) ? pStats.approvedLessonIds : [];
-        persistApprovedLessonIds([...state.approvedLessonIds, ...cloudApproved, ...getStoredApprovedLessonIds()]);
+        const cloudHidden = Array.isArray(pStats.hiddenLessonIds) ? pStats.hiddenLessonIds : [];
+
+        if (cloudVisTs > localVisTs) {
+          state.lessonVisibilityUpdatedAt = cloudVisTs;
+          persistApprovedLessonIds(cloudApproved);
+          persistHiddenLessonIds(cloudHidden);
+        } else if (localVisTs > cloudVisTs) {
+          persistApprovedLessonIds(state.approvedLessonIds);
+          persistHiddenLessonIds(state.hiddenLessonIds);
+        } else {
+          persistApprovedLessonIds([...state.approvedLessonIds, ...cloudApproved, ...getStoredApprovedLessonIds()]);
+          persistHiddenLessonIds([...state.hiddenLessonIds, ...cloudHidden, ...getStoredHiddenLessonIds()]);
+        }
 
         const cloudEq = Array.isArray(pStats.equalizedLessonsForIgor) ? pStats.equalizedLessonsForIgor : [];
         state.equalizedLessonsForIgor = Array.from(new Set([...(state.equalizedLessonsForIgor || []), ...cloudEq]));
@@ -1003,6 +1079,8 @@ function saveCloudData() {
   state.stats.fortuneWheelPublishedForKids = isFortuneWheelPublishedForKids();
   state.stats.v16PublishedForKids = isV16PublishedForKids();
   state.stats.approvedLessonIds = Array.from(new Set([...(state.approvedLessonIds || []), ...getStoredApprovedLessonIds()]));
+  state.stats.hiddenLessonIds = Array.from(new Set([...(state.hiddenLessonIds || []), ...getStoredHiddenLessonIds()]));
+  state.stats.lessonVisibilityUpdatedAt = Number(state.lessonVisibilityUpdatedAt) || 0;
   state.stats.equalizedLessonsForIgor = Array.isArray(state.equalizedLessonsForIgor) ? state.equalizedLessonsForIgor : [];
   state.stats.calibration = state.calibration;
   try {
@@ -1022,7 +1100,7 @@ function saveCloudData() {
   const payload = {
     action: "save",
     dailyBackupDate: getLocalTodayDateStr(),
-    version: typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.0",
+    version: typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1",
     data: {
       stats: state.stats,
       calibration: state.calibration,

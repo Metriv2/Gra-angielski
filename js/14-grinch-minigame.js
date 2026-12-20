@@ -1,7 +1,7 @@
 /* ============================================================================
    PLIK: js/14-grinch-minigame.js
-   MINI-GRA: "💚 ROZWESEL GRINCHA!" (1 SKRZYNIA DZIENNIE) + PODPIĘCIE LICZNIKÓW
-   ODZNAK (SPRZEDAWCA, ŁOWCA GRINCHA) ORAZ REPLAY TRENINGU DNIA 3 MIN
+   MINI-GRA: "💚 ROZWESEL GRINCHA!" (WSTĘP SÓWKI PL + 1 ZADANIE DO MIKROFONU +
+   1 SKRZYNIA DZIENNIE) ORAZ PODPIĘCIE LICZNIKÓW ODZNAK I REPLAY
    ============================================================================ */
 
 (function ensureGrinchCheerStyles() {
@@ -73,7 +73,7 @@ function clearGrinchCheerTimers() {
 }
 
 // ------------------------------------------------------------------------
-// PULA ZADAŃ DO ROZWESELANIA GRINCHA (5 LOSOWYCH KROKÓW)
+// PULA ZADAŃ DO ROZWESELANIA GRINCHA (5 LOSOWYCH KROKÓW, W TYM 1x MIKROFON)
 // ------------------------------------------------------------------------
 function getGrinchCheerTasksPool() {
   const gbIcon = typeof getCustomChristmasSvg === "function" ? getCustomChristmasSvg("gingerbread", 46) : "🍪";
@@ -173,13 +173,16 @@ function startGrinchCheerMiniGame() {
 
   const pool = getGrinchCheerTasksPool();
   const tasks = shuffleArray(pool).slice(0, 5);
+  const voiceStepIdx = 1 + Math.floor(Math.random() * 3); // krok 2, 3 lub 4 jako zadanie głosowe
+  tasks.forEach((t, i) => { t.isVoiceStep = (i === voiceStepIdx); });
 
   state.grinchCheerGame = {
     stage: "play",
     tasks,
     stepIdx: 0,
-    heartLevel: 0, // 0..5
+    heartLevel: 0,
     mistakes: 0,
+    introSpoken: false,
     choices: [],
     chestEarnedNow: false,
     chestOpened: false,
@@ -205,6 +208,28 @@ function getGrinchMoodVisual(heartLevel) {
   return { svgType: "grumpy", moodEn: "Grumpy Grinch!", moodPl: "Zrzędliwy Grinch!", bgCls: "from-slate-300 via-slate-200 to-lime-100" };
 }
 
+function speakGrinchCurrentPrompt(withIntro = false) {
+  const gc = state.grinchCheerGame;
+  if (!gc || gc.stage !== "play") return;
+  const target = gc.tasks[gc.stepIdx];
+  if (!target) return;
+
+  const segs = [];
+  if (withIntro) {
+    segs.push({
+      lang: "pl",
+      text: "Witaj w mini-grze Rozwesel Grincha! Grinch siedzi zrzędliwy w swojej jaskini i ma malutkie serce. Wskazuj obrazki, o które poprosi po angielsku, a w jednym zadaniu powiedz słówko głośno do mikrofonu — wtedy serce Grincha urośnie i Grinch znów będzie szczęśliwy! Zaczynamy!"
+    });
+  }
+  if (target.isVoiceStep) {
+    segs.push({ lang: "pl", text: `Uwaga! Zadanie do mikrofonu! Kliknij Mów teraz i powiedz głośno po angielsku:` });
+    segs.push({ lang: "en", text: target.en });
+  } else {
+    segs.push({ lang: "en", text: target.promptEn });
+  }
+  speakSequence(segs);
+}
+
 function renderGrinchCheerStage(skipSpeech = false) {
   const gc = state.grinchCheerGame;
   const mc = document.getElementById("mainContainer");
@@ -225,32 +250,78 @@ function renderGrinchCheerStage(skipSpeech = false) {
       return finishGrinchCheerAndReward();
     }
 
+    const isVoiceStep = Boolean(target.isVoiceStep);
     const isIgor = isEffectiveIgorMode("grinch_story");
     const numChoices = isIgor ? 4 : 6;
     const gridCols = numChoices === 4 ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3";
 
-    if (!Array.isArray(gc.choices) || gc.choices.length !== numChoices || !gc.choices.some(c => c.id === target.id)) {
+    if (!isVoiceStep && (!Array.isArray(gc.choices) || gc.choices.length !== numChoices || !gc.choices.some(c => c.id === target.id))) {
       const others = shuffleArray(getGrinchCheerTasksPool().filter(t => t.id !== target.id)).slice(0, numChoices - 1);
       gc.choices = shuffleArray([target, ...others]);
     }
+
+    const rightPanelHtml = isVoiceStep
+      ? `
+        <div class="p-4 md:p-5 rounded-3xl border-4 border-rose-400 bg-rose-50/70 shadow-md flex flex-col items-center justify-center gap-3">
+          <span class="px-3 py-1 rounded-full bg-rose-600 text-white font-extrabold text-xs uppercase tracking-wide">
+            🎤 Zadanie głosowe dla Grincha!
+          </span>
+          <div class="text-7xl my-1 float-anim flex items-center justify-center h-20">${target.icon}</div>
+          <div>
+            <div class="text-2xl font-extrabold text-slate-900">„${target.en}”</div>
+            <div class="text-xs font-bold text-slate-600">(${target.pl}) — kliknij mikrofon i powiedz głośno po angielsku!</div>
+          </div>
+          <button id="grinchVoiceBtn" type="button" onclick="voicePickGrinchCheer()" ${gc._transitioning ? "disabled" : ""}
+            class="kid-card w-full py-3.5 px-4 rounded-2xl ${window._grinchMicListening ? 'bg-emerald-600 ring-4 ring-emerald-300' : 'bg-rose-600 hover:bg-rose-700'} text-white font-extrabold text-base shadow-lg">
+            ${window._grinchMicListening ? `🔴 Słucham... Powiedz „${target.en}”!` : `🎤 Mów teraz: „${target.en}”`}
+          </button>
+          <div class="flex flex-wrap justify-center gap-2 w-full">
+            <button type="button" onclick="stopGrinchSpeechRec(); speakSequence([{lang:'en',text:'${target.en.replace(/'/g,"\\'")}'}])"
+              class="kid-card flex-1 py-2 px-3 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-bold text-xs shadow">
+              🔊 Powtórz słówko
+            </button>
+            <button type="button" onclick="approveGrinchVoiceStep()"
+              class="kid-card py-2 px-3 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-emerald-950 font-extrabold text-xs border border-emerald-700 shadow">
+              🔒 Zalicz (Tata)
+            </button>
+          </div>
+        </div>
+      `
+      : `
+        <div class="grid ${gridCols} gap-2.5">
+          ${gc.choices.map((item, idx) => `
+            <button id="gcChoice_${idx}" type="button" onclick="pickGrinchCheerChoice(${idx})" ${gc._transitioning ? "disabled" : ""}
+              class="kid-card rounded-2xl border-3 border-lime-200 bg-slate-50 hover:bg-lime-50 hover:border-lime-500 p-3 shadow-sm flex flex-col items-center justify-center">
+              <span class="text-5xl h-14 flex items-center justify-center">${item.icon}</span>
+              <span class="font-extrabold text-xs text-slate-900 mt-1">${item.en}</span>
+            </button>
+          `).join("")}
+        </div>
+      `;
 
     mc.innerHTML = `
       ${renderTopGameBar(grinchLesson)}
       <div class="bg-white rounded-3xl shadow-xl border-4 border-lime-500 p-4 md:p-5 text-center max-w-4xl mx-auto">
         <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
           <span class="px-3 py-1 rounded-full bg-lime-100 text-lime-950 font-extrabold text-xs">
-            💚 Rozwesel Grincha! • Serce: ${gc.heartLevel}/5 ❤️
+            💚 Rozwesel Grincha! • Krok ${gc.stepIdx + 1}/5 • Serce: ${gc.heartLevel}/5 ❤️
           </span>
           ${getGrinchDailyChestBadgeHtml()}
         </div>
 
         <div class="bg-lime-50 p-3 rounded-2xl border-2 border-lime-300 mb-3 flex items-center justify-between gap-2">
-          <button onclick="speakSequence([{lang:'en',text:'${target.promptEn.replace(/'/g,"\\'")}'}])" class="kid-card w-12 h-12 rounded-2xl bg-lime-600 text-white text-2xl shadow flex items-center justify-center shrink-0">🔊</button>
+          <button onclick="speakGrinchCurrentPrompt(false)" class="kid-card w-12 h-12 rounded-2xl bg-lime-600 text-white text-2xl shadow flex items-center justify-center shrink-0">🔊</button>
           <div class="flex-1 text-left px-2">
-            <div class="text-lg md:text-2xl font-extrabold text-slate-900">"${target.promptEn}"</div>
-            <div class="text-xs font-bold text-slate-600">Wybierz właściwy obrazek po angielsku, żeby serce Grincha urosło!</div>
+            <div class="text-lg md:text-2xl font-extrabold text-slate-900">
+              ${isVoiceStep ? `🎤 Powiedz po angielsku: „${target.en}”!` : `"${target.promptEn}"`}
+            </div>
+            <div class="text-xs font-bold text-slate-600">
+              ${isVoiceStep ? "Użyj mikrofonu, żeby serce Grincha urosło!" : "Wybierz właściwy obrazek po angielsku, żeby serce Grincha urosło!"}
+            </div>
           </div>
-          <span class="px-2.5 py-1 rounded-xl bg-white border border-lime-300 text-xs font-bold text-lime-900">${isIgor ? "👦 4 opcje" : "🧑 6 opcji"}</span>
+          <span class="px-2.5 py-1 rounded-xl bg-white border border-lime-300 text-xs font-bold text-lime-900">
+            ${isVoiceStep ? "🎤 Mikrofon" : (isIgor ? "👦 4 opcje" : "🧑 6 opcji")}
+          </span>
         </div>
 
         <div id="grinchCheerFeedback" class="min-h-[28px] font-extrabold text-sm mb-2 flex items-center justify-center"></div>
@@ -266,27 +337,16 @@ function renderGrinchCheerStage(skipSpeech = false) {
             </div>
           </div>
 
-          <div class="flex-1 w-full">
-            <div class="grid ${gridCols} gap-2.5">
-              ${gc.choices.map((item, idx) => `
-                <button id="gcChoice_${idx}" type="button" onclick="pickGrinchCheerChoice(${idx})" ${gc._transitioning ? "disabled" : ""}
-                  class="kid-card rounded-2xl border-3 border-lime-200 bg-slate-50 hover:bg-lime-50 hover:border-lime-500 p-3 shadow-sm flex flex-col items-center justify-center">
-                  <span class="text-5xl h-14 flex items-center justify-center">${item.icon}</span>
-                  <span class="font-extrabold text-xs text-slate-900 mt-1">${item.en}</span>
-                </button>
-              `).join("")}
-            </div>
-            <button id="grinchVoiceBtn" type="button" onclick="voicePickGrinchCheer()" class="kid-card mt-3 w-full py-2.5 px-3 rounded-2xl ${window._grinchMicListening ? 'bg-emerald-600' : 'bg-rose-600 hover:bg-rose-700'} text-white font-extrabold text-xs shadow">
-              ${window._grinchMicListening ? `🔴 Słucham... Mów „${target.en}”` : `🎤 Powiedz „${target.en}” do mikrofonu!`}
-            </button>
-          </div>
+          <div class="flex-1 w-full">${rightPanelHtml}</div>
         </div>
       </div>
     `;
 
     if (!skipSpeech) {
       if (typeof lockQuestionInputBriefly === "function") lockQuestionInputBriefly(550);
-      speakSequence([{ lang: "en", text: target.promptEn }]);
+      const shouldSpeakIntro = !gc.introSpoken && gc.stepIdx === 0;
+      if (shouldSpeakIntro) gc.introSpoken = true;
+      speakGrinchCurrentPrompt(shouldSpeakIntro);
     }
     return;
   }
@@ -332,6 +392,40 @@ function renderGrinchCheerStage(skipSpeech = false) {
   }
 }
 
+function advanceGrinchCheerStepSuccess(gc, target, voiceMsg = "") {
+  gc._transitioning = true;
+  gc.heartLevel++;
+  playEffect("success");
+
+  const fb = document.getElementById("grinchCheerFeedback");
+  if (fb) {
+    fb.innerHTML = `<span class="text-emerald-600">✅ Brawo! ${voiceMsg ? voiceMsg + " " : ""}${target.en} = ${target.pl}! Serce Grincha rośnie ❤️!</span>`;
+  }
+
+  const finished = (gc.stepIdx + 1) >= gc.tasks.length;
+  let moved = false;
+  const goNext = () => {
+    if (moved || state.grinchCheerGame !== gc) return;
+    moved = true;
+    clearGrinchCheerTimers();
+    gc._transitioning = false;
+    gc.stepIdx++;
+    gc.choices = [];
+    if (finished) {
+      gc.stage = "finale";
+      finishGrinchCheerAndReward();
+    } else {
+      renderGrinchCheerStage(false);
+    }
+  };
+
+  speakSequence([
+    { lang: "en", text: target.en },
+    { lang: "pl", text: finished ? "Hurra! Serce Grincha jest ogromne i Grinch jest szczęśliwy!" : `Super! ${target.pl}! Serce Grincha rośnie!` }
+  ], goNext);
+  window._grinchStepGuardTimer = setTimeout(goNext, 7500);
+}
+
 function pickGrinchCheerChoice(idx) {
   stopGrinchSpeechRec();
   const gc = state.grinchCheerGame;
@@ -346,34 +440,8 @@ function pickGrinchCheerChoice(idx) {
   const fb = document.getElementById("grinchCheerFeedback");
 
   if (chosen.id === target.id) {
-    gc._transitioning = true;
-    gc.heartLevel++;
-    playEffect("success");
     if (btn) btn.classList.add("pop-correct");
-    if (fb) fb.innerHTML = `<span class="text-emerald-600">✅ Brawo! ${target.en} = ${target.pl}! Serce Grincha rośnie ❤️!</span>`;
-
-    const finished = (gc.stepIdx + 1) >= gc.tasks.length;
-    let moved = false;
-    const goNext = () => {
-      if (moved || state.grinchCheerGame !== gc) return;
-      moved = true;
-      clearGrinchCheerTimers();
-      gc._transitioning = false;
-      gc.stepIdx++;
-      gc.choices = [];
-      if (finished) {
-        gc.stage = "finale";
-        finishGrinchCheerAndReward();
-      } else {
-        renderGrinchCheerStage(false);
-      }
-    };
-
-    speakSequence([
-      { lang: "en", text: target.en },
-      { lang: "pl", text: finished ? "Hurra! Serce Grincha jest ogromne i Grinch jest szczęśliwy!" : `Super! ${target.pl}! Serce Grincha rośnie!` }
-    ], goNext);
-    window._grinchStepGuardTimer = setTimeout(goNext, 7500);
+    advanceGrinchCheerStepSuccess(gc, target);
   } else {
     gc.mistakes++;
     playEffect("wrong");
@@ -387,6 +455,22 @@ function pickGrinchCheerChoice(idx) {
       { lang: "en", text: target.en }
     ]);
   }
+}
+
+function approveGrinchVoiceStep(heardText = "") {
+  stopGrinchSpeechRec();
+  const gc = state.grinchCheerGame;
+  if (!gc || gc.stage !== "play" || gc._transitioning) return;
+  const target = gc.tasks[gc.stepIdx];
+  if (!target) return;
+
+  const profKey = getActiveProfileKey();
+  if (state.stats && state.stats[profKey]) {
+    state.stats[profKey].micCount = (state.stats[profKey].micCount || 0) + 1;
+  }
+
+  const msg = heardText ? `Pięknie powiedziane („${heardText}”)!` : "Tata zalicza wymowę!";
+  advanceGrinchCheerStepSuccess(gc, target, msg);
 }
 
 function voicePickGrinchCheer() {
@@ -405,7 +489,7 @@ function voicePickGrinchCheer() {
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   const fb = document.getElementById("grinchCheerFeedback");
   if (!SpeechRec) {
-    if (fb) fb.innerHTML = `<span class="text-amber-700">Brak mikrofonu — kliknij obrazek powyżej!</span>`;
+    if (fb) fb.innerHTML = `<span class="text-amber-700">Brak obsługi mikrofonu — kliknij 🔒 Zalicz (Tata)!</span>`;
     return;
   }
 
@@ -415,9 +499,10 @@ function voicePickGrinchCheer() {
   window._grinchMicListening = true;
   renderGrinchCheerStage(true);
   const fbNow = document.getElementById("grinchCheerFeedback");
-  if (fbNow) fbNow.innerHTML = `<span class="text-emerald-700">🎙️ SŁUCHAM! Powiedz <strong>„${target.en}”</strong> albo kliknij obrazek!</span>`;
+  if (fbNow) fbNow.innerHTML = `<span class="text-emerald-700">🎙️ SŁUCHAM! Powiedz głośno: <strong>„${target.en}”</strong>!</span>`;
 
   let done = false;
+  let lastHeard = "";
   setTimeout(() => {
     if (!window._grinchMicListening || state.grinchCheerGame !== gc) return;
     try {
@@ -432,22 +517,45 @@ function voicePickGrinchCheer() {
         for (let i = e.resultIndex; i < e.results.length; i++) {
           for (let a = 0; a < e.results[i].length; a++) {
             const heard = (e.results[i][a].transcript || "").trim();
+            if (heard) lastHeard = heard;
             if (typeof isSpeechMatchForWord === "function" && isSpeechMatchForWord(heard, target.en)) {
               done = true;
               stopGrinchSpeechRec();
-              const targetIdx = gc.choices.findIndex(c => c.id === target.id);
-              if (targetIdx >= 0) setTimeout(() => pickGrinchCheerChoice(targetIdx), 140);
+              setTimeout(() => approveGrinchVoiceStep(heard), 140);
               return;
             }
           }
         }
       };
 
-      rec.onerror = () => { if (!done) { done = true; stopGrinchSpeechRec(); if (state.grinchCheerGame === gc) renderGrinchCheerStage(true); } };
-      rec.onend = () => { if (!done) { done = true; stopGrinchSpeechRec(); if (state.grinchCheerGame === gc) renderGrinchCheerStage(true); } };
+      rec.onerror = () => {
+        if (done) return;
+        done = true;
+        stopGrinchSpeechRec();
+        if (state.grinchCheerGame === gc) {
+          renderGrinchCheerStage(true);
+          const fbErr = document.getElementById("grinchCheerFeedback");
+          if (fbErr) fbErr.innerHTML = `<span class="text-amber-700">🎧 Błąd mikrofonu — spróbuj ponownie lub kliknij 🔒 Zalicz (Tata)!</span>`;
+        }
+      };
+
+      rec.onend = () => {
+        if (done) return;
+        done = true;
+        stopGrinchSpeechRec();
+        if (state.grinchCheerGame === gc) {
+          renderGrinchCheerStage(true);
+          const fbEnd = document.getElementById("grinchCheerFeedback");
+          if (fbEnd) {
+            fbEnd.innerHTML = lastHeard
+              ? `<span class="text-amber-800">🎧 Usłyszałem: „${lastHeard}”. Spróbuj jeszcze raz lub kliknij 🔒 Zalicz (Tata)!</span>`
+              : `<span class="text-amber-800">🎧 Nic nie usłyszałem. Kliknij 🎤 Mów teraz jeszcze raz!</span>`;
+          }
+        }
+      };
 
       rec.start();
-      window._grinchMicSafetyTimer = setTimeout(() => { if (!done) { try { rec.stop(); } catch (err) {} } }, 6500);
+      window._grinchMicSafetyTimer = setTimeout(() => { if (!done) { try { rec.stop(); } catch (err) {} } }, 7000);
     } catch (e) {
       stopGrinchSpeechRec();
       renderGrinchCheerStage(true);
@@ -598,6 +706,9 @@ if (typeof playAgainCurrentLesson === "function") {
     }
     if (lid === "sentence_builder" && typeof startSentenceBuilderGame === "function") {
       return startSentenceBuilderGame();
+    }
+    if (lid === "where_is_wally" && typeof startWhereIsGame === "function") {
+      return startWhereIsGame();
     }
     return _origPlayAgainV1625.apply(this, arguments);
   };

@@ -281,7 +281,8 @@ function buildWorkshopColoringSvg(coloredMap = {}, popObjId = "") {
 }
 /* ============================================================================
    PLIK: js/17-coloring-workshop.js (CZĘŚĆ 2/2)
-   SILNIK KOLOROWANKI, NAGRODA DZIENNA (1x SKRZYNIA) I ZAPOWIEDŹ "CO NOWEGO?"
+   SILNIK KOLOROWANKI, NAGRODA DZIENNA, GŁODNY TOWARZYSZ (AUDIO + WIDOCZNOŚĆ)
+   ORAZ AUTOMATYCZNE "CO NOWEGO?" PODPIĘTE POD CURRENT_GAME_VERSION
    ============================================================================ */
 
 function getWorkshopTodayKey() {
@@ -548,7 +549,6 @@ function clickWorkshopObject(objId) {
     return;
   }
 
-  // Dobry obrazek, ale zły kolor kredki
   if (objId === task.obj.id && wg.selectedColorId !== task.color.id) {
     wg.mistakes++;
     wg.stepHadMistake = true;
@@ -563,7 +563,6 @@ function clickWorkshopObject(objId) {
     return;
   }
 
-  // Zły obiekt
   wg.mistakes++;
   wg.stepHadMistake = true;
   playEffect("wrong");
@@ -664,7 +663,6 @@ function renderWorkshopColoringStage(skipSpeech = false) {
     return;
   }
 
-  // FINAŁ: GOTOWA KOLOROWANKA!
   if (wg.stage === "finale") {
     const chestBannerHtml = wg.chestEarnedNow
       ? `<div class="mb-3 p-3 rounded-2xl bg-amber-50 border-2 border-amber-400 text-xs md:text-sm font-extrabold text-amber-950">
@@ -795,13 +793,184 @@ function finishWorkshopColoringAndReward() {
 }
 
 // ------------------------------------------------------------------------
-// AUTOMATYCZNE "CO NOWEGO?" (ŚWIECĄCY PRZYCISK + ZAPOWIEDŹ SÓWKI PO WEJŚCIU)
+// POPRAWKA 1: GŁODNY TOWARZYSZ — WIDOCZNY PRZY AWATARZE + MÓWI AUTOMATYCZNIE
 // ------------------------------------------------------------------------
+function getActivePetHungerInfo(profKeyOverride = null) {
+  if (typeof PET_FOOD_POOL === "undefined" || typeof COMPANION_PETS === "undefined") return null;
+  const profKey = profKeyOverride || (typeof getActiveProfileKey === "function" ? getActiveProfileKey() : state.profile);
+  if (!profKey || profKey === "duel" || !state.stats || !state.stats[profKey]) return null;
+
+  const p = ensurePlayerStructure(state.stats[profKey]);
+  const petId = p.avatar && p.avatar.pet;
+  if (!petId) return null;
+
+  const petObj = COMPANION_PETS.find(a => a.id === petId);
+  if (!petObj) return null;
+
+  const ownedFoods = PET_FOOD_POOL.filter(f => (p.petFood && p.petFood[f.id]) > 0);
+  if (ownedFoods.length === 0) return null;
+
+  const craving = typeof ensurePetCravingFood === "function" ? ensurePetCravingFood(p, ownedFoods) : ownedFoods[0];
+  if (!craving) return null;
+
+  return { profKey, p, petObj, craving };
+}
+
+function scrollToPetPantrySection() {
+  const pantry = document.getElementById("petPantrySection");
+  if (!pantry) return;
+  pantry.scrollIntoView({ behavior: "smooth", block: "center" });
+  pantry.classList.add("ring-4", "ring-amber-400");
+  setTimeout(() => pantry.classList.remove("ring-4", "ring-amber-400"), 2200);
+  if (typeof speakPetCravingPrompt === "function") speakPetCravingPrompt();
+}
+
+function speakHungryCompanionVoice(withPolishHint = true) {
+  const info = getActivePetHungerInfo();
+  if (!info) return false;
+  const phraseEn = typeof formatEnglishFoodPhrase === "function"
+    ? formatEnglishFoodPhrase(info.craving.en)
+    : `a ${info.craving.en.toLowerCase()}`;
+  const segs = [{ lang: "en", text: `I'm hungry! Please give me ${phraseEn}!` }];
+  if (withPolishHint) {
+    segs.push({ lang: "pl", text: `${info.petObj.pl} jest głodny! Zjedź do spiżarni i nakarm go, a dostaniesz podwójną przyjaźń i dwie gwiazdki!` });
+  }
+  speakSequence(segs);
+  return true;
+}
+
+if (typeof updateHeaderUI === "function") {
+  const _origUpdateHeaderV1629 = updateHeaderUI;
+  updateHeaderUI = function() {
+    const res = _origUpdateHeaderV1629.apply(this, arguments);
+    const avatarBtn = document.getElementById("navAvatarBtn");
+    if (avatarBtn && !avatarBtn.classList.contains("hidden") && state.profile && state.profile !== "duel") {
+      const hunger = getActivePetHungerInfo(state.profile);
+      const oldBadge = document.getElementById("navPetHungryBadge");
+      if (oldBadge) oldBadge.remove();
+      if (hunger) {
+        const span = document.createElement("span");
+        span.id = "navPetHungryBadge";
+        span.className = "px-2 py-0.5 rounded-lg bg-rose-500 text-white text-[10px] font-extrabold animate-pulse shadow";
+        span.textContent = "🍎 Głodny!";
+        avatarBtn.appendChild(span);
+      }
+    }
+    return res;
+  };
+}
+
+if (typeof updateAvatarPreviewWithCalibrator === "function") {
+  const _origUpdateAvPreviewV1629 = updateAvatarPreviewWithCalibrator;
+  updateAvatarPreviewWithCalibrator = function() {
+    const res = _origUpdateAvPreviewV1629.apply(this, arguments);
+    const box = document.getElementById("avatarPreviewBox");
+    if (!box) return res;
+    const oldBubble = document.getElementById("avatarTopHungerBubble");
+    if (oldBubble) oldBubble.remove();
+
+    const hunger = getActivePetHungerInfo();
+    if (!hunger) return res;
+
+    const phraseEn = typeof formatEnglishFoodPhrase === "function"
+      ? formatEnglishFoodPhrase(hunger.craving.en)
+      : `a ${hunger.craving.en.toLowerCase()}`;
+
+    const bubble = document.createElement("div");
+    bubble.id = "avatarTopHungerBubble";
+    bubble.className = "w-full mt-2 p-2.5 rounded-2xl bg-amber-50 border-2 border-amber-400 text-left shadow-sm";
+    bubble.innerHTML = `
+      <div class="flex items-center justify-between gap-2 mb-1.5">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-xl shrink-0">${hunger.petObj.icon}</span>
+          <div class="text-[11px] font-extrabold text-amber-950 leading-tight">
+            „I'm hungry! Please give me ${phraseEn}!”
+          </div>
+        </div>
+        <button type="button" onclick="speakHungryCompanionVoice(false)" class="kid-card px-2 py-1 rounded-xl bg-amber-400 hover:bg-amber-500 text-amber-950 font-extrabold text-xs shrink-0 shadow">🔊</button>
+      </div>
+      <button type="button" onclick="scrollToPetPantrySection()" class="kid-card w-full py-1.5 px-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[11px] shadow">
+        🍎 Nakarm zwierzaka (Spiżarnia ↓) • 2x XP + 2 ⭐
+      </button>
+    `;
+
+    const innerWrap = box.firstElementChild;
+    if (innerWrap && innerWrap.children.length > 0) {
+      innerWrap.children[0].insertAdjacentElement("afterend", bubble);
+    } else {
+      box.appendChild(bubble);
+    }
+    return res;
+  };
+}
+
+if (typeof openAvatarModal === "function") {
+  const _origOpenAvatarModalV1629 = openAvatarModal;
+  openAvatarModal = function() {
+    const res = _origOpenAvatarModalV1629.apply(this, arguments);
+    setTimeout(() => {
+      const m = document.getElementById("avatarModal");
+      if (m && !m.classList.contains("hidden")) {
+        speakHungryCompanionVoice(true);
+      }
+    }, 280);
+    return res;
+  };
+}
+
+if (typeof speakAvatarWardrobeGreeting === "function") {
+  const _origSpeakAvatarGreetingV1629 = speakAvatarWardrobeGreeting;
+  speakAvatarWardrobeGreeting = function() {
+    if (speakHungryCompanionVoice(true)) return;
+    return _origSpeakAvatarGreetingV1629.apply(this, arguments);
+  };
+}
+
+// ------------------------------------------------------------------------
+// POPRAWKA 2: "CO NOWEGO?" NA SZTYWNO POD CURRENT_GAME_VERSION + LEKTOR SÓWKI
+// ------------------------------------------------------------------------
+function getTargetWhatsNewVersion() {
+  return String(typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.29");
+}
+
+function hasSeenCurrentWhatsNew(profKeyOverride = null) {
+  const pk = profKeyOverride || (typeof getActiveProfileKey === "function" ? getActiveProfileKey() : state.profile);
+  if (!pk || pk === "duel") return true;
+  const target = getTargetWhatsNewVersion();
+  try {
+    if (localStorage.getItem(`akademia_whats_new_seen_v2_${pk}`) === target) return true;
+  } catch (e) {}
+  if (state.stats && state.stats[pk]) {
+    const p = state.stats[pk];
+    if (p.lastSeenWhatsNewV2 === target) return true;
+    if (p.equipped && p.equipped.lastSeenWhatsNewV2 === target) return true;
+  }
+  return false;
+}
+
+function markCurrentWhatsNewSeen(profKeyOverride = null) {
+  const pk = profKeyOverride || (typeof getActiveProfileKey === "function" ? getActiveProfileKey() : state.profile);
+  if (!pk || pk === "duel") return;
+  const target = getTargetWhatsNewVersion();
+  try {
+    localStorage.setItem(`akademia_whats_new_seen_v2_${pk}`, target);
+  } catch (e) {}
+  if (state.stats && state.stats[pk]) {
+    const p = ensurePlayerStructure(state.stats[pk]);
+    p.lastSeenWhatsNewV2 = target;
+    if (!p.equipped || typeof p.equipped !== "object") p.equipped = {};
+    p.equipped.lastSeenWhatsNewV2 = target;
+    state.stats[pk] = p;
+    saveCloudData();
+  }
+  if (typeof updateWhatsNewButtonGlow === "function") updateWhatsNewButtonGlow();
+}
+
 function speakWorkshopWhatsNewAnnouncement() {
   speakSequence([
     {
       lang: "pl",
-      text: "Cześć! Mam super nowość w Akademii Angielskiego! Pojawiła się nowa lekcja Zimowy Warsztat i Kolorowanka! Czekają na Ciebie nowe słówka takie jak gorąca czekolada, fajerwerk i deszcz, a do tego zupełnie nowa mini-gra Kolorowanka ze słuchu, w której wybierasz kredki i kolorujesz choinkę, rakietę, robota, dinozaura, klocki i prezenty! Za kolorowanie dostaniesz codziennie skrzynię skarbów!"
+      text: "Cześć! Mam super nowości w Akademii Angielskiego! Pojawiła się nowa lekcja Zimowy Warsztat i Kolorowanka! Czekają na Ciebie nowe słówka: gorąca czekolada, fajerwerk i deszcz, a do tego kolorowanka ze słuchu, w której wybierasz kredki i kolorujesz choinkę, rakietę, robota, dinozaura, klocki i prezenty! A w Garderobie Twój zwierzak sam powie Ci po angielsku, na jakie jedzonko ma ochotę!"
     }
   ]);
 }
@@ -809,6 +978,8 @@ function speakWorkshopWhatsNewAnnouncement() {
 function injectWorkshopCardIntoWhatsNewModal() {
   const modal = document.getElementById("whatsNewModal");
   if (!modal) return;
+  if (typeof syncVersionLabelsInDom === "function") syncVersionLabelsInDom();
+
   const old = document.getElementById("whatsNewWorkshopCard");
   if (old) old.remove();
 
@@ -817,16 +988,17 @@ function injectWorkshopCardIntoWhatsNewModal() {
   card.className = "mb-3 p-3.5 rounded-2xl bg-gradient-to-r from-rose-50 via-amber-50 to-yellow-50 border-3 border-rose-400 text-left shadow-sm";
   card.innerHTML = `
     <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
-      <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-extrabold text-[10px] uppercase">🆕 NOWOŚĆ!</span>
+      <span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white font-extrabold text-[10px] uppercase">🆕 NOWOŚĆ v${getTargetWhatsNewVersion()}!</span>
       <button type="button" onclick="if(typeof closeWhatsNewModal==='function') closeWhatsNewModal(); startLesson('winter_workshop','coloring_workshop_game');"
         class="kid-card px-3 py-1 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs shadow">
         🎨 Wypróbuj Kolorowankę ▶
       </button>
     </div>
     <div class="font-extrabold text-base text-rose-950">🎨 Nowa lekcja: Zimowy Warsztat i Kolorowanka!</div>
-    <div class="text-xs font-bold text-slate-700 mt-1">
-      • 7 zimowych słówek z kart (m.in. <em>Hot chocolate</em>, <em>Firework</em>, <em>Rain</em>).<br>
-      • Nowa kolorowanka ze słuchu: wybierz kredkę i pokoloruj obiekty w warsztacie — raz dziennie czeka 📦 Brązowa Skrzynia!
+    <div class="text-xs font-bold text-slate-700 mt-1 space-y-0.5">
+      <div>• 7 zimowych słówek z kart (m.in. <em>Hot chocolate</em>, <em>Firework</em>, <em>Rain</em>).</div>
+      <div>• Kolorowanka ze słuchu: wybierz kredkę i pokoloruj warsztat (1x dziennie 📦 Brązowa Skrzynia!).</div>
+      <div>• 🍎 Głodny towarzysz w Awatarze sam prosi po angielsku o jedzenie ze spiżarni (+2 ❤️ i +2 ⭐)!</div>
     </div>
   `;
 
@@ -844,19 +1016,66 @@ function injectWorkshopCardIntoWhatsNewModal() {
   }
 }
 
+shouldGlowWhatsNew = function(profKeyOverride) {
+  return !hasSeenCurrentWhatsNew(profKeyOverride);
+};
+
+updateWhatsNewButtonGlow = function() {
+  const glow = shouldGlowWhatsNew();
+  ["navWhatsNewBtn", "menuWhatsNewBtn"].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle("tutorial-highlight", glow);
+    btn.classList.toggle("ring-2", glow);
+    btn.classList.toggle("ring-rose-500", glow);
+  });
+};
+
+checkAutoShowWhatsNewOnVersionChange = function(profKey) {
+  if (!profKey || profKey === "duel") return false;
+  if (hasSeenCurrentWhatsNew(profKey)) return false;
+
+  window._whatsNewAutoOpenedFor = profKey;
+  clearTimeout(window._whatsNewAutoOpenTimer);
+  // 380ms opóźnienia: otwiera się po showLessonMenu(), więc nie ucina głosu Sówki
+  window._whatsNewAutoOpenTimer = setTimeout(() => {
+    if (state.profile === profKey) {
+      openWhatsNewModal(false);
+    }
+  }, 380);
+  return true;
+};
+
 if (typeof openWhatsNewModal === "function") {
-  const _origOpenWhatsNewV1628 = openWhatsNewModal;
+  const _origOpenWhatsNewV1629 = openWhatsNewModal;
   openWhatsNewModal = function() {
-    const res = _origOpenWhatsNewV1628.apply(this, arguments);
+    const res = _origOpenWhatsNewV1629.apply(this, arguments);
+    const modal = document.getElementById("whatsNewModal");
+    if (modal) {
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
     injectWorkshopCardIntoWhatsNewModal();
-    setTimeout(speakWorkshopWhatsNewAnnouncement, 220);
+    if (typeof cancelAllSpeechAndTimers === "function") cancelAllSpeechAndTimers();
+    setTimeout(speakWorkshopWhatsNewAnnouncement, 180);
     return res;
   };
 }
 
-if (typeof speakWhatsNewTour === "function") {
-  const _origSpeakWhatsNewTourV1628 = speakWhatsNewTour;
-  speakWhatsNewTour = function() {
-    speakWorkshopWhatsNewAnnouncement();
+if (typeof closeWhatsNewModal === "function") {
+  const _origCloseWhatsNewV1629 = closeWhatsNewModal;
+  closeWhatsNewModal = function() {
+    const autoProf = window._whatsNewAutoOpenedFor;
+    window._whatsNewAutoOpenedFor = null;
+    markCurrentWhatsNewSeen();
+    const res = _origCloseWhatsNewV1629.apply(this, arguments);
+    if (autoProf && state.profile === autoProf && typeof checkPendingDadChestsForPlayer === "function") {
+      setTimeout(() => checkPendingDadChestsForPlayer(autoProf), 300);
+    }
+    return res;
   };
 }
+
+speakWhatsNewTour = function() {
+  speakWorkshopWhatsNewAnnouncement();
+};

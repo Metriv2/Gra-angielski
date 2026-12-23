@@ -1,7 +1,10 @@
 /* ============================================================================
-   PLIK: js/18-session-resume.js
-   AUTO-ZAPIS I WZNAWIANIE NIEDOKOŃCZONYCH LEKCJI (OPCJA A + KASOWANIE W MENU)
-   OSOBNO DLA KAŻDEGO PROFILU (LOCALSTORAGE + CHMURA) + BLOKADA PULL-TO-REFRESH
+   PLIK: js/18-session-resume.js (v16.31)
+   AUTO-ZAPIS I WZNAWIANIE LEKCJI (OPCJA A + KASOWANIE TYLKO PO KLIKNIĘCIU MENU)
+   - ZAWSZE CZEKA NA WYBÓR PROFILU
+   - NATYCHMIASTOWY ZAPIS DO CHMURY PO KAŻDYM ZADANIU
+   - WZNAWIANIE Z CHMURY PO WYCZYSZCZENIU DANYCH TELEFONU
+   - BLOKADA PRZYPADKOWEGO ODŚWIEŻANIA PALCEM (PULL-TO-REFRESH)
    ============================================================================ */
 
 (function ensureSessionResumeStyles() {
@@ -25,13 +28,15 @@
   document.head.appendChild(style);
 })();
 
-const RESUME_LOCAL_PREFIX = "akademia_resume_v1_";
-const RESUME_HOT_TAB_KEY = "akademia_hot_tab_profile_v1";
+const RESUME_LOCAL_PREFIX = "akademia_resume_v2_";
 
 window._resumeActiveProfile = null;
 window._resumeInGameplay = false;
 window._resumeRestoringNow = false;
 window._resumeLastSavedSig = "";
+window._resumeExplicitMenuClickAt = 0;
+window._resumeCloudWatchTimer = null;
+window._resumeMutationDebounce = null;
 
 function isResumeSupportedProfile(profKey) {
   return Boolean(profKey && profKey !== "duel" && state && state.stats && state.stats[profKey]);
@@ -46,6 +51,11 @@ function showResumeToast(text) {
   div.textContent = text;
   document.body.appendChild(div);
   setTimeout(() => { if (div.parentNode) div.remove(); }, 4600);
+}
+
+function stopCloudResumeWatcher() {
+  clearInterval(window._resumeCloudWatchTimer);
+  window._resumeCloudWatchTimer = null;
 }
 
 // ------------------------------------------------------------------------
@@ -67,20 +77,25 @@ function writeLocalResumeRecord(profKey, record) {
   } catch (e) {}
 }
 
+function getRecordTimestamp(rec) {
+  if (!rec || typeof rec !== "object") return 0;
+  return Number(rec.clearedAt || rec.savedAt || 0);
+}
+
 function getEffectiveResumeSession(profKey) {
   if (!isResumeSupportedProfile(profKey)) return null;
   const localRec = readLocalResumeRecord(profKey);
   const player = state.stats[profKey];
-  const cloudRec = (player && player.equipped && player.equipped.savedResumeSession) || null;
+  const cloudEqRec = (player && player.equipped && player.equipped.savedResumeSession) || null;
+  const cloudTopRec = (player && player.savedResumeSession) || null;
 
-  const getTs = (rec) => {
-    if (!rec || typeof rec !== "object") return 0;
-    return Number(rec.clearedAt || rec.savedAt || 0);
-  };
+  const candidates = [localRec, cloudEqRec, cloudTopRec].filter(Boolean);
+  if (candidates.length === 0) return null;
 
-  const chosen = getTs(cloudRec) > getTs(localRec) ? cloudRec : localRec;
-  if (!chosen || chosen.clearedAt || !chosen.kind) return null;
-  return chosen;
+  candidates.sort((a, b) => getRecordTimestamp(b) - getRecordTimestamp(a));
+  const newest = candidates[0];
+  if (!newest || newest.clearedAt || !newest.kind) return null;
+  return newest;
 }
 
 function persistResumeSession(profKey, snapshot, syncCloud = false) {
@@ -88,6 +103,7 @@ function persistResumeSession(profKey, snapshot, syncCloud = false) {
   writeLocalResumeRecord(profKey, snapshot);
 
   const p = ensurePlayerStructure(state.stats[profKey]);
+  p.savedResumeSession = snapshot;
   if (!p.equipped || typeof p.equipped !== "object") p.equipped = {};
   p.equipped.savedResumeSession = snapshot;
   state.stats[profKey] = p;
@@ -105,6 +121,7 @@ function clearSavedSessionForProfile(profKey, syncCloud = true) {
 
   if (state && state.stats && state.stats[profKey]) {
     const p = ensurePlayerStructure(state.stats[profKey]);
+    p.savedResumeSession = tombstone;
     if (!p.equipped || typeof p.equipped !== "object") p.equipped = {};
     p.equipped.savedResumeSession = tombstone;
     state.stats[profKey] = p;
@@ -117,6 +134,12 @@ function clearSavedSessionForProfile(profKey, syncCloud = true) {
 // ------------------------------------------------------------------------
 // BUDOWANIE LEKKIEJ MIGAWKI AKTUALNEJ LEKCJI LUB MINI-GRY
 // ------------------------------------------------------------------------
+function isShowingLessonEndScreen() {
+  const mc = document.getElementById("mainContainer");
+  if (!mc) return false;
+  return Boolean(mc.querySelector('[onclick*="playAgainCurrentLesson"]'));
+}
+
 function buildCurrentSessionSnapshot() {
   if (!state || !isResumeSupportedProfile(state.profile)) return null;
   if (!window._resumeInGameplay) return null;
@@ -146,7 +169,7 @@ function buildCurrentSessionSnapshot() {
     };
   }
 
-  // 2. Mini-gra: Budowniczy Zdań (bez czytania)
+  // 2. Mini-gra: Budowniczy Zdań
   if (lid === "sentence_builder" && state.sentenceGame) {
     const sg = state.sentenceGame;
     if (!Array.isArray(sg.questions) || sg.idx >= sg.questions.length) {
@@ -217,7 +240,7 @@ function buildCurrentSessionSnapshot() {
   // 5. Standardowe lekcje (Quiz, Ze słuchu, Literki, Wymowa, Sprawdzian, Trudne Słówka, Trening Dnia)
   if (Array.isArray(state.roundQuestions) && state.roundQuestions.length > 0) {
     const rIdx = Number(state.roundIndex || 0);
-    if (rIdx >= state.roundQuestions.length) {
+    if (rIdx >= state.roundQuestions.length || isShowingLessonEndScreen()) {
       return { _finished: true };
     }
     const lessonObj = Array.isArray(state.lessons) ? state.lessons.find(l => l && l.id === lid) : null;
@@ -233,8 +256,7 @@ function buildCurrentSessionSnapshot() {
       roundMistakes: Number(state.roundMistakes || 0),
       roundResults: Array.isArray(state.roundResults) ? state.roundResults.slice(0, rIdx) : [],
       questionKeys: state.roundQuestions.map(q => ({
-        en: q && q.en ? String(q.en) : "",
-        pl: q && q.pl ? String(q.pl) : ""
+        en: q && q.en ? String(q.en) : ""
       })),
       label: `${titleShort} (zadanie ${rIdx + 1}/${state.roundQuestions.length})`,
       sig: `std|${lid}|${sub}|${rIdx}|${state.roundScore || 0}|${state.roundMistakes || 0}`,
@@ -261,22 +283,27 @@ function syncActiveSessionSnapshot(forceCloud = false) {
     window._resumeLastSavedSig = snap.sig;
     const cleanSnap = Object.assign({}, snap);
     delete cleanSnap.sig;
-    persistResumeSession(state.profile, cleanSnap, changed || forceCloud);
+    persistResumeSession(state.profile, cleanSnap, true);
   }
 }
 
 // ------------------------------------------------------------------------
-// ODTWARZANIE ZAPISANEJ LEKCJI LUB MINI-GRY (OPCJA A)
+// ODTWARZANIE ZAPISANEJ LEKCJI LUB MINI-GRY (OPCJA A — PO WYBORZE PROFILU)
 // ------------------------------------------------------------------------
 function findStandardQuestionRenderer() {
   const names = [
     "renderQuestion",
     "renderCurrentQuestion",
+    "renderNextQuestion",
     "renderRoundQuestion",
     "renderGameQuestion",
     "renderQuizQuestion",
+    "renderActiveQuestion",
+    "showCurrentQuestion",
+    "loadCurrentQuestion",
     "loadQuestion",
-    "showQuestion"
+    "showQuestion",
+    "renderGame"
   ];
   for (let i = 0; i < names.length; i++) {
     if (typeof window[names[i]] === "function") return window[names[i]];
@@ -311,8 +338,20 @@ function reconstructStandardQuestions(lessonId, questionKeys) {
   return rebuilt.length === questionKeys.length ? rebuilt : null;
 }
 
-function restoreSavedSessionForProfile(profKey, snap, isHotRefresh = false) {
-  if (!snap || !profKey || state.profile !== profKey) return false;
+function hideWhatsNewModalSilently() {
+  clearTimeout(window._whatsNewAutoOpenTimer);
+  const modal = document.getElementById("whatsNewModal");
+  if (modal && !modal.classList.contains("hidden")) {
+    modal.classList.add("hidden");
+    modal.classList.remove("flex");
+  }
+}
+
+function restoreSavedSessionForProfile(profKey, snap, fromCloud = false) {
+  if (!snap || !profKey || !state || state.profile !== profKey) return false;
+  stopCloudResumeWatcher();
+  hideWhatsNewModalSilently();
+
   window._resumeRestoringNow = true;
   window._resumeInGameplay = true;
 
@@ -439,9 +478,7 @@ function restoreSavedSessionForProfile(profKey, snap, isHotRefresh = false) {
         state.roundResults = Array.isArray(snap.roundResults) ? snap.roundResults.slice(0, state.roundIndex) : [];
 
         if (typeof cancelAllSpeechAndTimers === "function") cancelAllSpeechAndTimers();
-        if (typeof renderFn === "function") {
-          renderFn();
-        }
+        if (typeof renderFn === "function") renderFn();
         restored = true;
       }
     }
@@ -452,24 +489,81 @@ function restoreSavedSessionForProfile(profKey, snap, isHotRefresh = false) {
   }
 
   if (restored) {
-    const infoTxt = snap.label ? `🔄 Wznowiono: ${snap.label}` : "🔄 Wznowiono przerwaną lekcję!";
-    showResumeToast(isHotRefresh ? `${infoTxt} (kliknij 🔊 jeśli brak głosu)` : `${infoTxt}`);
+    // Odświeżamy sygnaturę, żeby nie wysyłać od razu duplikatu
+    const cur = buildCurrentSessionSnapshot();
+    if (cur && cur.sig) window._resumeLastSavedSig = cur.sig;
+    const prefix = fromCloud ? "☁️ Wznowiono z chmury:" : "🔄 Wznowiono:";
+    showResumeToast(snap.label ? `${prefix} ${snap.label}` : `${prefix} przerwaną lekcję!`);
   } else {
     window._resumeInGameplay = false;
-    clearSavedSessionForProfile(profKey, false);
   }
 
   return restored;
 }
 
+// Po wyczyszczeniu danych telefonu: czeka w tle aż loadCloudData() dostarczy zapis z chmury
+function startCloudResumeWatcher(profKey) {
+  stopCloudResumeWatcher();
+  if (!isResumeSupportedProfile(profKey)) return;
+
+  const startedAt = Date.now();
+  window._resumeCloudWatchTimer = setInterval(() => {
+    if (!state || state.profile !== profKey || window._resumeInGameplay || window._resumeRestoringNow) {
+      stopCloudResumeWatcher();
+      return;
+    }
+    if (Date.now() - startedAt > 12000) {
+      stopCloudResumeWatcher();
+      return;
+    }
+    const saved = getEffectiveResumeSession(profKey);
+    if (saved) {
+      stopCloudResumeWatcher();
+      restoreSavedSessionForProfile(profKey, saved, true);
+    }
+  }, 300);
+}
+
 // ------------------------------------------------------------------------
-// PODPIĘCIE POD START LEKCJI, LOGOWANIE PROFILU I KLIKNIĘCIE "MENU 🏠"
+// WYKRYWANIE RĘCZNEGO KLIKNIĘCIA "MENU 🏠" LUB ZMIANY PROFILU
+// ------------------------------------------------------------------------
+document.addEventListener("click", (ev) => {
+  const btn = ev.target && ev.target.closest ? ev.target.closest("button, a") : null;
+  if (!btn) return;
+  const onclickAttr = String(btn.getAttribute("onclick") || "");
+  const btnText = String(btn.textContent || "");
+
+  // Ręczne kliknięcie powrotu do Menu -> jedyny przypadek (poza ukończeniem), który kasuje zapis!
+  if (onclickAttr.includes("showLessonMenu")) {
+    window._resumeExplicitMenuClickAt = Date.now();
+    stopCloudResumeWatcher();
+    return;
+  }
+
+  // Ręczna zmiana gracza / wylogowanie -> zapisujemy stan do chmury, NIE kasujemy!
+  if (
+    onclickAttr.includes("showProfile") ||
+    onclickAttr.includes("logout") ||
+    onclickAttr.includes("changeProfile") ||
+    btnText.includes("Zmień gracza") ||
+    btnText.includes("Wyloguj")
+  ) {
+    syncActiveSessionSnapshot(true);
+    stopCloudResumeWatcher();
+    window._resumeActiveProfile = null;
+    window._resumeInGameplay = false;
+  }
+}, true);
+
+// ------------------------------------------------------------------------
+// PODPIĘCIE POD START LEKCJI, LOGOWANIE PROFILU I SHOWLESSONMENU
 // ------------------------------------------------------------------------
 function markGameplayStartedForResume() {
+  stopCloudResumeWatcher();
   if (state && isResumeSupportedProfile(state.profile)) {
     window._resumeInGameplay = true;
-    try { sessionStorage.setItem(RESUME_HOT_TAB_KEY, state.profile); } catch (e) {}
-    setTimeout(() => syncActiveSessionSnapshot(false), 180);
+    window._resumeLastSavedSig = "";
+    setTimeout(() => syncActiveSessionSnapshot(true), 250);
   }
 }
 
@@ -493,12 +587,12 @@ function markGameplayStartedForResume() {
   }
 });
 
-// Wykrycie wylogowania / przełączenia profilu (nie kasuje zapisu!)
 ["selectProfile", "chooseProfile", "switchProfile", "loginProfile"].forEach(fnName => {
   if (typeof window[fnName] === "function") {
     const orig = window[fnName];
     window[fnName] = function() {
       syncActiveSessionSnapshot(true);
+      stopCloudResumeWatcher();
       window._resumeActiveProfile = null;
       window._resumeInGameplay = false;
       return orig.apply(this, arguments);
@@ -506,62 +600,76 @@ function markGameplayStartedForResume() {
   }
 });
 
-["showProfileScreen", "showProfileSelect", "showProfileSelector", "logout", "logoutProfile", "goToProfileSelect"].forEach(fnName => {
-  if (typeof window[fnName] === "function") {
-    const orig = window[fnName];
-    window[fnName] = function() {
-      syncActiveSessionSnapshot(true);
-      window._resumeActiveProfile = null;
-      window._resumeInGameplay = false;
-      try { sessionStorage.removeItem(RESUME_HOT_TAB_KEY); } catch (e) {}
-      return orig.apply(this, arguments);
-    };
-  }
-});
-
-// Podpięcie pod showLessonMenu():
-// - przy logowaniu na profil -> OPCJA A (wznów niedokończoną lekcję od razu!)
-// - przy kliknięciu "Menu 🏠" w trakcie gry -> SKASUJ zapis!
 if (typeof showLessonMenu === "function") {
-  const _origShowLessonMenuV1630 = showLessonMenu;
+  const _origShowLessonMenuV1631 = showLessonMenu;
   showLessonMenu = function() {
     const profKey = state ? state.profile : null;
-    const isFreshLogin = Boolean(isResumeSupportedProfile(profKey) && profKey !== window._resumeActiveProfile);
+    const isExplicitMenuClick = (Date.now() - (window._resumeExplicitMenuClickAt || 0)) < 1200;
 
+    // 1. Ochrona przed wyrzuceniem z aktywnej gry przez spóźnione odświeżenie w tle (np. po loadCloudData)
+    if (
+      isResumeSupportedProfile(profKey) &&
+      profKey === window._resumeActiveProfile &&
+      window._resumeInGameplay &&
+      !isExplicitMenuClick &&
+      !window._resumeRestoringNow
+    ) {
+      return;
+    }
+
+    // 2. Świeże wejście na profil -> OPCJA A (wznów zapis lokalny lub poczekaj na chmurę)
+    const isFreshLogin = Boolean(isResumeSupportedProfile(profKey) && profKey !== window._resumeActiveProfile);
     if (isFreshLogin) {
       window._resumeActiveProfile = profKey;
-      try { sessionStorage.setItem(RESUME_HOT_TAB_KEY, profKey); } catch (e) {}
-      const res = _origShowLessonMenuV1630.apply(this, arguments);
+      const res = _origShowLessonMenuV1631.apply(this, arguments);
       const saved = getEffectiveResumeSession(profKey);
       if (saved) {
-        clearTimeout(window._whatsNewAutoOpenTimer);
+        hideWhatsNewModalSilently();
         setTimeout(() => {
           if (state.profile === profKey) {
-            restoreSavedSessionForProfile(profKey, saved, Boolean(window._resumeFromHotRefresh));
-            window._resumeFromHotRefresh = false;
+            restoreSavedSessionForProfile(profKey, saved, false);
           }
-        }, 80);
+        }, 70);
+      } else {
+        // Brak zapisu lokalnego (np. wyczyszczone dane telefonu) -> czekamy na chmurę!
+        startCloudResumeWatcher(profKey);
       }
       return res;
     }
 
-    // Użytkownik był już zalogowany i kliknął "Menu 🏠" lub "Wróć do Lekcji" -> kasujemy zapis!
-    if (isResumeSupportedProfile(profKey) && !window._resumeRestoringNow) {
+    // 3. Ręczne kliknięcie "Menu 🏠" w trakcie gry -> SKASUJ zapis!
+    if (isResumeSupportedProfile(profKey) && isExplicitMenuClick && !window._resumeRestoringNow) {
+      window._resumeExplicitMenuClickAt = 0;
       window._resumeInGameplay = false;
       clearSavedSessionForProfile(profKey, true);
     }
-    return _origShowLessonMenuV1630.apply(this, arguments);
+
+    return _origShowLessonMenuV1631.apply(this, arguments);
   };
 }
 
 // ------------------------------------------------------------------------
-// AUTO-ZAPIS W TLE, PRZY MINIMALIZACJI I AUTO-POWRÓT PO PRZYPADKOWYM ODŚWIEŻENIU
+// NATYCHMIASTOWY AUTO-ZAPIS PO KAŻDEJ ZMIANIE EKRANU GRY + MINIMALIZACJA
 // ------------------------------------------------------------------------
-setInterval(() => {
-  if (window._resumeInGameplay && !window._resumeRestoringNow) {
-    syncActiveSessionSnapshot(false);
+(function attachMainContainerResumeObserver() {
+  const startObs = () => {
+    const mc = document.getElementById("mainContainer");
+    if (!mc || window._resumeDomObserver) return;
+    window._resumeDomObserver = new MutationObserver(() => {
+      if (!window._resumeInGameplay || window._resumeRestoringNow) return;
+      clearTimeout(window._resumeMutationDebounce);
+      window._resumeMutationDebounce = setTimeout(() => {
+        syncActiveSessionSnapshot(false);
+      }, 300);
+    });
+    window._resumeDomObserver.observe(mc, { childList: true, subtree: true });
+  };
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", startObs);
+  } else {
+    startObs();
   }
-}, 2000);
+})();
 
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "hidden") {
@@ -571,26 +679,4 @@ document.addEventListener("visibilitychange", () => {
 
 window.addEventListener("pagehide", () => {
   syncActiveSessionSnapshot(true);
-});
-
-window.addEventListener("beforeunload", () => {
-  syncActiveSessionSnapshot(false);
-});
-
-// Jeśli strona została przypadkiem odświeżona w trakcie lekcji na tej samej karcie -> wróć od razu
-window.addEventListener("load", () => {
-  setTimeout(() => {
-    try {
-      const hotProf = sessionStorage.getItem(RESUME_HOT_TAB_KEY);
-      if (!hotProf || (state && state.profile)) return;
-      const saved = getEffectiveResumeSession(hotProf);
-      if (!saved) return;
-
-      const loginFn = window.selectProfile || window.chooseProfile || window.loginProfile;
-      if (typeof loginFn === "function") {
-        window._resumeFromHotRefresh = true;
-        loginFn(hotProf);
-      }
-    } catch (e) {}
-  }, 450);
 });

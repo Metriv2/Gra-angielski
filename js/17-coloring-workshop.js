@@ -443,7 +443,17 @@ function startWorkshopColoringGame() {
 
 function getWorkshopPromptEn(task) {
   if (!task) return "";
-  return `Color the ${task.obj.en.toLowerCase()} ${task.color.en.toLowerCase()}!`;
+  return `${task.obj.en} • ${task.color.en}`;
+}
+
+function getWorkshopPromptSegments(task) {
+  if (!task) return [];
+  return [
+    { lang: "pl", text: "Pokoloruj:" },
+    { lang: "en", text: task.obj.en },
+    { lang: "pl", text: "na kolor:" },
+    { lang: "en", text: task.color.en }
+  ];
 }
 
 function speakWorkshopCurrentPrompt(withIntro = false) {
@@ -456,11 +466,33 @@ function speakWorkshopCurrentPrompt(withIntro = false) {
   if (withIntro) {
     segs.push({
       lang: "pl",
-      text: "Witaj w zimowej kolorowance! Posłuchaj uważnie po angielsku, jaki przedmiot i na jaki kolor pokolorować. Najpierw wybierz kredkę na dole, a potem kliknij właściwą rzecz na obrazku! Zaczynamy!"
+      text: "Witaj w zimowej kolorowance! Posłuchaj uważnie, co trzeba pokolorować i na jaki kolor. Najpierw wybierz kredkę na dole, a potem kliknij właściwą rzecz na obrazku! Zaczynamy!"
     });
   }
-  segs.push({ lang: "en", text: getWorkshopPromptEn(task) });
+  segs.push(...getWorkshopPromptSegments(task));
   speakSequence(segs);
+}
+
+function speakWorkshopObjectOnly() {
+  const wg = state.workshopColorGame;
+  if (!wg || wg.stage !== "play") return;
+  const task = wg.tasks[wg.stepIdx];
+  if (!task) return;
+  speakSequence([
+    { lang: "pl", text: "Pokoloruj:" },
+    { lang: "en", text: task.obj.en }
+  ]);
+}
+
+function speakWorkshopColorOnly() {
+  const wg = state.workshopColorGame;
+  if (!wg || wg.stage !== "play") return;
+  const task = wg.tasks[wg.stepIdx];
+  if (!task) return;
+  speakSequence([
+    { lang: "pl", text: "Na kolor:" },
+    { lang: "en", text: task.color.en }
+  ]);
 }
 
 function getWorkshopDailyChestBadgeHtml() {
@@ -503,7 +535,7 @@ function clickWorkshopObject(objId) {
     if (fb) fb.innerHTML = `<span class="text-amber-800">🖍️ Najpierw wybierz kredkę na dole ekranu!</span>`;
     speakSequence([
       { lang: "pl", text: "Najpierw wybierz kredkę na dole, a potem kliknij obrazek!" },
-      { lang: "en", text: getWorkshopPromptEn(task) }
+      ...getWorkshopPromptSegments(task)
     ]);
     return;
   }
@@ -571,8 +603,8 @@ function clickWorkshopObject(objId) {
     fb.innerHTML = `<span class="text-rose-600">❌ To ${isVerb} ${clickedObj.plNom} (${clickedObj.en})! Posłuchaj jeszcze raz!</span>`;
   }
   speakSequence([
-    { lang: "pl", text: `Oj nie, to ${isVerb} ${clickedObj.plNom}. Posłuchaj polecenia:` },
-    { lang: "en", text: getWorkshopPromptEn(task) }
+    { lang: "pl", text: `Oj nie, to ${isVerb} ${clickedObj.plNom}.` },
+    ...getWorkshopPromptSegments(task)
   ]);
 }
 
@@ -615,16 +647,32 @@ function renderWorkshopColoringStage(skipSpeech = false) {
           ${getWorkshopDailyChestBadgeHtml()}
         </div>
 
-        <div class="bg-rose-50 p-3 rounded-2xl border-2 border-rose-300 mb-2 flex items-center justify-between gap-2">
-          <button type="button" onclick="speakWorkshopCurrentPrompt(false)"
-            class="kid-card w-12 h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-2xl shadow flex items-center justify-center shrink-0">
-            🔊
-          </button>
-          <div class="flex-1 text-left px-2">
-            <div class="text-xs font-extrabold uppercase text-rose-800">🦉 Sówka mówi:</div>
-            <div class="text-base md:text-xl font-extrabold text-slate-900">„${getWorkshopPromptEn(task)}”</div>
+        <div class="bg-rose-50 p-3 rounded-2xl border-2 border-rose-300 mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 flex-1 min-w-[210px]">
+            <button type="button" onclick="speakWorkshopCurrentPrompt(false)"
+              class="kid-card w-12 h-12 rounded-2xl bg-rose-600 hover:bg-rose-700 text-white text-2xl shadow flex items-center justify-center shrink-0">
+              🔊
+            </button>
+            <div class="text-left">
+              <div class="text-[11px] font-extrabold uppercase text-rose-800">🦉 Sówka prosi:</div>
+              <div class="text-sm md:text-lg font-extrabold text-slate-900">
+                Pokoloruj: <span class="text-rose-700">${task.obj.en}</span>
+                <span class="text-slate-400 mx-1">•</span>
+                Kolor: <span class="text-indigo-700">${task.color.en}</span>
+              </div>
+            </div>
           </div>
-          <div class="hidden sm:flex items-center gap-1">${dotsHtml}</div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="speakWorkshopObjectOnly()"
+              class="kid-card px-2.5 py-1.5 rounded-xl bg-white hover:bg-rose-100 text-rose-900 font-extrabold text-xs border-2 border-rose-300 shadow-sm">
+              🔊 Co?
+            </button>
+            <button type="button" onclick="speakWorkshopColorOnly()"
+              class="kid-card px-2.5 py-1.5 rounded-xl bg-white hover:bg-indigo-100 text-indigo-900 font-extrabold text-xs border-2 border-indigo-300 shadow-sm">
+              🔊 Kolor?
+            </button>
+            <div class="hidden md:flex items-center gap-1 ml-1">${dotsHtml}</div>
+          </div>
         </div>
 
         <div id="wsColorFeedback" class="min-h-[26px] font-extrabold text-xs md:text-sm mb-2 flex items-center justify-center">
@@ -701,7 +749,6 @@ function renderWorkshopColoringStage(skipSpeech = false) {
     `;
   }
 }
-
 function openWorkshopEarnedChest() {
   clearTimeout(window._wsChestTimer);
   window._wsChestTimer = null;

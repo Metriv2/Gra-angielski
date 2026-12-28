@@ -1,8 +1,8 @@
 /* ============================================================================
-   PLIK: js/16-where-is-game.js
+   PLIK: js/16-where-is-game.js (v16.33)
    MINI-GRA: "🔍 GDZIE JEST...? (W STYLU WALLY'EGO — TRUDNA WERSJA)"
-   84 OBIEKTY + ZMYŁKI KOLORYSTYCZNE + BOGATE TŁA SVG + SZUM + PODPOWIEDŹ
-   SÓWKI „Z JAKIEJ LEKCJI?”, TEN SAM POZIOM DLA OBU BRACI (testOnly: true)
+   CELE WYŁĄCZNIE Z AKTYWNYCH LEKCJI CHŁOPAKÓW + WSZYSTKIE IKONY JAKO ROZPRASZACZE
+   84 OBIEKTY + ZMYŁKI KOLORYSTYCZNE + TŁA SVG + PODPOWIEDŹ Z PRAWDZIWEJ LEKCJI
    ============================================================================ */
 
 (function ensureWhereIsStyles() {
@@ -25,6 +25,11 @@
     .wally-item-btn:active {
       transform: translate(-50%, -50%) scale(0.86);
     }
+    .wally-item-btn svg {
+      width: 1em !important;
+      height: 1em !important;
+      display: block;
+    }
   `;
   document.head.appendChild(style);
 })();
@@ -32,7 +37,7 @@
 const WHERE_IS_LESSON_DEF = {
   id: "where_is_wally",
   title: "🔍 Gdzie jest...? (Wally)",
-  subtitle: "Odszukaj ukryty przedmiot w gęstym tłumie 84 obrazków jak w Gdzie jest Wally!",
+  subtitle: "Odszukaj ukryty przedmiot z naszych lekcji w gęstym tłumie 84 obrazków!",
   icon: "🔍🕵️",
   color: "from-amber-500 to-rose-600",
   borderColor: "border-amber-500",
@@ -42,26 +47,100 @@ const WHERE_IS_LESSON_DEF = {
 };
 
 const WHERE_IS_LESSON_HINTS_PL = {
-  jungle:    "Podpowiadam! To zwierzątko pamiętasz z lekcji Zwierzęta i Dżungla!",
-  fruits:    "Podpowiadam! To pyszność z lekcji Owoce i Warzywa!",
-  shop:      "Podpowiadam! To można kupić w lekcji Sklep i Piekarnia!",
-  pancakes:  "Podpowiadam! Tego używaliśmy w Kuchni Pankejków!",
-  snowman:   "Podpowiadam! To słówko było w lekcji z lepieniem bałwanka!",
-  christmas: "Podpowiadam! To słówko pamiętasz z lekcji o Świętach i ubieraniu choinki!",
-  grinch:    "Podpowiadam! To słówko było w lekcji o zielonym Grinchu!",
-  vehicles:  "Podpowiadam! To było w lekcji Pojazdy i Maszyny!",
-  toys:      "Podpowiadam! To pamiętasz z lekcji Zabawki i Sport!",
-  weather:   "Podpowiadam! To słówko było w lekcji Pogoda i Pory Roku!"
+  jungle:          "Podpowiadam! To zwierzątko pamiętasz z lekcji Zwierzęta i Dżungla!",
+  fruits:          "Podpowiadam! To pyszność z lekcji Owoce i Warzywa!",
+  shop:            "Podpowiadam! To można kupić w lekcji Sklep i Piekarnia!",
+  pancakes:        "Podpowiadam! Tego używaliśmy w Kuchni Pankejków!",
+  snowman:         "Podpowiadam! To słówko było w lekcji z lepieniem bałwanka!",
+  christmas:       "Podpowiadam! To słówko pamiętasz z lekcji o Świętach i ubieraniu choinki!",
+  grinch_story:    "Podpowiadam! To słówko było w lekcji o zielonym Grinchu!",
+  winter_workshop: "Podpowiadam! To słówko było w lekcji Zimowy Warsztat i Kolorowanka!"
 };
 
 const WHERE_IS_SCENES = [
-  { id: "winter",  name: "Zimowa Kraina",  border: "border-sky-400",     noiseIcons: ["❄️", "✨", "⚪", "🔹", "🌲", "☁️"] },
-  { id: "jungle",  name: "Dzika Dżungla",  border: "border-emerald-500", noiseIcons: ["🌿", "🍃", "🌱", "🟢", "🌼", "🪵"] },
-  { id: "playroom",name: "Pokój Zabaw",    border: "border-amber-400",   noiseIcons: ["⭐", "🔸", "🟣", "🔴", "✨", "🎈"] },
-  { id: "bazaar",  name: "Wielki Bazar",   border: "border-orange-400",  noiseIcons: ["🔸", "🟡", "🟠", "✨", "🏷️", "🧺"] },
-  { id: "space",   name: "Kosmiczny Stół", border: "border-indigo-400",  noiseIcons: ["✨", "⭐", "🟣", "🔵", "💫", "🌙"] },
-  { id: "meadow",  name: "Piknik na Łące", border: "border-lime-500",    noiseIcons: ["🌼", "🌸", "🍀", "🌿", "🟡", "🦋"] }
+  { id: "winter",   name: "Zimowa Kraina",  border: "border-sky-400",     noiseIcons: ["❄️", "✨", "⚪", "🔹", "🌲", "☁️"] },
+  { id: "jungle",   name: "Dzika Dżungla",  border: "border-emerald-500", noiseIcons: ["🌿", "🍃", "🌱", "🟢", "🌼", "🪵"] },
+  { id: "playroom", name: "Pokój Zabaw",    border: "border-amber-400",   noiseIcons: ["⭐", "🔸", "🟣", "🔴", "✨", "🎈"] },
+  { id: "bazaar",   name: "Wielki Bazar",   border: "border-orange-400",  noiseIcons: ["🔸", "🟡", "🟠", "✨", "🏷️", "🧺"] },
+  { id: "space",    name: "Kosmiczny Stół", border: "border-indigo-400",  noiseIcons: ["✨", "⭐", "🟣", "🔵", "💫", "🌙"] },
+  { id: "meadow",   name: "Piknik na Łące", border: "border-lime-500",    noiseIcons: ["🌼", "🌸", "🍀", "🌿", "🟡", "🦋"] }
 ];
+
+// Metadane kolorów, liczby mnogiej i zakazu odbicia lustrzanego dla słówek z lekcji
+const WHERE_IS_WORD_META = {
+  "lion":           { color: "yellow" },
+  "tiger":          { color: "orange" },
+  "elephant":       { color: "blue" },
+  "monkey":         { color: "brown" },
+  "giraffe":        { color: "yellow" },
+  "zebra":          { color: "white" },
+  "frog":           { color: "green" },
+  "bear":           { color: "brown" },
+  "crocodile":      { color: "green" },
+  "snake":          { color: "green" },
+  "parrot":         { color: "red" },
+  "hippo":          { color: "blue" },
+  "apple":          { color: "red" },
+  "banana":         { color: "yellow" },
+  "strawberry":     { color: "red" },
+  "pear":           { color: "green" },
+  "watermelon":     { color: "red" },
+  "grapes":         { color: "blue", plural: true },
+  "carrot":         { color: "orange" },
+  "tomato":         { color: "red" },
+  "cucumber":       { color: "green" },
+  "broccoli":       { color: "green" },
+  "potato":         { color: "brown" },
+  "blueberry":      { color: "blue" },
+  "bread":          { color: "brown" },
+  "crescent rolls": { color: "orange", plural: true },
+  "cake":           { color: "white" },
+  "cookie":         { color: "brown" },
+  "milk":           { color: "white" },
+  "cheese":         { color: "yellow" },
+  "donut":          { color: "brown" },
+  "juice":          { color: "orange" },
+  "egg":            { color: "white" },
+  "honey":          { color: "yellow" },
+  "pancakes":       { color: "brown", plural: true },
+  "flour":          { color: "white", noMirror: true },
+  "oil":            { color: "yellow", noMirror: true },
+  "snowman":        { color: "white" },
+  "snowflake":      { color: "blue" },
+  "hat":            { color: "dark" },
+  "scarf":          { color: "green" },
+  "mittens":        { color: "red", plural: true },
+  "christmas tree": { color: "green" },
+  "present":        { color: "red" },
+  "star":           { color: "yellow" },
+  "santa":          { color: "red" },
+  "reindeer":       { color: "brown" },
+  "bell":           { color: "yellow" },
+  "bauble":         { color: "red" },
+  "candy cane":     { color: "red" },
+  "stocking":       { color: "red" },
+  "gingerbread":    { color: "brown" },
+  "grinch":         { color: "green" },
+  "green fur":      { color: "green" },
+  "cave":           { color: "dark" },
+  "heart":          { color: "red" },
+  "smile":          { color: "yellow" },
+  "happy":          { color: "green" },
+  "sad":            { color: "blue" },
+  "grumpy":         { color: "green" },
+  "hot chocolate":  { color: "red" },
+  "firework":       { color: "red" },
+  "rain":           { color: "blue" },
+  "eyes":           { color: "white", plural: true },
+  "ears":           { color: "orange", plural: true },
+  "hands":          { color: "yellow", plural: true },
+  "legs":           { color: "orange", plural: true },
+  "feet":           { color: "orange", plural: true },
+  "teeth":          { color: "white", plural: true },
+  "shoes":          { color: "brown", plural: true },
+  "socks":          { color: "red", plural: true },
+  "blocks":         { color: "red", plural: true }
+};
 
 function buildWhereIsSceneSvg(sceneId) {
   if (sceneId === "winter") {
@@ -156,141 +235,154 @@ function buildWhereIsSceneSvg(sceneId) {
   </svg>`;
 }
 
-function getWhereIsObjectsCatalog() {
-  const safeSvg = (fnName, arg, fallback) => {
-    try {
-      if (typeof window[fnName] === "function") return window[fnName](arg, 32);
-    } catch (e) {}
-    return fallback;
-  };
+// Dodatkowe obrazki-zmyłki (wyłącznie do wypełniania tłumu na planszy — nigdy jako cel pytania)
+const WHERE_IS_COLOR_DECOYS = [
+  { id: "d_pine",     en: "Tree",        pl: "Drzewo",        icon: "🌲", color: "green" },
+  { id: "d_cactus",   en: "Cactus",      pl: "Kaktus",        icon: "🌵", color: "green" },
+  { id: "d_clover",   en: "Clover",      pl: "Koniczynka",    icon: "🍀", color: "green" },
+  { id: "d_turtle",   en: "Turtle",      pl: "Żółwik",        icon: "🐢", color: "green" },
+  { id: "d_lizard",   en: "Lizard",      pl: "Jaszczurka",    icon: "🦎", color: "green" },
+  { id: "d_pepper",   en: "Pepper",      pl: "Papryka",       icon: "🫑", color: "green" },
+  { id: "d_gapple",   en: "Green apple", pl: "Zielone jabłko",icon: "🍏", color: "green" },
+  { id: "d_dino",     en: "Dinosaur",    pl: "Dinozaur",      icon: "🦖", color: "green" },
+  { id: "d_cherry",   en: "Cherry",      pl: "Wiśnia",        icon: "🍒", color: "red" },
+  { id: "d_chili",    en: "Chili",       pl: "Papryczka",     icon: "🌶️", color: "red" },
+  { id: "d_shroom",   en: "Mushroom",    pl: "Grzybek",       icon: "🍄", color: "red" },
+  { id: "d_rose",     en: "Rose",        pl: "Róża",          icon: "🌹", color: "red" },
+  { id: "d_ladybug",  en: "Ladybug",     pl: "Biedronka",     icon: "🐞", color: "red" },
+  { id: "d_balloon",  en: "Balloon",     pl: "Balon",         icon: "🎈", color: "red" },
+  { id: "d_crab",     en: "Crab",        pl: "Krab",          icon: "🦀", color: "red" },
+  { id: "d_firetruck",en: "Fire truck",  pl: "Wóz strażacki", icon: "🚒", color: "red" },
+  { id: "d_car",      en: "Car",         pl: "Samochód",      icon: "🚗", color: "red" },
+  { id: "d_lemon",    en: "Lemon",       pl: "Cytryna",       icon: "🍋", color: "yellow" },
+  { id: "d_corn",     en: "Corn",        pl: "Kukurydza",     icon: "🌽", color: "yellow" },
+  { id: "d_flower",   en: "Sunflower",   pl: "Słonecznik",    icon: "🌻", color: "yellow" },
+  { id: "d_chick",    en: "Chick",       pl: "Kurczaczek",    icon: "🐥", color: "yellow" },
+  { id: "d_bee",      en: "Bee",         pl: "Pszczółka",     icon: "🐝", color: "yellow" },
+  { id: "d_crown",    en: "Crown",       pl: "Korona",        icon: "👑", color: "yellow" },
+  { id: "d_taxi",     en: "Taxi",        pl: "Taksówka",      icon: "🚕", color: "yellow" },
+  { id: "d_bus",      en: "Bus",         pl: "Autobus",       icon: "🚌", color: "yellow" },
+  { id: "d_sun",      en: "Sun",         pl: "Słońce",        icon: "☀️", color: "yellow" },
+  { id: "d_orange",   en: "Orange",      pl: "Pomarańcza",    icon: "🍊", color: "orange" },
+  { id: "d_pumpkin",  en: "Pumpkin",     pl: "Dynia",         icon: "🎃", color: "orange" },
+  { id: "d_fox",      en: "Fox",         pl: "Lisek",         icon: "🦊", color: "orange" },
+  { id: "d_bball",    en: "Basketball",  pl: "Koszykówka",    icon: "🏀", color: "orange" },
+  { id: "d_peach",    en: "Peach",       pl: "Brzoskwinia",   icon: "🍑", color: "orange" },
+  { id: "d_rainbow",  en: "Rainbow",     pl: "Tęcza",         icon: "🌈", color: "orange" },
+  { id: "d_acorn",    en: "Chestnut",    pl: "Kasztan",       icon: "🌰", color: "brown" },
+  { id: "d_choco",    en: "Chocolate",   pl: "Czekolada",     icon: "🍫", color: "brown" },
+  { id: "d_pretzel",  en: "Pretzel",     pl: "Precel",        icon: "🥨", color: "brown" },
+  { id: "d_teddy",    en: "Teddy bear",  pl: "Pluszak",       icon: "🧸", color: "brown" },
+  { id: "d_hedgehog", en: "Hedgehog",    pl: "Jeżyk",         icon: "🦔", color: "brown" },
+  { id: "d_cloud",    en: "Cloud",       pl: "Chmurka",       icon: "☁️", color: "white" },
+  { id: "d_ghost",    en: "Ghost",       pl: "Duszek",        icon: "👻", color: "white" },
+  { id: "d_sheep",    en: "Sheep",       pl: "Owieczka",      icon: "🐑", color: "white" },
+  { id: "d_rabbit",   en: "Rabbit",      pl: "Króliczek",     icon: "🐰", color: "white" },
+  { id: "d_bone",     en: "Bone",        pl: "Kostka",        icon: "🦴", color: "white" },
+  { id: "d_plane",    en: "Airplane",    pl: "Samolot",       icon: "✈️", color: "white" },
+  { id: "d_rocket",   en: "Rocket",      pl: "Rakieta",       icon: "🚀", color: "white" },
+  { id: "d_ball",     en: "Ball",        pl: "Piłka",         icon: "⚽", color: "white" },
+  { id: "d_whale",    en: "Whale",       pl: "Wieloryb",      icon: "🐳", color: "blue" },
+  { id: "d_dolphin",  en: "Dolphin",     pl: "Delfin",        icon: "🐬", color: "blue" },
+  { id: "d_diamond",  en: "Diamond",     pl: "Diament",       icon: "💎", color: "blue" },
+  { id: "d_fish",     en: "Fish",        pl: "Rybka",         icon: "🐟", color: "blue" },
+  { id: "d_wave",     en: "Wave",        pl: "Fala",          icon: "🌊", color: "blue" },
+  { id: "d_robot",    en: "Robot",       pl: "Robot",         icon: "🤖", color: "blue" },
+  { id: "d_penguin",  en: "Penguin",     pl: "Pingwin",       icon: "🐧", color: "dark" },
+  { id: "d_spider",   en: "Spider",      pl: "Pajączek",      icon: "🕷️", color: "dark" },
+  { id: "d_bat",      en: "Bat",         pl: "Nietoperz",     icon: "🦇", color: "dark" },
+  { id: "d_panther",  en: "Black cat",   pl: "Czarny kot",    icon: "🐈‍⬛", color: "dark" },
+  { id: "d_rock",     en: "Stone",       pl: "Kamień",        icon: "🪨", color: "dark" },
+  { id: "d_train",    en: "Train",       pl: "Pociąg",        icon: "🚂", color: "dark" }
+];
 
-  return [
-    // Zwierzęta i Dżungla
-    { id: "lion",        en: "Lion",           pl: "Lew",            icon: "🦁", color: "yellow", lessonKey: "jungle" },
-    { id: "tiger",       en: "Tiger",          pl: "Tygrys",         icon: "🐯", color: "orange", lessonKey: "jungle" },
-    { id: "elephant",    en: "Elephant",       pl: "Słoń",           icon: "🐘", color: "blue",   lessonKey: "jungle" },
-    { id: "monkey",      en: "Monkey",         pl: "Małpka",         icon: "🐒", color: "brown",  lessonKey: "jungle" },
-    { id: "giraffe",     en: "Giraffe",        pl: "Żyrafa",         icon: "🦒", color: "yellow", lessonKey: "jungle" },
-    { id: "zebra",       en: "Zebra",          pl: "Zebra",          icon: "🦓", color: "white",  lessonKey: "jungle" },
-    { id: "frog",        en: "Frog",           pl: "Żabka",          icon: "🐸", color: "green",  lessonKey: "jungle" },
-    { id: "bear",        en: "Bear",           pl: "Niedźwiedź",     icon: "🐻", color: "brown",  lessonKey: "jungle" },
-    { id: "crocodile",   en: "Crocodile",      pl: "Krokodyl",       icon: "🐊", color: "green",  lessonKey: "jungle" },
-    { id: "snake",       en: "Snake",          pl: "Wąż",            icon: "🐍", color: "green",  lessonKey: "jungle" },
-    { id: "parrot",      en: "Parrot",         pl: "Papuga",         icon: "🦜", color: "red",    lessonKey: "jungle" },
-    { id: "hippo",       en: "Hippo",          pl: "Hipopotam",      icon: "🦛", color: "blue",   lessonKey: "jungle" },
-    // Owoce i Warzywa
-    { id: "apple",       en: "Apple",          pl: "Jabłko",         icon: "🍎", color: "red",    lessonKey: "fruits" },
-    { id: "banana",      en: "Banana",         pl: "Banan",          icon: "🍌", color: "yellow", lessonKey: "fruits" },
-    { id: "strawberry",  en: "Strawberry",     pl: "Truskawka",      icon: "🍓", color: "red",    lessonKey: "fruits" },
-    { id: "pear",        en: "Pear",           pl: "Gruszka",        icon: "🍐", color: "green",  lessonKey: "fruits" },
-    { id: "watermelon",  en: "Watermelon",     pl: "Arbuz",          icon: "🍉", color: "red",    lessonKey: "fruits" },
-    { id: "grapes",      en: "Grapes",         pl: "Winogrona",      icon: "🍇", color: "blue",   lessonKey: "fruits", plural: true },
-    { id: "carrot",      en: "Carrot",         pl: "Marchewka",      icon: "🥕", color: "orange", lessonKey: "fruits" },
-    { id: "tomato",      en: "Tomato",         pl: "Pomidor",        icon: "🍅", color: "red",    lessonKey: "fruits" },
-    { id: "cucumber",    en: "Cucumber",       pl: "Ogórek",         icon: "🥒", color: "green",  lessonKey: "fruits" },
-    { id: "broccoli",    en: "Broccoli",       pl: "Brokuł",         icon: "🥦", color: "green",  lessonKey: "fruits" },
-    { id: "potato",      en: "Potato",         pl: "Ziemniak",       icon: "🥔", color: "brown",  lessonKey: "fruits" },
-    { id: "blueberry",   en: "Blueberry",      pl: "Jagoda",         icon: "🫐", color: "blue",   lessonKey: "fruits" },
-    // Sklep i Piekarnia
-    { id: "bread",       en: "Bread",          pl: "Chleb",          icon: "🍞", color: "brown",  lessonKey: "shop" },
-    { id: "croissant",   en: "Crescent rolls", pl: "Rogaliki",       icon: "🥐", color: "orange", lessonKey: "shop", plural: true },
-    { id: "cake",        en: "Cake",           pl: "Tort",           icon: "🍰", color: "white",  lessonKey: "shop" },
-    { id: "cookie",      en: "Cookie",         pl: "Ciasteczko",     icon: "🍪", color: "brown",  lessonKey: "shop" },
-    { id: "milk",        en: "Milk",           pl: "Mleko",          icon: "🥛", color: "white",  lessonKey: "shop" },
-    { id: "cheese",      en: "Cheese",         pl: "Ser",            icon: "🧀", color: "yellow", lessonKey: "shop" },
-    { id: "donut",       en: "Donut",          pl: "Pączek",         icon: "🍩", color: "brown",  lessonKey: "shop" },
-    { id: "juice",       en: "Juice",          pl: "Sok",            icon: "🧃", color: "orange", lessonKey: "shop" },
-    // Kuchnia Pankejków
-    { id: "egg",         en: "Egg",            pl: "Jajko",          icon: "🥚", color: "white",  lessonKey: "pancakes" },
-    { id: "honey",       en: "Honey",          pl: "Miód",           icon: "🍯", color: "yellow", lessonKey: "pancakes" },
-    { id: "pancakes",    en: "Pancakes",       pl: "Pankejki",       icon: "🥞", color: "brown",  lessonKey: "pancakes", plural: true },
-    { id: "flour",       en: "Flour",          pl: "Mąka",           icon: safeSvg("getCustomPancakeSvg", "flour", "🌾"), color: "white",  lessonKey: "pancakes", noMirror: true },
-    { id: "oil",         en: "Oil",            pl: "Olej",           icon: safeSvg("getCustomPancakeSvg", "oil", "🫗"),   color: "yellow", lessonKey: "pancakes", noMirror: true },
-    // Bałwanek i Zima
-    { id: "snowman",     en: "Snowman",        pl: "Bałwanek",       icon: "⛄", color: "white",  lessonKey: "snowman" },
-    { id: "snowflake",   en: "Snowflake",      pl: "Płatek śniegu",  icon: "❄️", color: "blue",   lessonKey: "snowman" },
-    { id: "hat",         en: "Hat",            pl: "Czapka",         icon: safeSvg("getCustomSnowmanItemSvg", "hat", "🎩"),     color: "dark",  lessonKey: "snowman" },
-    { id: "scarf",       en: "Scarf",          pl: "Szalik",         icon: safeSvg("getCustomSnowmanItemSvg", "scarf", "🧣"),   color: "green", lessonKey: "snowman" },
-    { id: "mittens",     en: "Mittens",        pl: "Rękawiczki",     icon: safeSvg("getCustomSnowmanItemSvg", "mittens", "🧤"), color: "red",   lessonKey: "snowman", plural: true },
-    // Święta i Choinka
-    { id: "xmas_tree",   en: "Christmas tree", pl: "Choinka",        icon: "🎄", color: "green",  lessonKey: "christmas" },
-    { id: "present",     en: "Present",        pl: "Prezent",        icon: "🎁", color: "red",    lessonKey: "christmas" },
-    { id: "star",        en: "Star",           pl: "Gwiazda",        icon: "⭐", color: "yellow", lessonKey: "christmas" },
-    { id: "santa",       en: "Santa",          pl: "Mikołaj",        icon: "🎅", color: "red",    lessonKey: "christmas" },
-    { id: "reindeer",    en: "Reindeer",       pl: "Renifer",        icon: "🦌", color: "brown",  lessonKey: "christmas" },
-    { id: "bell",        en: "Bell",           pl: "Dzwonek",        icon: "🔔", color: "yellow", lessonKey: "christmas" },
-    { id: "bauble",      en: "Bauble",         pl: "Bombka",         icon: safeSvg("getCustomChristmasSvg", "bauble", "🔴"),      color: "red",   lessonKey: "christmas" },
-    { id: "candy_cane",  en: "Candy cane",     pl: "Laska cukrowa",  icon: safeSvg("getCustomChristmasSvg", "candy_cane", "🍬"),  color: "red",   lessonKey: "christmas" },
-    { id: "stocking",    en: "Stocking",       pl: "Skarpeta",       icon: safeSvg("getCustomChristmasSvg", "stocking", "🧦"),    color: "red",   lessonKey: "christmas" },
-    { id: "gingerbread", en: "Gingerbread",    pl: "Piernik",        icon: safeSvg("getCustomChristmasSvg", "gingerbread", "🍪"), color: "brown", lessonKey: "christmas" },
-    // Grinch i Emocje
-    { id: "grinch",      en: "Grinch",         pl: "Grinch",         icon: safeSvg("getCustomGrinchSvg", "grinch", "💚"), color: "green", lessonKey: "grinch" },
-    { id: "cave",        en: "Cave",           pl: "Jaskinia",       icon: safeSvg("getCustomGrinchSvg", "cave", "🏔️"),  color: "dark",  lessonKey: "grinch" },
-    { id: "heart",       en: "Heart",          pl: "Serce",          icon: "❤️", color: "red",    lessonKey: "grinch" },
-    // Pojazdy, Zabawki, Pogoda
-    { id: "car",         en: "Car",            pl: "Samochód",       icon: "🚗", color: "red",    lessonKey: "vehicles" },
-    { id: "bus",         en: "Bus",            pl: "Autobus",        icon: "🚌", color: "yellow", lessonKey: "vehicles" },
-    { id: "train",       en: "Train",          pl: "Pociąg",         icon: "🚂", color: "dark",   lessonKey: "vehicles" },
-    { id: "airplane",    en: "Airplane",       pl: "Samolot",        icon: "✈️", color: "white",  lessonKey: "vehicles" },
-    { id: "fire_truck",  en: "Fire truck",     pl: "Wóz strażacki",  icon: "🚒", color: "red",    lessonKey: "vehicles" },
-    { id: "rocket",      en: "Rocket",         pl: "Rakieta",        icon: "🚀", color: "white",  lessonKey: "vehicles" },
-    { id: "ball",        en: "Ball",           pl: "Piłka",          icon: "⚽", color: "white",  lessonKey: "toys" },
-    { id: "robot",       en: "Robot",          pl: "Robot",          icon: "🤖", color: "blue",   lessonKey: "toys" },
-    { id: "sun",         en: "Sun",            pl: "Słońce",         icon: "☀️", color: "yellow", lessonKey: "weather" },
-    { id: "rainbow",     en: "Rainbow",        pl: "Tęcza",          icon: "🌈", color: "orange", lessonKey: "weather" }
-  ];
+function normalizeWallyWord(str) {
+  return String(str || "").toLowerCase().trim().replace(/\s+/g, " ");
 }
 
-// Dodatkowe zmyłki kolorystyczne (nie są celem pytania, ale mocno utrudniają szukanie)
-const WHERE_IS_COLOR_DECOYS = [
-  { id: "d_pine",     en: "Tree",       pl: "Drzewo",     icon: "🌲", color: "green" },
-  { id: "d_cactus",   en: "Cactus",     pl: "Kaktus",     icon: "🌵", color: "green" },
-  { id: "d_clover",   en: "Clover",     pl: "Koniczynka", icon: "🍀", color: "green" },
-  { id: "d_turtle",   en: "Turtle",     pl: "Żółwik",     icon: "🐢", color: "green" },
-  { id: "d_lizard",   en: "Lizard",     pl: "Jaszczurka", icon: "🦎", color: "green" },
-  { id: "d_pepper",   en: "Pepper",     pl: "Papryka",    icon: "🫑", color: "green" },
-  { id: "d_gapple",   en: "Green apple",pl: "Zielone jabłko", icon: "🍏", color: "green" },
-  { id: "d_dino",     en: "Dinosaur",   pl: "Dinozaur",   icon: "🦖", color: "green" },
-  { id: "d_cherry",   en: "Cherry",     pl: "Wiśnia",     icon: "🍒", color: "red" },
-  { id: "d_chili",    en: "Chili",      pl: "Papryczka",  icon: "🌶️", color: "red" },
-  { id: "d_shroom",   en: "Mushroom",   pl: "Grzybek",    icon: "🍄", color: "red" },
-  { id: "d_rose",     en: "Rose",       pl: "Róża",       icon: "🌹", color: "red" },
-  { id: "d_ladybug",  en: "Ladybug",    pl: "Biedronka",  icon: "🐞", color: "red" },
-  { id: "d_balloon",  en: "Balloon",    pl: "Balon",      icon: "🎈", color: "red" },
-  { id: "d_crab",     en: "Crab",       pl: "Krab",       icon: "🦀", color: "red" },
-  { id: "d_lemon",    en: "Lemon",      pl: "Cytryna",    icon: "🍋", color: "yellow" },
-  { id: "d_corn",     en: "Corn",       pl: "Kukurydza",  icon: "🌽", color: "yellow" },
-  { id: "d_flower",   en: "Sunflower",  pl: "Słonecznik", icon: "🌻", color: "yellow" },
-  { id: "d_chick",    en: "Chick",      pl: "Kurczaczek", icon: "🐥", color: "yellow" },
-  { id: "d_bee",      en: "Bee",        pl: "Pszczółka",  icon: "🐝", color: "yellow" },
-  { id: "d_crown",    en: "Crown",      pl: "Korona",     icon: "👑", color: "yellow" },
-  { id: "d_taxi",     en: "Taxi",       pl: "Taksówka",   icon: "🚕", color: "yellow" },
-  { id: "d_orange",   en: "Orange",     pl: "Pomarańcza", icon: "🍊", color: "orange" },
-  { id: "d_pumpkin",  en: "Pumpkin",    pl: "Dynia",      icon: "🎃", color: "orange" },
-  { id: "d_fox",      en: "Fox",        pl: "Lisek",      icon: "🦊", color: "orange" },
-  { id: "d_bball",    en: "Basketball", pl: "Koszykówka", icon: "🏀", color: "orange" },
-  { id: "d_peach",    en: "Peach",      pl: "Brzoskwinia",icon: "🍑", color: "orange" },
-  { id: "d_acorn",    en: "Chestnut",   pl: "Kasztan",    icon: "🌰", color: "brown" },
-  { id: "d_choco",    en: "Chocolate",  pl: "Czekolada",  icon: "🍫", color: "brown" },
-  { id: "d_pretzel",  en: "Pretzel",    pl: "Precel",     icon: "🥨", color: "brown" },
-  { id: "d_teddy",    en: "Teddy bear", pl: "Pluszak",    icon: "🧸", color: "brown" },
-  { id: "d_hedgehog", en: "Hedgehog",   pl: "Jeżyk",      icon: "🦔", color: "brown" },
-  { id: "d_cloud",    en: "Cloud",      pl: "Chmurka",    icon: "☁️", color: "white" },
-  { id: "d_ghost",    en: "Ghost",      pl: "Duszek",     icon: "👻", color: "white" },
-  { id: "d_sheep",    en: "Sheep",      pl: "Owieczka",   icon: "🐑", color: "white" },
-  { id: "d_rabbit",   en: "Rabbit",     pl: "Króliczek",  icon: "🐰", color: "white" },
-  { id: "d_bone",     en: "Bone",       pl: "Kostka",     icon: "🦴", color: "white" },
-  { id: "d_whale",    en: "Whale",      pl: "Wieloryb",   icon: "🐳", color: "blue" },
-  { id: "d_dolphin",  en: "Dolphin",    pl: "Delfin",     icon: "🐬", color: "blue" },
-  { id: "d_diamond",  en: "Diamond",    pl: "Diament",    icon: "💎", color: "blue" },
-  { id: "d_fish",     en: "Fish",       pl: "Rybka",      icon: "🐟", color: "blue" },
-  { id: "d_wave",     en: "Wave",       pl: "Fala",       icon: "🌊", color: "blue" },
-  { id: "d_penguin",  en: "Penguin",    pl: "Pingwin",    icon: "🐧", color: "dark" },
-  { id: "d_spider",   en: "Spider",     pl: "Pajączek",   icon: "🕷️", color: "dark" },
-  { id: "d_bat",      en: "Bat",        pl: "Nietoperz",  icon: "🦇", color: "dark" },
-  { id: "d_panther",  en: "Black cat",  pl: "Czarny kot", icon: "🐈‍⬛", color: "dark" },
-  { id: "d_rock",     en: "Stone",      pl: "Kamień",     icon: "🪨", color: "dark" }
-];
+function normalizeWallyIcon(icon) {
+  return String(icon || "").replace(/\s+/g, "").trim();
+}
+
+function isUsableWallyIcon(icon) {
+  const s = String(icon || "").trim();
+  if (!s) return false;
+  if (/<svg[\s>]/i.test(s)) return true;
+  if (s.includes("<")) return false;
+  return /[^\x00-\x7F]/.test(s);
+}
+
+function cleanWallyLessonTitle(title) {
+  return String(title || "")
+    .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildHintForLesson(lesson) {
+  if (lesson && lesson.id && WHERE_IS_LESSON_HINTS_PL[lesson.id]) {
+    return WHERE_IS_LESSON_HINTS_PL[lesson.id];
+  }
+  const cleanTitle = cleanWallyLessonTitle(lesson && lesson.title);
+  if (cleanTitle) {
+    return `Podpowiadam! To słówko było w lekcji: ${cleanTitle}!`;
+  }
+  return "Podpowiadam! To słówko znasz już z naszych lekcji angielskiego!";
+}
+
+// DYNAMICZNA PULA CELÓW: WYŁĄCZNIE Z AKTYWNYCH LEKCJI CHŁOPAKÓW
+function getWhereIsLessonTargets() {
+  const sourceLessons = (typeof state !== "undefined" && state && Array.isArray(state.lessons) && state.lessons.length > 0)
+    ? state.lessons
+    : (typeof FULL_LESSONS_DATABASE !== "undefined" && Array.isArray(FULL_LESSONS_DATABASE) ? FULL_LESSONS_DATABASE : []);
+
+  const targets = [];
+  const seenWords = new Set();
+
+  sourceLessons.forEach(lesson => {
+    if (!lesson || lesson.testOnly) return;
+    if (!Array.isArray(lesson.items) || lesson.items.length === 0) return;
+
+    const lid = String(lesson.id || "").toLowerCase();
+    const ltype = String(lesson.type || "").toLowerCase();
+    // Pomijamy lekcje bez konkretnych przedmiotów (liczby, kolory, alfabet)
+    if (["colors", "kolory", "numbers", "liczby", "alphabet", "alfabet"].includes(lid)) return;
+    if (["colors", "numbers", "memory_game", "sentence_builder", "where_is_game"].includes(ltype)) return;
+
+    const hintPl = buildHintForLesson(lesson);
+
+    lesson.items.forEach(it => {
+      if (!it || !it.en || !it.pl || !isUsableWallyIcon(it.icon)) return;
+      const key = normalizeWallyWord(it.en);
+      if (!key || seenWords.has(key)) return;
+      seenWords.add(key);
+
+      const meta = WHERE_IS_WORD_META[key] || {};
+      const safeId = "ls_" + key.replace(/[^a-z0-9]+/g, "_");
+
+      targets.push({
+        id: safeId,
+        en: String(it.en).trim(),
+        pl: String(it.pl).trim(),
+        icon: it.icon,
+        color: meta.color || "mixed",
+        plural: Boolean(meta.plural),
+        noMirror: Boolean(meta.noMirror),
+        lessonId: lesson.id,
+        hintPl
+      });
+    });
+  });
+
+  return targets;
+}
+
+// Zgodność z js/18-session-resume.js (zwraca wszystkie aktywne cele lekcyjne)
+function getWhereIsObjectsCatalog() {
+  const lessonTargets = getWhereIsLessonTargets();
+  if (lessonTargets.length > 0) return lessonTargets;
+  return WHERE_IS_COLOR_DECOYS.slice();
+}
 
 (function registerWhereIsLessonIntoDatabases() {
   const insertInto = (arr) => {
@@ -307,12 +399,12 @@ const WHERE_IS_COLOR_DECOYS = [
   if (typeof state !== "undefined" && state && Array.isArray(state.lessons)) insertInto(state.lessons);
 })();
 
-const _origStartLessonV1627 = typeof startLesson === "function" ? startLesson : null;
+const _origStartLessonV1633 = typeof startLesson === "function" ? startLesson : null;
 startLesson = function(lessonId, subMode = null) {
   if (lessonId === "where_is_wally" && state.profile !== "duel") {
     return startWhereIsGame();
   }
-  return _origStartLessonV1627 ? _origStartLessonV1627(lessonId, subMode) : undefined;
+  return _origStartLessonV1633 ? _origStartLessonV1633(lessonId, subMode) : undefined;
 };
 
 // ------------------------------------------------------------------------
@@ -333,9 +425,9 @@ function startWhereIsGame() {
   state.isRobotBossMode = false;
   if (typeof updateHeaderUI === "function") updateHeaderUI();
 
-  const catalog = getWhereIsObjectsCatalog();
-  const totalRounds = 6;
-  const targets = shuffleArray(catalog).slice(0, totalRounds);
+  const lessonTargets = getWhereIsObjectsCatalog();
+  const totalRounds = Math.min(6, lessonTargets.length);
+  const targets = shuffleArray(lessonTargets).slice(0, totalRounds);
   const scenes = shuffleArray(WHERE_IS_SCENES);
 
   state.whereIsGame = {
@@ -363,27 +455,44 @@ function buildWhereIsBoardForCurrentRound() {
 
   const target = wg.targets[wg.roundIdx];
   const scene = wg.scenes[wg.roundIdx % wg.scenes.length];
-  const allCandidates = [...getWhereIsObjectsCatalog(), ...WHERE_IS_COLOR_DECOYS].filter(
-    it => it.id !== target.id && it.icon !== target.icon && it.en.toLowerCase() !== target.en.toLowerCase()
-  );
+  const targetWord = normalizeWallyWord(target.en);
+  const targetIconNorm = normalizeWallyIcon(target.icon);
 
-  const sameColorPool = shuffleArray(allCandidates.filter(it => it.color === target.color));
-  const otherColorPool = shuffleArray(allCandidates.filter(it => it.color !== target.color));
+  // Na planszy jako rozpraszacze mogą pojawić się WSZYSTKIE obrazki (z lekcji + zmyłki)
+  const rawDistractors = [...getWhereIsObjectsCatalog(), ...WHERE_IS_COLOR_DECOYS];
+  const allCandidates = [];
+  const seenDistractorIcons = new Set([targetIconNorm]);
+
+  rawDistractors.forEach(it => {
+    if (!it || it.id === target.id) return;
+    if (normalizeWallyWord(it.en) === targetWord) return;
+    const iNorm = normalizeWallyIcon(it.icon);
+    if (!iNorm || seenDistractorIcons.has(iNorm)) return;
+    seenDistractorIcons.add(iNorm);
+    allCandidates.push(it);
+  });
+
+  const sameColorPool = target.color && target.color !== "mixed"
+    ? shuffleArray(allCandidates.filter(it => it.color === target.color))
+    : [];
+  const otherColorPool = shuffleArray(allCandidates.filter(it => !target.color || it.color !== target.color));
 
   const cols = 12;
   const rows = 7;
   const totalCells = cols * rows; // 84 klikalne obiekty
   const targetCellIdx = Math.floor(Math.random() * totalCells);
 
-  // ~52% planszy to zmyłki w tym samym kolorze co szukany przedmiot!
-  const sameColorCount = Math.min(totalCells - 1, Math.round((totalCells - 1) * 0.52));
+  // ~52% planszy to zmyłki w tym samym kolorze co szukany przedmiot
+  const sameColorCount = sameColorPool.length > 0
+    ? Math.min(totalCells - 1, Math.round((totalCells - 1) * 0.52))
+    : 0;
   const chosenDistractors = [];
   for (let i = 0; i < sameColorCount; i++) {
-    const pool = sameColorPool.length > 0 ? sameColorPool : otherColorPool;
-    chosenDistractors.push(pool[i % pool.length]);
+    chosenDistractors.push(sameColorPool[i % sameColorPool.length]);
   }
+  const fallbackPool = otherColorPool.length > 0 ? otherColorPool : allCandidates;
   for (let i = sameColorCount; i < totalCells - 1; i++) {
-    chosenDistractors.push(otherColorPool[i % otherColorPool.length]);
+    chosenDistractors.push(fallbackPool[i % fallbackPool.length]);
   }
   const mixedDistractors = shuffleArray(chosenDistractors);
 
@@ -401,9 +510,8 @@ function buildWhereIsBoardForCurrentRound() {
     const jitterY = (Math.random() - 0.5) * (cellH * 0.48);
     const leftPct = Math.max(3.5, Math.min(96.5, (col + 0.5) * cellW + jitterX));
     const topPct = Math.max(5.5, Math.min(94.5, (row + 0.5) * cellH + jitterY));
-    const rotDeg = Math.round((Math.random() - 0.5) * 90); // -45..+45 deg
+    const rotDeg = Math.round((Math.random() - 0.5) * 90);
     const mirror = (!src.noMirror && Math.random() < 0.48) ? -1 : 1;
-    // Cel ma średni rozmiar (29-33px), rozpraszacze szerszy zakres (24-41px)
     const fontPx = isTarget
       ? (29 + Math.floor(Math.random() * 5))
       : (24 + Math.floor(Math.random() * 18));
@@ -424,9 +532,12 @@ function buildWhereIsBoardForCurrentRound() {
     });
   }
 
-  // ~42 nieklikalne drobiazgi dekoracyjne pod spodem (szum wizualny)
+  // 42 drobiazgi tła — bez ikony szukanego obiektu (żeby nie mylić klikalności)
   const noise = [];
-  const nIcons = scene.noiseIcons || ["✨", "⚪", "🔸"];
+  const safeNoiseIcons = (scene.noiseIcons || ["✨", "⚪", "🔸"]).filter(
+    ic => normalizeWallyIcon(ic) !== targetIconNorm
+  );
+  const nIcons = safeNoiseIcons.length > 0 ? safeNoiseIcons : ["✨", "🔸"];
   for (let n = 0; n < 42; n++) {
     noise.push({
       icon: nIcons[n % nIcons.length],
@@ -461,7 +572,7 @@ function speakWhereIsPrompt(withIntro = false) {
   if (withIntro) {
     segs.push({
       lang: "pl",
-      text: "Uwaga detektywie! Przed Tobą trudna szukajka! W gęstym tłumie ukrył się jeden przedmiot. Posłuchaj uważnie po angielsku, czego szukamy! Jeśli zapomnisz, co to za słówko, kliknij przycisk Z jakiej to lekcji, a podpowiem!"
+      text: "Uwaga detektywie! Przed Tobą trudna szukajka! W gęstym tłumie ukrył się jeden przedmiot z naszych lekcji. Posłuchaj uważnie po angielsku, czego szukamy! Jeśli zapomnisz, co to za słówko, kliknij przycisk Z jakiej to lekcji, a podpowiem!"
     });
   }
   segs.push({ lang: "en", text: promptEn });
@@ -472,7 +583,7 @@ function speakWhereIsLessonHint() {
   const wg = state.whereIsGame;
   if (!wg || wg.found || wg.roundIdx >= wg.targets.length) return;
   const target = wg.targets[wg.roundIdx];
-  const hintPl = WHERE_IS_LESSON_HINTS_PL[target.lessonKey] || "Podpowiadam! To słówko znasz już z naszych lekcji angielskiego!";
+  const hintPl = target.hintPl || "Podpowiadam! To słówko znasz już z naszych lekcji angielskiego!";
   wg.hintUsedInRound = true;
 
   const hintBtn = document.getElementById("wallyHintBtn");

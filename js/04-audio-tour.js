@@ -1,35 +1,29 @@
 /* ============================================================================
-   PLIK: js/04-audio-tour.js
-   DŹWIĘKI (SMOK + ROBOT), LEKTOR + BLOKADA MIKROFONU, "CO NOWEGO?" I AWATAR SVG
+   PLIK: js/04-audio-tour.js (v16.35)
+   DŹWIĘKI (SMOK + ROBOT), STABILNY LEKTOR SÓWKI (BEZ UCINANIA MOWY),
+   CENTRALNE "CO NOWEGO?" PODPIĘTE POD CURRENT_GAME_VERSION I AWATAR SVG
    ============================================================================ */
 
 function stopAllActiveMicrophonesSafely() {
-  try {
-    if (typeof stopActiveSpeechRecSafely === "function") stopActiveSpeechRecSafely();
-  } catch (e) {}
-  try {
-    if (typeof stopSnowmanSpeechRec === "function") stopSnowmanSpeechRec();
-  } catch (e) {}
-  try {
-    if (typeof stopXmasSpeechRec === "function") stopXmasSpeechRec();
-  } catch (e) {}
-  try {
-    if (typeof stopGrinchSpeechRec === "function") stopGrinchSpeechRec();
-  } catch (e) {}
-  try {
-    if (window._activeSpeechRec) {
-      try { window._activeSpeechRec.onresult = null; window._activeSpeechRec.onend = null; window._activeSpeechRec.onerror = null; } catch (err) {}
-      try { window._activeSpeechRec.abort(); } catch (err) {}
-      window._activeSpeechRec = null;
-    }
-  } catch (e) {}
-  try {
-    if (window._pancakeSpeechRec) {
-      try { window._pancakeSpeechRec.onresult = null; window._pancakeSpeechRec.onend = null; window._pancakeSpeechRec.onerror = null; } catch (err) {}
-      try { window._pancakeSpeechRec.abort(); } catch (err) {}
-      window._pancakeSpeechRec = null;
-    }
-  } catch (e) {}
+  [
+    "stopActiveSpeechRecSafely",
+    "stopSnowmanSpeechRec",
+    "stopXmasSpeechRec",
+    "stopGrinchSpeechRec",
+    "stopSentenceSpeechRec",
+    "stopPartySpeechRec"
+  ].forEach(fnName => {
+    try { if (typeof window[fnName] === "function") window[fnName](); } catch (e) {}
+  });
+  ["_activeSpeechRec", "_pancakeSpeechRec", "_sbSpeechRec", "_partySpeechRec"].forEach(k => {
+    try {
+      if (window[k]) {
+        try { window[k].onresult = null; window[k].onend = null; window[k].onerror = null; } catch (err) {}
+        try { window[k].abort(); } catch (err) {}
+        window[k] = null;
+      }
+    } catch (e) {}
+  });
 }
 
 function playEffect(type) {
@@ -54,30 +48,22 @@ function playEffect(type) {
 
     if (type === "robot_alarm") {
       [0, 0.34, 0.68].forEach((offset, idx) => {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
         osc.type = "square";
         osc.frequency.setValueAtTime(idx % 2 === 0 ? 220 : 330, now + offset);
         osc.frequency.exponentialRampToValueAtTime(idx % 2 === 0 ? 520 : 190, now + offset + 0.28);
         g.gain.setValueAtTime(0.02, now + offset);
         g.gain.linearRampToValueAtTime(0.45, now + offset + 0.05);
         g.gain.exponentialRampToValueAtTime(0.001, now + offset + 0.3);
-        osc.connect(g);
-        g.connect(compressor);
-        osc.start(now + offset);
-        osc.stop(now + offset + 0.31);
+        osc.connect(g); g.connect(compressor);
+        osc.start(now + offset); osc.stop(now + offset + 0.31);
       });
-      const sub = audioCtx.createOscillator();
-      const subG = audioCtx.createGain();
+      const sub = audioCtx.createOscillator(), subG = audioCtx.createGain();
       sub.type = "sawtooth";
-      sub.frequency.setValueAtTime(92, now);
-      sub.frequency.linearRampToValueAtTime(58, now + 1.05);
-      subG.gain.setValueAtTime(0.42, now);
-      subG.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
-      sub.connect(subG);
-      subG.connect(compressor);
-      sub.start(now);
-      sub.stop(now + 1.1);
+      sub.frequency.setValueAtTime(92, now); sub.frequency.linearRampToValueAtTime(58, now + 1.05);
+      subG.gain.setValueAtTime(0.42, now); subG.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
+      sub.connect(subG); subG.connect(compressor);
+      sub.start(now); sub.stop(now + 1.1);
       return;
     }
 
@@ -87,129 +73,68 @@ function playEffect(type) {
       const data = noiseBuffer.getChannelData(0);
       for (let i = 0; i < bufferSize; i++) data[i] = (Math.random() * 2 - 1) * (i % 14 < 7 ? 1 : 0.2);
 
-      const noise = audioCtx.createBufferSource();
-      noise.buffer = noiseBuffer;
-      const bp = audioCtx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime(1900, now);
-      bp.frequency.exponentialRampToValueAtTime(420, now + 0.4);
-      bp.Q.value = 2.4;
-      const nGain = audioCtx.createGain();
-      nGain.gain.setValueAtTime(0.75, now);
-      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.41);
-      noise.connect(bp);
-      bp.connect(nGain);
-      nGain.connect(compressor);
-      noise.start(now);
-      noise.stop(now + 0.42);
+      const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuffer;
+      const bp = audioCtx.createBiquadFilter(); bp.type = "bandpass";
+      bp.frequency.setValueAtTime(1900, now); bp.frequency.exponentialRampToValueAtTime(420, now + 0.4); bp.Q.value = 2.4;
+      const nGain = audioCtx.createGain(); nGain.gain.setValueAtTime(0.75, now); nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.41);
+      noise.connect(bp); bp.connect(nGain); nGain.connect(compressor);
+      noise.start(now); noise.stop(now + 0.42);
 
       [523.25, 659.25, 880, 1174.66].forEach((freq, i) => {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
         osc.type = i === 0 ? "sawtooth" : "triangle";
         osc.frequency.setValueAtTime(freq, now + 0.12 + i * 0.04);
         g.gain.setValueAtTime(0.35, now + 0.12 + i * 0.04);
         g.gain.exponentialRampToValueAtTime(0.001, now + 0.72);
-        osc.connect(g);
-        g.connect(compressor);
-        osc.start(now + 0.12 + i * 0.04);
-        osc.stop(now + 0.75);
+        osc.connect(g); g.connect(compressor);
+        osc.start(now + 0.12 + i * 0.04); osc.stop(now + 0.75);
       });
       return;
     }
 
     if (type === "robot_laser") {
-      const laser = audioCtx.createOscillator();
-      const lGain = audioCtx.createGain();
-      laser.type = "sawtooth";
-      laser.frequency.setValueAtTime(1650, now);
-      laser.frequency.exponentialRampToValueAtTime(140, now + 0.75);
-      lGain.gain.setValueAtTime(0.7, now);
-      lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
-      laser.connect(lGain);
-      lGain.connect(compressor);
-      laser.start(now);
-      laser.stop(now + 0.8);
+      const laser = audioCtx.createOscillator(), lGain = audioCtx.createGain();
+      laser.type = "sawtooth"; laser.frequency.setValueAtTime(1650, now); laser.frequency.exponentialRampToValueAtTime(140, now + 0.75);
+      lGain.gain.setValueAtTime(0.7, now); lGain.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+      laser.connect(lGain); lGain.connect(compressor); laser.start(now); laser.stop(now + 0.8);
 
-      const laser2 = audioCtx.createOscillator();
-      const l2Gain = audioCtx.createGain();
-      laser2.type = "square";
-      laser2.frequency.setValueAtTime(840, now + 0.18);
-      laser2.frequency.exponentialRampToValueAtTime(85, now + 1.05);
-      l2Gain.gain.setValueAtTime(0.55, now + 0.18);
-      l2Gain.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
-      laser2.connect(l2Gain);
-      l2Gain.connect(compressor);
-      laser2.start(now + 0.18);
-      laser2.stop(now + 1.1);
+      const laser2 = audioCtx.createOscillator(), l2Gain = audioCtx.createGain();
+      laser2.type = "square"; laser2.frequency.setValueAtTime(840, now + 0.18); laser2.frequency.exponentialRampToValueAtTime(85, now + 1.05);
+      l2Gain.gain.setValueAtTime(0.55, now + 0.18); l2Gain.gain.exponentialRampToValueAtTime(0.001, now + 1.08);
+      laser2.connect(l2Gain); l2Gain.connect(compressor); laser2.start(now + 0.18); laser2.stop(now + 1.1);
       return;
     }
 
     if (type === "dragon_roar") {
       const filter = audioCtx.createBiquadFilter();
-      filter.type = "lowpass";
-      filter.frequency.setValueAtTime(620, now);
-      filter.frequency.exponentialRampToValueAtTime(240, now + 1.15);
+      filter.type = "lowpass"; filter.frequency.setValueAtTime(620, now); filter.frequency.exponentialRampToValueAtTime(240, now + 1.15);
       filter.connect(compressor);
-
-      const osc1 = audioCtx.createOscillator();
-      const osc2 = audioCtx.createOscillator();
-      const osc3 = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc1.type = "sawtooth";
-      osc2.type = "triangle";
-      osc3.type = "sawtooth";
-
-      osc1.frequency.setValueAtTime(150, now);
-      osc1.frequency.linearRampToValueAtTime(195, now + 0.28);
-      osc1.frequency.exponentialRampToValueAtTime(68, now + 1.15);
-
-      osc2.frequency.setValueAtTime(75, now);
-      osc2.frequency.exponentialRampToValueAtTime(40, now + 1.15);
-
-      osc3.frequency.setValueAtTime(112, now);
-      osc3.frequency.exponentialRampToValueAtTime(52, now + 1.15);
-
-      gain.gain.setValueAtTime(0.02, now);
-      gain.gain.linearRampToValueAtTime(0.72, now + 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
-
-      osc1.connect(gain);
-      osc2.connect(gain);
-      osc3.connect(gain);
-      gain.connect(filter);
-
+      const osc1 = audioCtx.createOscillator(), osc2 = audioCtx.createOscillator(), osc3 = audioCtx.createOscillator(), gain = audioCtx.createGain();
+      osc1.type = "sawtooth"; osc2.type = "triangle"; osc3.type = "sawtooth";
+      osc1.frequency.setValueAtTime(150, now); osc1.frequency.linearRampToValueAtTime(195, now + 0.28); osc1.frequency.exponentialRampToValueAtTime(68, now + 1.15);
+      osc2.frequency.setValueAtTime(75, now); osc2.frequency.exponentialRampToValueAtTime(40, now + 1.15);
+      osc3.frequency.setValueAtTime(112, now); osc3.frequency.exponentialRampToValueAtTime(52, now + 1.15);
+      gain.gain.setValueAtTime(0.02, now); gain.gain.linearRampToValueAtTime(0.72, now + 0.14); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
+      osc1.connect(gain); osc2.connect(gain); osc3.connect(gain); gain.connect(filter);
       osc1.start(now); osc2.start(now); osc3.start(now);
       osc1.stop(now + 1.2); osc2.stop(now + 1.2); osc3.stop(now + 1.2);
       return;
     }
 
     if (type === "sword_hit") {
-      const swoosh = audioCtx.createOscillator();
-      const swooshGain = audioCtx.createGain();
+      const swoosh = audioCtx.createOscillator(), swooshGain = audioCtx.createGain();
       swoosh.type = "triangle";
-      swoosh.frequency.setValueAtTime(540, now);
-      swoosh.frequency.exponentialRampToValueAtTime(1600, now + 0.14);
-      swoosh.frequency.exponentialRampToValueAtTime(180, now + 0.34);
-      swooshGain.gain.setValueAtTime(0.65, now);
-      swooshGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
-      swoosh.connect(swooshGain);
-      swooshGain.connect(compressor);
-      swoosh.start(now);
-      swoosh.stop(now + 0.36);
+      swoosh.frequency.setValueAtTime(540, now); swoosh.frequency.exponentialRampToValueAtTime(1600, now + 0.14); swoosh.frequency.exponentialRampToValueAtTime(180, now + 0.34);
+      swooshGain.gain.setValueAtTime(0.65, now); swooshGain.gain.exponentialRampToValueAtTime(0.001, now + 0.35);
+      swoosh.connect(swooshGain); swooshGain.connect(compressor); swoosh.start(now); swoosh.stop(now + 0.36);
 
       [95, 523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
         osc.type = idx === 0 ? "sawtooth" : "triangle";
         osc.frequency.setValueAtTime(freq, now + 0.15);
         if (idx === 0) osc.frequency.exponentialRampToValueAtTime(38, now + 0.7);
-        g.gain.setValueAtTime(idx === 0 ? 0.75 : 0.36, now + 0.15);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
-        osc.connect(g);
-        g.connect(compressor);
-        osc.start(now + 0.15);
-        osc.stop(now + 0.8);
+        g.gain.setValueAtTime(idx === 0 ? 0.75 : 0.36, now + 0.15); g.gain.exponentialRampToValueAtTime(0.001, now + 0.78);
+        osc.connect(g); g.connect(compressor); osc.start(now + 0.15); osc.stop(now + 0.8);
       });
       return;
     }
@@ -219,38 +144,16 @@ function playEffect(type) {
       const noiseBuffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
       const data = noiseBuffer.getChannelData(0);
       for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource(); noise.buffer = noiseBuffer;
+      const filter = audioCtx.createBiquadFilter(); filter.type = "bandpass";
+      filter.frequency.setValueAtTime(920, now); filter.frequency.exponentialRampToValueAtTime(220, now + 1.2); filter.Q.value = 1.2;
+      const gain = audioCtx.createGain(); gain.gain.setValueAtTime(0.03, now); gain.gain.linearRampToValueAtTime(0.85, now + 0.15); gain.gain.exponentialRampToValueAtTime(0.001, now + 1.22);
+      noise.connect(filter); filter.connect(gain); gain.connect(compressor); noise.start(now); noise.stop(now + 1.24);
 
-      const noise = audioCtx.createBufferSource();
-      noise.buffer = noiseBuffer;
-
-      const filter = audioCtx.createBiquadFilter();
-      filter.type = "bandpass";
-      filter.frequency.setValueAtTime(920, now);
-      filter.frequency.exponentialRampToValueAtTime(220, now + 1.2);
-      filter.Q.value = 1.2;
-
-      const gain = audioCtx.createGain();
-      gain.gain.setValueAtTime(0.03, now);
-      gain.gain.linearRampToValueAtTime(0.85, now + 0.15);
-      gain.gain.exponentialRampToValueAtTime(0.001, now + 1.22);
-
-      noise.connect(filter);
-      filter.connect(gain);
-      gain.connect(compressor);
-      noise.start(now);
-      noise.stop(now + 1.24);
-
-      const rumble = audioCtx.createOscillator();
-      const rGain = audioCtx.createGain();
-      rumble.type = "sawtooth";
-      rumble.frequency.setValueAtTime(95, now);
-      rumble.frequency.exponentialRampToValueAtTime(40, now + 1.15);
-      rGain.gain.setValueAtTime(0.62, now);
-      rGain.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
-      rumble.connect(rGain);
-      rGain.connect(compressor);
-      rumble.start(now);
-      rumble.stop(now + 1.2);
+      const rumble = audioCtx.createOscillator(), rGain = audioCtx.createGain();
+      rumble.type = "sawtooth"; rumble.frequency.setValueAtTime(95, now); rumble.frequency.exponentialRampToValueAtTime(40, now + 1.15);
+      rGain.gain.setValueAtTime(0.62, now); rGain.gain.exponentialRampToValueAtTime(0.001, now + 1.18);
+      rumble.connect(rGain); rGain.connect(compressor); rumble.start(now); rumble.stop(now + 1.2);
       return;
     }
 
@@ -267,18 +170,74 @@ function playEffect(type) {
   } catch (e) {}
 }
 
+function clearTtsInternalTimers() {
+  clearTimeout(window._ttsStartFallbackTimer);
+  clearTimeout(window._ttsSafetyTimer);
+  clearInterval(window._ttsResumeKeepAlive);
+  window._ttsStartFallbackTimer = null;
+  window._ttsSafetyTimer = null;
+  window._ttsResumeKeepAlive = null;
+}
+
 function cancelAllSpeechAndTimers() {
   stopAllActiveMicrophonesSafely();
+  clearTtsInternalTimers();
   activeSpeechToken++;
   if (pendingAdvanceTimer) { clearTimeout(pendingAdvanceTimer); pendingAdvanceTimer = null; }
   if (window._wrongAnswerLocked) {
     window._wrongAnswerLocked = false;
     if (typeof state !== "undefined" && state) state.inputLockedUntil = 0;
   }
-  if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  if ("speechSynthesis" in window) {
+    try { window.speechSynthesis.cancel(); } catch (e) {}
+  }
   document.querySelectorAll(".tutorial-highlight").forEach(el => el.classList.remove("tutorial-highlight", "word-glow"));
   setOwlFloatingGuide(false);
   updateWhatsNewButtonGlow();
+}
+
+// Dzieli długie kwestie na krótsze zdania, żeby Chrome/Android TTS nigdy nie ucinał mowy
+function splitLongSpeechText(rawText, maxLen = 130) {
+  const clean = String(rawText || "").replace(/\s+/g, " ").trim();
+  if (!clean) return [];
+  if (clean.length <= maxLen) return [clean];
+
+  const rawSentences = clean.match(/[^.!?]+[.!?]*/g) || [clean];
+  const chunks = [];
+  let buf = "";
+
+  const pushPieces = (str) => {
+    const trimmed = str.trim();
+    if (!trimmed) return;
+    if (trimmed.length <= maxLen) {
+      chunks.push(trimmed);
+      return;
+    }
+    const words = trimmed.split(" ");
+    let line = "";
+    words.forEach(w => {
+      if ((line + " " + w).trim().length > maxLen && line) {
+        chunks.push(line.trim());
+        line = w;
+      } else {
+        line = (line + " " + w).trim();
+      }
+    });
+    if (line.trim()) chunks.push(line.trim());
+  };
+
+  rawSentences.forEach(s => {
+    const part = s.trim();
+    if (!part) return;
+    if ((buf + " " + part).trim().length <= maxLen) {
+      buf = (buf + " " + part).trim();
+    } else {
+      if (buf) pushPieces(buf);
+      buf = part;
+    }
+  });
+  if (buf) pushPieces(buf);
+  return chunks.length > 0 ? chunks : [clean];
 }
 
 function speakSequence(segments, onComplete = null) {
@@ -289,6 +248,20 @@ function speakSequence(segments, onComplete = null) {
   cancelAllSpeechAndTimers();
   const myToken = activeSpeechToken;
 
+  const expandedSegments = [];
+  (Array.isArray(segments) ? segments : []).forEach(seg => {
+    if (!seg || !seg.text) return;
+    const parts = splitLongSpeechText(seg.text, 130);
+    parts.forEach((partText, idx) => {
+      expandedSegments.push({
+        lang: seg.lang || "pl",
+        text: partText,
+        onStart: idx === 0 ? seg.onStart : null,
+        onEnd: idx === parts.length - 1 ? seg.onEnd : null
+      });
+    });
+  });
+
   const releaseWrongLock = () => {
     if (lockUntilSpeechDone && myToken === activeSpeechToken) {
       window._wrongAnswerLocked = false;
@@ -297,72 +270,103 @@ function speakSequence(segments, onComplete = null) {
   };
 
   if (lockUntilSpeechDone) {
-    const totalChars = (Array.isArray(segments) ? segments : []).reduce(
-      (acc, s) => acc + ((s && s.text) ? String(s.text).length : 0),
-      0
-    );
-    const maxLockMs = Math.min(14000, Math.max(4500, totalChars * 140 + 1800));
+    const totalChars = expandedSegments.reduce((acc, s) => acc + s.text.length, 0);
+    const rateMult = (typeof state !== "undefined" && state && state.turtleMode) ? 1.45 : 1.0;
+    const maxLockMs = Math.min(18000, Math.max(4500, Math.round(totalChars * 155 * rateMult) + 2200));
     window._wrongAnswerLocked = true;
     if (typeof state !== "undefined" && state) state.inputLockedUntil = Date.now() + maxLockMs;
   }
 
-  if (!("speechSynthesis" in window) || !segments || !segments.length) {
+  if (!("speechSynthesis" in window) || expandedSegments.length === 0) {
     pendingAdvanceTimer = setTimeout(() => {
       releaseWrongLock();
       if (onComplete && myToken === activeSpeechToken) onComplete();
-    }, 800);
+    }, 650);
     return;
   }
+
+  // Ochrona przed pauzowaniem TTS przez Chrome przy dłuższych sekwencjach
+  window._ttsResumeKeepAlive = setInterval(() => {
+    if (myToken !== activeSpeechToken) {
+      clearTtsInternalTimers();
+      return;
+    }
+    try {
+      if (window.speechSynthesis.speaking && window.speechSynthesis.paused) {
+        window.speechSynthesis.resume();
+      }
+    } catch (e) {}
+  }, 3500);
+
   let idx = 0;
   let lastLang = "";
 
   function next() {
     if (myToken !== activeSpeechToken) return;
-    if (idx >= segments.length) {
+    if (idx >= expandedSegments.length) {
+      clearTtsInternalTimers();
       releaseWrongLock();
-      if (onComplete) pendingAdvanceTimer = setTimeout(() => { if (myToken === activeSpeechToken) onComplete(); }, 450);
+      if (onComplete) pendingAdvanceTimer = setTimeout(() => { if (myToken === activeSpeechToken) onComplete(); }, 350);
       return;
     }
-    const seg = segments[idx++];
+
+    const seg = expandedSegments[idx++];
     if (!seg || !seg.text) { next(); return; }
     if (seg.onStart) seg.onStart();
 
-    const voices = window.speechSynthesis.getVoices();
+    const voices = window.speechSynthesis.getVoices() || [];
     const utter = new SpeechSynthesisUtterance(String(seg.text).toLowerCase());
     window._activeUtterance = utter;
 
+    let rate = 1.0;
     if (seg.lang === "en") {
       utter.lang = "en-GB";
-      const enV = voices.find(v => v.lang.startsWith("en-GB") || v.lang.startsWith("en-US") || v.lang.startsWith("en"));
+      const enV = voices.find(v => v.lang.startsWith("en-GB")) || voices.find(v => v.lang.startsWith("en-US")) || voices.find(v => v.lang.startsWith("en"));
       if (enV) utter.voice = enV;
-      utter.rate = state.turtleMode ? 0.6 : 0.85;
+      rate = state.turtleMode ? 0.62 : 0.86;
     } else {
       utter.lang = "pl-PL";
-      const plV = voices.find(v => v.lang.startsWith("pl"));
+      const plV = voices.find(v => v.lang.startsWith("pl-PL")) || voices.find(v => v.lang.startsWith("pl"));
       if (plV) utter.voice = plV;
-      utter.rate = 1.02;
+      rate = 1.0;
     }
+    utter.rate = rate;
 
-    const switchDelay = (lastLang && lastLang !== seg.lang) ? 90 : 0;
+    const switchDelay = (lastLang && lastLang !== seg.lang) ? 140 : 40;
     lastLang = seg.lang;
 
     let done = false;
+    let started = false;
     const finish = () => {
       if (done || myToken !== activeSpeechToken) return;
       done = true;
+      clearTimeout(window._ttsStartFallbackTimer);
+      clearTimeout(window._ttsSafetyTimer);
       if (seg.onEnd) seg.onEnd();
       next();
     };
-    const safety = setTimeout(finish, Math.max(4500, seg.text.length * 150) + switchDelay);
-    utter.onend = () => { clearTimeout(safety); finish(); };
-    utter.onerror = () => { clearTimeout(safety); finish(); };
+
+    const estimatedMs = Math.max(5200, Math.round((seg.text.length * 175) / Math.max(0.55, rate)) + 2600);
+
+    utter.onstart = () => {
+      if (done || myToken !== activeSpeechToken) return;
+      started = true;
+      clearTimeout(window._ttsStartFallbackTimer);
+      clearTimeout(window._ttsSafetyTimer);
+      window._ttsSafetyTimer = setTimeout(finish, estimatedMs);
+    };
+    utter.onend = () => finish();
+    utter.onerror = () => finish();
 
     setTimeout(() => {
       if (myToken !== activeSpeechToken || done) return;
+      // Fallback gdyby przeglądarka nigdy nie wywołała onstart/onend
+      window._ttsStartFallbackTimer = setTimeout(() => {
+        if (!started && !done) finish();
+      }, Math.max(6000, estimatedMs));
       try {
         window.speechSynthesis.speak(utter);
       } catch (e) {
-        clearTimeout(safety);
         finish();
       }
     }, switchDelay);
@@ -370,7 +374,7 @@ function speakSequence(segments, onComplete = null) {
 
   setTimeout(() => {
     if (myToken === activeSpeechToken) next();
-  }, 70);
+  }, 110);
 }
 
 function getPetLevelInfo(xp) {
@@ -380,44 +384,82 @@ function getPetLevelInfo(xp) {
   return { level, fed, inLevel, nextTarget: 3 };
 }
 
+// ------------------------------------------------------------------------
+// CENTRALNY SYSTEM "CO NOWEGO?" (JEDNO ŹRÓDŁO W 01-config.js, ZERO KOLIZJI)
+// ------------------------------------------------------------------------
 function getEffectiveAnnouncementVersion() {
-  const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
-  if (v16On) return typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1";
-  return "15.2";
+  return String(typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.35");
 }
 
-function shouldGlowWhatsNew() {
-  if (!state.profile || state.profile === "duel") return false;
-  const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
-  const p = state.stats[profKey];
-  const ver = getEffectiveAnnouncementVersion();
-  return !p || p.seenVersion !== ver;
+function hasSeenCurrentWhatsNew(profKeyOverride = null) {
+  const pk = profKeyOverride || (state && state.profile);
+  if (!pk || pk === "duel") return true;
+  const target = getEffectiveAnnouncementVersion();
+  try {
+    if (localStorage.getItem(`akademia_whats_new_seen_v2_${pk}`) === target) return true;
+  } catch (e) {}
+  if (state && state.stats && state.stats[pk]) {
+    const p = state.stats[pk];
+    if (p.seenVersion === target || p.lastSeenWhatsNewV2 === target) return true;
+    if (p.equipped && p.equipped.lastSeenWhatsNewV2 === target) return true;
+  }
+  return false;
+}
+
+function markCurrentWhatsNewSeen(profKeyOverride = null) {
+  const pk = profKeyOverride || (state && state.profile);
+  if (!pk || pk === "duel") return;
+  const target = getEffectiveAnnouncementVersion();
+  try {
+    localStorage.setItem(`akademia_whats_new_seen_v2_${pk}`, target);
+  } catch (e) {}
+  if (state && state.stats && state.stats[pk]) {
+    const p = ensurePlayerStructure(state.stats[pk]);
+    p.seenVersion = target;
+    p.lastSeenWhatsNewV2 = target;
+    if (!p.equipped || typeof p.equipped !== "object") p.equipped = {};
+    p.equipped.lastSeenWhatsNewV2 = target;
+    state.stats[pk] = p;
+    saveCloudData();
+  }
+  updateWhatsNewButtonGlow();
+}
+
+function shouldGlowWhatsNew(profKeyOverride = null) {
+  if (!profKeyOverride && (!state || !state.profile || state.profile === "duel")) return false;
+  return !hasSeenCurrentWhatsNew(profKeyOverride);
 }
 
 function updateWhatsNewButtonGlow() {
-  const btn = document.getElementById("navWhatsNewBtn");
-  if (!btn) return;
   const inRound = Boolean(
-    state.currentLessonId || state.isExamMode || state.isHardWordsMode ||
-    (typeof isAnyBossBattleMode === "function" && isAnyBossBattleMode()) || state.profile === "duel"
+    state && (
+      state.currentLessonId || state.isExamMode || state.isHardWordsMode ||
+      (typeof isAnyBossBattleMode === "function" && isAnyBossBattleMode()) || state.profile === "duel"
+    )
   );
-  if (inRound) {
-    btn.classList.add("hidden");
-    btn.classList.remove("tutorial-highlight");
-    return;
-  }
-  btn.classList.remove("hidden");
-  btn.classList.toggle("tutorial-highlight", shouldGlowWhatsNew());
+  const glow = !inRound && shouldGlowWhatsNew();
+  ["navWhatsNewBtn", "menuWhatsNewBtn"].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    if (id === "navWhatsNewBtn") btn.classList.toggle("hidden", inRound);
+    btn.classList.toggle("tutorial-highlight", glow);
+    btn.classList.toggle("ring-2", glow);
+    btn.classList.toggle("ring-rose-500", glow);
+  });
 }
 
 function checkAutoShowWhatsNewOnVersionChange(profKey) {
-  if (!PROFILE_META[profKey]) return false;
-  const p = ensurePlayerStructure(state.stats[profKey]);
-  const ver = getEffectiveAnnouncementVersion();
-  if (p.seenVersion === ver) return false;
-  setTimeout(() => {
-    openWhatsNewModal(false);
-  }, 350);
+  if (!profKey || profKey === "duel" || !PROFILE_META[profKey]) return false;
+  if (hasSeenCurrentWhatsNew(profKey)) return false;
+
+  window._whatsNewAutoOpenedFor = profKey;
+  clearTimeout(window._whatsNewAutoOpenTimer);
+  window._whatsNewAutoOpenTimer = setTimeout(() => {
+    if (window._resumeRestoringNow || window._resumeInGameplay) return;
+    if (state && state.profile === profKey) {
+      openWhatsNewModal(false);
+    }
+  }, 420);
   return true;
 }
 
@@ -476,74 +518,26 @@ function launchShopSellerFromWhatsNew() {
 
 function openWhatsNewModal(startTourAfter = false) {
   cancelAllSpeechAndTimers();
-  const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
   const ver = getEffectiveAnnouncementVersion();
+  markCurrentWhatsNewSeen();
 
-  if (state.profile && state.profile !== "duel") {
-    const profKey = (state.profile === "hubert" || state.profile === "tata") ? state.profile : "igor";
-    state.stats[profKey] = ensurePlayerStructure(state.stats[profKey]);
-    if (state.stats[profKey].seenVersion !== ver) {
-      state.stats[profKey].seenVersion = ver;
-      saveCloudData();
-    }
-  }
-  updateWhatsNewButtonGlow();
-  const menuBtn = document.getElementById("menuWhatsNewBtn");
-  if (menuBtn) menuBtn.classList.remove("tutorial-highlight");
-
-  const xmasLesson = Array.isArray(state.lessons) ? state.lessons.find(l => l && l.id === "christmas_santa") : null;
-  const grinchLesson = Array.isArray(state.lessons) ? state.lessons.find(l => l && l.id === "grinch_story") : null;
-  const canPlayXmas = Boolean(xmasLesson && (!xmasLesson.testOnly || state.profile === "tata"));
-  const canPlayGrinch = Boolean(grinchLesson && (!grinchLesson.testOnly || state.profile === "tata"));
-
-  const itemsList = v16On
-    ? [
-        {
-          icon: "🎄🎅",
-          title: "Powstała nowa świąteczna gra: Święta i Choinka!",
-          desc: "Ubierz choinkę ozdobami po angielsku, wybierz foremkę, upiecz i pomaluj piernika palcem kolorowymi pisakami, a na koniec przygotuj mleko dla Mikołaja i marchewkę dla renifera!"
-        },
-        {
-          icon: "🧑‍💼🛍️",
-          title: "Nowa opcja w lekcji „Sklep i Piekarnia”: Sprzedawca!",
-          desc: "W lekcji Sklep i Piekarnia doszła nowa opcja Sprzedawca! Teraz to Ty stajesz za ladą sklepową i podajesz Sówce produkty, o które poprosi po angielsku!"
-        },
-        {
-          icon: "💚🏔️",
-          title: "Nowa lekcja: Grinch i Emocje + tajna niespodzianka za 0 błędów!",
-          desc: "Poznaj słówka o Grinchu i emocjach (Happy, Sad, Grumpy, Cave, Heart), a jeśli przejdziesz rundę bez ani jednego błędu — uważaj, bo Grinch spróbuje coś ukraść!"
-        }
-      ]
-    : [
-        {
-          icon: "⛄🧣",
-          title: "Lekcja i gra: Ulep i Ubierz Bałwana!",
-          desc: "Kliknij zimowy kafelek ⛄ Bałwanek i Zima, ulep bałwanka z trzech kul i ubierz go po angielsku!"
-        },
-        {
-          icon: "🛒🎁",
-          title: "Osobny Sklepik ze Skrzyniami na samej górze!",
-          desc: "Kliknij u góry złoty przycisk 🎁🛒 Skrzynki, żeby sprawdzić gwiazdki i kupić skrzynię!"
-        }
-      ];
+  const itemsList = (typeof APP_CONFIG !== "undefined" && Array.isArray(APP_CONFIG.whatsNewItems))
+    ? APP_CONFIG.whatsNewItems
+    : [];
 
   const box = document.getElementById("whatsNewContentBox");
   if (box) {
-    const quickToursHtml = (state.profile && state.profile !== "duel" && v16On)
+    const quickHtml = (state.profile && state.profile !== "duel")
       ? `<div class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-2">
-           ${canPlayXmas ? `
-             <button onclick="closeWhatsNewModal(); startLesson('christmas_santa','christmas_tree_game');" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-red-500 to-emerald-600 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
-               <span>🎄🎅</span> Święta i Choinka!
-             </button>
-           ` : ""}
-           <button onclick="launchShopSellerFromWhatsNew()" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
-             <span>🧑‍💼🛍️</span> Sprzedawca w Sklepie!
+           <button onclick="closeWhatsNewModal(); if(typeof openPartySetupScreen==='function') openPartySetupScreen('duel','guest');" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-rose-500 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
+             <span>🎉🤝</span> Zagraj z Gościem!
            </button>
-           ${canPlayGrinch ? `
-             <button onclick="closeWhatsNewModal(); startLesson('grinch_story');" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-lime-500 to-emerald-700 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
-               <span>💚🏔️</span> Grinch i Emocje!
-             </button>
-           ` : ""}
+           <button onclick="closeWhatsNewModal(); switchMenuTab('arena');" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
+             <span>⚔️🤖</span> Arena Walk!
+           </button>
+           <button onclick="closeWhatsNewModal(); startLesson('winter_workshop','coloring_workshop_game');" class="kid-card py-3 px-3 rounded-2xl bg-gradient-to-r from-rose-500 to-amber-500 hover:opacity-95 text-white font-extrabold text-xs shadow-lg flex items-center justify-center gap-1.5">
+             <span>🎨🖍️</span> Kolorowanka!
+           </button>
          </div>`
       : "";
 
@@ -555,7 +549,7 @@ function openWhatsNewModal(startTourAfter = false) {
           <div class="text-xs md:text-sm font-bold text-slate-700 mt-0.5">${item.desc}</div>
         </div>
       </div>
-    `).join("") + quickToursHtml;
+    `).join("") + quickHtml;
   }
 
   const m = document.getElementById("whatsNewModal");
@@ -566,90 +560,35 @@ function openWhatsNewModal(startTourAfter = false) {
   if (typeof syncVersionLabelsInDom === "function") syncVersionLabelsInDom();
 
   const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : "Tato";
-  const summaryText = itemsList.map((it, i) => `${i + 1}. ${it.title} ${it.desc}`).join(" ");
+  const speechBody = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.whatsNewSpeechPl)
+    ? APP_CONFIG.whatsNewSpeechPl
+    : itemsList.map((it, i) => `${i + 1}. ${it.title} ${it.desc}`).join(" ");
+
   speakSequence([
-    { lang: "pl", text: `Huhu! Cześć ${kidName}! Pojawiła się nowa Wersja ${ver}! Posłuchaj, co nowego dla Ciebie: ${summaryText}` }
+    { lang: "pl", text: `Huhu! Cześć ${kidName}! Wersja ${ver} jest już gotowa! ${speechBody}` }
   ], () => {
-    if (startTourAfter) speakWhatsNewTour(0);
+    if (startTourAfter) speakWhatsNewTour();
   });
 }
 
 function closeWhatsNewModal() {
+  const autoProf = window._whatsNewAutoOpenedFor;
+  window._whatsNewAutoOpenedFor = null;
+  markCurrentWhatsNewSeen();
   cancelAllSpeechAndTimers();
   setOwlFloatingGuide(false);
   hideModalSilently("whatsNewModal");
-  if (state.profile && PROFILE_META[state.profile]) {
-    checkPendingDadChestsForPlayer(state.profile);
+  const targetProf = autoProf || (state && state.profile);
+  if (targetProf && PROFILE_META[targetProf] && typeof checkPendingDadChestsForPlayer === "function") {
+    setTimeout(() => checkPendingDadChestsForPlayer(targetProf), 250);
   }
 }
 
-function speakWhatsNewTour(onlyStep = 0) {
-  hideModalSilently("whatsNewModal");
-  hideModalSilently("avatarModal");
-  hideModalSilently("chestShopModal");
-  hideModalSilently("badgesModal");
-  hideModalSilently("stickersModal");
-  const v16On = typeof isV16ActiveForCurrentProfile === "function" ? isV16ActiveForCurrentProfile() : true;
-  state.activeMenuTab = "lessons";
-  if (typeof showLessonMenu === "function") showLessonMenu();
-
-  const ver = getEffectiveAnnouncementVersion();
-  const kidName = state.profile === "igor" ? "Igor" : state.profile === "hubert" ? "Hubert" : "Tato";
-  const hl = (elOrId, on) => {
-    const el = typeof elOrId === "string" ? document.getElementById(elOrId) : elOrId;
-    if (el) {
-      el.classList.toggle("tutorial-highlight", on);
-      if (on) el.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-  };
-  const shopLesson = Array.isArray(state.lessons) ? state.lessons.find(l => l && l.type === "vocab_and_shop") : null;
-  const shopCardId = shopLesson ? `lessonCard_${shopLesson.id}` : "";
-
-  const allSteps = v16On ? [
-    {
-      stepId: 1, lang: "pl",
-      text: `Cześć ${kidName}! W wersji ${ver} powstała zupełnie nowa gra: Święta i Choinka! Możesz ubrać choinkę, pomalować piernika palcem kolorowymi pisakami i przygotować poczęstunek dla Mikołaja i renifera!`,
-      onStart: () => {
-        setOwlFloatingGuide(true, "🎄 Krok 1 z 3: Nowa gra — Święta i Choinka!", "Ubierz choinkę, pomaluj piernika palcem i ugość Mikołaja!");
-        hl("lessonCard_christmas_santa", true);
-      },
-      onEnd: () => hl("lessonCard_christmas_santa", false)
-    },
-    {
-      stepId: 2, lang: "pl",
-      text: "W lekcji Sklep i Piekarnia doszła nowa opcja Sprzedawca! Teraz stajesz za ladą sklepową i podajesz Sówce zakupy po angielsku!",
-      onStart: () => {
-        setOwlFloatingGuide(true, "🧑‍💼 Krok 2 z 3: Nowa opcja — Sprzedawca!", "Wejdź w Sklep i Piekarnię i kliknij u góry przycisk Sprzedawca!");
-        if (shopCardId) hl(shopCardId, true);
-      },
-      onEnd: () => { if (shopCardId) hl(shopCardId, false); }
-    },
-    {
-      stepId: 3, lang: "pl",
-      text: "A tutaj czeka lekcja Grinch i Emocje! Jeśli zrobisz całą rundę bez ani jednego błędu, czeka na Ciebie zabawna niespodzianka z Grinchem! Miłej zabawy!",
-      onStart: () => {
-        setOwlFloatingGuide(true, "💚 Krok 3 z 3: Grinch i Emocje!", "Zrób 0 błędów w lekcji Grincha i złap psotnika!");
-        hl("lessonCard_grinch_story", true);
-      },
-      onEnd: () => hl("lessonCard_grinch_story", false)
-    }
-  ] : [
-    {
-      stepId: 1, lang: "pl",
-      text: `Cześć ${kidName}! Kliknij u góry złoty przycisk Skrzynki, żeby sprawdzić gwiazdki i kupić skrzynię!`,
-      onStart: () => {
-        setOwlFloatingGuide(true, "🎁🛒 Sklepik ze Skrzyniami", "Klikaj u góry złoty przycisk „🎁🛒 Skrzynki”!");
-        hl("activeProfileBadge", true);
-      },
-      onEnd: () => hl("activeProfileBadge", false)
-    }
-  ];
-
-  const stepsToRun = onlyStep > 0 ? allSteps.filter(s => s.stepId === onlyStep) : allSteps;
-  speakSequence(stepsToRun, () => {
-    setOwlFloatingGuide(false);
-    hideModalSilently("badgesModal");
-  });
+function speakWhatsNewTour() {
+  const speechBody = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.whatsNewSpeechPl)
+    ? APP_CONFIG.whatsNewSpeechPl
+    : "Sprawdź nowości w Akademii Angielskiego!";
+  speakSequence([{ lang: "pl", text: speechBody }]);
 }
 
 function toggleTurtle() {
@@ -708,7 +647,7 @@ function renderBoyAvatarSvg(playerKey, size = 80) {
   state.stats[key] = p;
   const avatar = p.avatar || {};
   const cal = getAvatarCalibration();
-  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1";
+  const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.35";
 
   const headImg = resolveOutfitPath(avatar.head); const torsoImg = resolveOutfitPath(avatar.torso); const legsImg = resolveOutfitPath(avatar.legs);
   const headFb = getFallbackOutfitPath(headImg); const torsoFb = getFallbackOutfitPath(torsoImg); const legsFb = getFallbackOutfitPath(legsImg);

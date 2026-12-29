@@ -1,9 +1,10 @@
 /* ============================================================================
-   PLIK: js/18-session-resume.js (v16.31)
+   PLIK: js/18-session-resume.js (v16.35)
    AUTO-ZAPIS I WZNAWIANIE LEKCJI (OPCJA A + KASOWANIE TYLKO PO KLIKNIĘCIU MENU)
    - ZAWSZE CZEKA NA WYBÓR PROFILU
    - NATYCHMIASTOWY ZAPIS DO CHMURY PO KAŻDYM ZADANIU
    - WZNAWIANIE Z CHMURY PO WYCZYSZCZENIU DANYCH TELEFONU
+   - OBSŁUGA startGrandExam, startHardWordsTraining, color_mix_game I showStartScreen
    - BLOKADA PRZYPADKOWEGO ODŚWIEŻANIA PALCEM (PULL-TO-REFRESH)
    ============================================================================ */
 
@@ -144,10 +145,20 @@ function buildCurrentSessionSnapshot() {
   if (!state || !isResumeSupportedProfile(state.profile)) return null;
   if (!window._resumeInGameplay) return null;
   if (state.isCoopDragonMode || state.isSoloDragonMode || state.isRobotBossMode) return null;
+  if (typeof isGuestPartyActive === "function" && isGuestPartyActive()) return null;
 
   const lid = state.currentLessonId;
   const sub = state.currentSubMode;
   if (!lid || sub === "flashcards") return null;
+
+  // Wykluczamy tryb 2 graczy oraz wieloetapowe mini-gry z własnym stanem (nie pasują do standardowego quizu)
+  if (
+    ["party_mode", "pancakes_cooking", "snowman_winter", "christmas_santa"].includes(lid) &&
+    ["party_setup", "pancake_cooking_game", "snowman_builder_game", "christmas_tree_game"].includes(sub)
+  ) {
+    return null;
+  }
+  if (sub === "shop_seller_game") return null;
 
   // 1. Mini-gra: Rozwesel Grincha
   if (lid === "grinch_story" && sub === "grinch_cheer_game" && state.grinchCheerGame) {
@@ -237,14 +248,16 @@ function buildCurrentSessionSnapshot() {
     };
   }
 
-  // 5. Standardowe lekcje (Quiz, Ze słuchu, Literki, Wymowa, Sprawdzian, Trudne Słówka, Trening Dnia)
+  // 5. Standardowe lekcje (Quiz, Ze słuchu, Literki, Wymowa, Kolorowe Przedmioty, Sprawdzian, Trudne Słówka, Trening Dnia)
   if (Array.isArray(state.roundQuestions) && state.roundQuestions.length > 0) {
     const rIdx = Number(state.roundIndex || 0);
     if (rIdx >= state.roundQuestions.length || isShowingLessonEndScreen()) {
       return { _finished: true };
     }
     const lessonObj = Array.isArray(state.lessons) ? state.lessons.find(l => l && l.id === lid) : null;
-    const titleShort = lessonObj && lessonObj.title ? lessonObj.title : "Lekcja";
+    const titleShort = lessonObj && lessonObj.title
+      ? lessonObj.title
+      : (lid === "grand_exam" ? "Wielki Sprawdzian" : (lid === "hard_words_training" ? "Trudne Słówka" : (lid === "quick_daily_training" ? "Trening Dnia" : "Lekcja")));
     return {
       kind: "standard",
       lessonId: lid,
@@ -292,8 +305,8 @@ function syncActiveSessionSnapshot(forceCloud = false) {
 // ------------------------------------------------------------------------
 function findStandardQuestionRenderer() {
   const names = [
-    "renderQuestion",
     "renderCurrentQuestion",
+    "renderQuestion",
     "renderNextQuestion",
     "renderRoundQuestion",
     "renderGameQuestion",
@@ -333,6 +346,21 @@ function reconstructStandardQuestions(lessonId, questionKeys) {
         it && String(it.en || "").toLowerCase() === String(k.en || "").toLowerCase()
       );
     }
+
+    // Dynamiczne odtwarzanie pytań z trybu "Kolorowe Przedmioty" (np. "Red carrot")
+    if (!found && k && k.en && typeof COLOR_MIX_COLORS !== "undefined" && typeof COLOR_MIX_OBJECTS !== "undefined" && typeof buildColorMixEntry === "function") {
+      const m = String(k.en).trim().toLowerCase().match(/^([a-z]+)\s+([a-z]+)$/);
+      if (m) {
+        const col = COLOR_MIX_COLORS.find(c => c.en.toLowerCase() === m[1]);
+        const obj = COLOR_MIX_OBJECTS.find(o => o.en.toLowerCase() === m[2]);
+        if (col && obj) found = buildColorMixEntry(col, obj);
+      }
+    }
+    if (!found && k && k.en && typeof normalizeCustomIconForWord === "function") {
+      const dyn = normalizeCustomIconForWord({ en: k.en, pl: k.en, icon: "🎨" }, false);
+      if (dyn && dyn.colorEn && dyn.objEn) found = dyn;
+    }
+
     if (found) rebuilt.push(Object.assign({}, found));
   }
   return rebuilt.length === questionKeys.length ? rebuilt : null;
@@ -459,10 +487,10 @@ function restoreSavedSessionForProfile(profKey, snap, fromCloud = false) {
 
       if (snap.lessonId === "quick_daily_training" && typeof startQuickDailyTraining === "function") {
         startQuickDailyTraining();
-      } else if (snap.isExamMode && typeof startExamMode === "function") {
-        startExamMode();
-      } else if (snap.isHardWordsMode && typeof startHardWordsMode === "function") {
-        startHardWordsMode();
+      } else if (snap.isExamMode && typeof startGrandExam === "function") {
+        startGrandExam();
+      } else if (snap.isHardWordsMode && typeof startHardWordsTraining === "function") {
+        startHardWordsTraining();
       } else if (typeof startLesson === "function") {
         startLesson(snap.lessonId, snap.subMode || "listen_pick");
       }
@@ -489,7 +517,6 @@ function restoreSavedSessionForProfile(profKey, snap, fromCloud = false) {
   }
 
   if (restored) {
-    // Odświeżamy sygnaturę, żeby nie wysyłać od razu duplikatu
     const cur = buildCurrentSessionSnapshot();
     if (cur && cur.sig) window._resumeLastSavedSig = cur.sig;
     const prefix = fromCloud ? "☁️ Wznowiono z chmury:" : "🔄 Wznowiono:";
@@ -540,8 +567,9 @@ document.addEventListener("click", (ev) => {
     return;
   }
 
-  // Ręczna zmiana gracza / wylogowanie -> zapisujemy stan do chmury, NIE kasujemy!
+  // Ręczna zmiana gracza / powrót do ekranu profili -> zapisujemy stan do chmury, NIE kasujemy!
   if (
+    onclickAttr.includes("showStartScreen") ||
     onclickAttr.includes("showProfile") ||
     onclickAttr.includes("logout") ||
     onclickAttr.includes("changeProfile") ||
@@ -569,8 +597,8 @@ function markGameplayStartedForResume() {
 
 [
   "startLesson",
-  "startExamMode",
-  "startHardWordsMode",
+  "startGrandExam",
+  "startHardWordsTraining",
   "startQuickDailyTraining",
   "startGrinchCheerMiniGame",
   "startSentenceBuilderGame",
@@ -601,7 +629,7 @@ function markGameplayStartedForResume() {
 });
 
 if (typeof showLessonMenu === "function") {
-  const _origShowLessonMenuV1631 = showLessonMenu;
+  const _origShowLessonMenuV1635Resume = showLessonMenu;
   showLessonMenu = function() {
     const profKey = state ? state.profile : null;
     const isExplicitMenuClick = (Date.now() - (window._resumeExplicitMenuClickAt || 0)) < 1200;
@@ -621,7 +649,7 @@ if (typeof showLessonMenu === "function") {
     const isFreshLogin = Boolean(isResumeSupportedProfile(profKey) && profKey !== window._resumeActiveProfile);
     if (isFreshLogin) {
       window._resumeActiveProfile = profKey;
-      const res = _origShowLessonMenuV1631.apply(this, arguments);
+      const res = _origShowLessonMenuV1635Resume.apply(this, arguments);
       const saved = getEffectiveResumeSession(profKey);
       if (saved) {
         hideWhatsNewModalSilently();
@@ -631,7 +659,6 @@ if (typeof showLessonMenu === "function") {
           }
         }, 70);
       } else {
-        // Brak zapisu lokalnego (np. wyczyszczone dane telefonu) -> czekamy na chmurę!
         startCloudResumeWatcher(profKey);
       }
       return res;
@@ -644,7 +671,7 @@ if (typeof showLessonMenu === "function") {
       clearSavedSessionForProfile(profKey, true);
     }
 
-    return _origShowLessonMenuV1631.apply(this, arguments);
+    return _origShowLessonMenuV1635Resume.apply(this, arguments);
   };
 }
 

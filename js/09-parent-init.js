@@ -1950,7 +1950,11 @@ function resetEverythingAll() {
     "akademia_xmas_chest_igor", "akademia_xmas_chest_hubert", "akademia_xmas_chest_tata",
     "akademia_shop_seller_chest_igor", "akademia_shop_seller_chest_hubert", "akademia_shop_seller_chest_tata",
     "akademia_grinch_chest_igor", "akademia_grinch_chest_hubert", "akademia_grinch_chest_tata",
-    "akademia_xmas_last_cookie_igor", "akademia_xmas_last_cookie_hubert", "akademia_xmas_last_cookie_tata"
+    "akademia_xmas_last_cookie_igor", "akademia_xmas_last_cookie_hubert", "akademia_xmas_last_cookie_tata",
+    "akademia_workshop_chest_igor", "akademia_workshop_chest_hubert", "akademia_workshop_chest_tata",
+    "akademia_resume_v2_igor", "akademia_resume_v2_hubert", "akademia_resume_v2_tata",
+    "akademia_whats_new_seen_v2_igor", "akademia_whats_new_seen_v2_hubert", "akademia_whats_new_seen_v2_tata",
+    "akademia_grinch_heist_bag_v1", "akademia_grinch_heist_last_v1"
   ].forEach(k => { try { localStorage.removeItem(k); } catch (e) {} });
 
   state.lessons = JSON.parse(JSON.stringify(FULL_LESSONS_DATABASE));

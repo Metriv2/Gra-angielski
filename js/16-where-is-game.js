@@ -1,8 +1,8 @@
 /* ============================================================================
-   PLIK: js/16-where-is-game.js (v16.33)
+   PLIK: js/16-where-is-game.js (v16.35)
    MINI-GRA: "🔍 GDZIE JEST...? (W STYLU WALLY'EGO — TRUDNA WERSJA)"
-   CELE WYŁĄCZNIE Z AKTYWNYCH LEKCJI CHŁOPAKÓW + WSZYSTKIE IKONY JAKO ROZPRASZACZE
-   84 OBIEKTY + ZMYŁKI KOLORYSTYCZNE + TŁA SVG + PODPOWIEDŹ Z PRAWDZIWEJ LEKCJI
+   CELE WYŁĄCZNIE Z AKTYWNYCH LEKCJI CHŁOPAKÓW (BEZ ZWROTÓW/PRZYIMKÓW/AUDIO)
+   84 OBIEKTY + 42 SZUMY + ZMYŁKI KOLORYSTYCZNE + TŁA SVG + PODPOWIEDŹ STRONY
    ============================================================================ */
 
 (function ensureWhereIsStyles() {
@@ -48,11 +48,18 @@ const WHERE_IS_LESSON_DEF = {
 
 const WHERE_IS_LESSON_HINTS_PL = {
   jungle:          "Podpowiadam! To zwierzątko pamiętasz z lekcji Zwierzęta i Dżungla!",
+  jungle_animals:  "Podpowiadam! To zwierzątko pamiętasz z lekcji Zwierzęta i Dżungla!",
   fruits:          "Podpowiadam! To pyszność z lekcji Owoce i Warzywa!",
+  fruits_veggies:  "Podpowiadam! To pyszność z lekcji Owoce i Warzywa!",
+  body_hurts:      "Podpowiadam! To słówko pamiętasz z lekcji Części Ciała i Mały Lekarz!",
   shop:            "Podpowiadam! To można kupić w lekcji Sklep i Piekarnia!",
+  bakery_shop:     "Podpowiadam! To można kupić w lekcji Sklep i Piekarnia!",
   pancakes:        "Podpowiadam! Tego używaliśmy w Kuchni Pankejków!",
+  pancakes_cooking:"Podpowiadam! Tego używaliśmy w Kuchni Pankejków!",
   snowman:         "Podpowiadam! To słówko było w lekcji z lepieniem bałwanka!",
+  snowman_winter:  "Podpowiadam! To słówko było w lekcji z lepieniem bałwanka!",
   christmas:       "Podpowiadam! To słówko pamiętasz z lekcji o Świętach i ubieraniu choinki!",
+  christmas_santa: "Podpowiadam! To słówko pamiętasz z lekcji o Świętach i ubieraniu choinki!",
   grinch_story:    "Podpowiadam! To słówko było w lekcji o zielonym Grinchu!",
   winter_workshop: "Podpowiadam! To słówko było w lekcji Zimowy Warsztat i Kolorowanka!"
 };
@@ -315,6 +322,7 @@ function isUsableWallyIcon(icon) {
 function cleanWallyLessonTitle(title) {
   return String(title || "")
     .replace(/[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}\uFE0F\u200D]/gu, "")
+    .replace(/^\d+\.\s*/, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -330,7 +338,7 @@ function buildHintForLesson(lesson) {
   return "Podpowiadam! To słówko znasz już z naszych lekcji angielskiego!";
 }
 
-// DYNAMICZNA PULA CELÓW: WYŁĄCZNIE Z AKTYWNYCH LEKCJI CHŁOPAKÓW
+// DYNAMICZNA PULA CELÓW: WYŁĄCZNIE Z AKTYWNYCH LEKCJI CHŁOPAKÓW (KONKRETNE OBRAZKI)
 function getWhereIsLessonTargets() {
   const sourceLessons = (typeof state !== "undefined" && state && Array.isArray(state.lessons) && state.lessons.length > 0)
     ? state.lessons
@@ -345,14 +353,17 @@ function getWhereIsLessonTargets() {
 
     const lid = String(lesson.id || "").toLowerCase();
     const ltype = String(lesson.type || "").toLowerCase();
-    // Pomijamy lekcje bez konkretnych przedmiotów (liczby, kolory, alfabet)
-    if (["colors", "kolory", "numbers", "liczby", "alphabet", "alfabet"].includes(lid)) return;
-    if (["colors", "numbers", "memory_game", "sentence_builder", "where_is_game"].includes(ltype)) return;
+    // Pomijamy lekcje bez konkretnych przedmiotów (liczby, kolory, przyimki, dni tygodnia, studio wymowy)
+    if (["colors", "kolory", "numbers", "liczby", "alphabet", "alfabet", "prepositions", "days_of_week", "pronunciation_studio"].includes(lid)) return;
+    if (["colors", "numbers", "prepositions", "mic_only", "memory_game", "sentence_builder", "where_is_game"].includes(ltype)) return;
 
     const hintPl = buildHintForLesson(lesson);
 
     lesson.items.forEach(it => {
       if (!it || !it.en || !it.pl || !isUsableWallyIcon(it.icon)) return;
+      if (it.isPhrase || it.audioOnly || it.prep || it.testOnly) return;
+      if (String(it.en).includes("!")) return;
+
       const key = normalizeWallyWord(it.en);
       if (!key || seenWords.has(key)) return;
       seenWords.add(key);
@@ -399,12 +410,12 @@ function getWhereIsObjectsCatalog() {
   if (typeof state !== "undefined" && state && Array.isArray(state.lessons)) insertInto(state.lessons);
 })();
 
-const _origStartLessonV1633 = typeof startLesson === "function" ? startLesson : null;
+const _origStartLessonV1635Wally = typeof startLesson === "function" ? startLesson : null;
 startLesson = function(lessonId, subMode = null) {
   if (lessonId === "where_is_wally" && state.profile !== "duel") {
     return startWhereIsGame();
   }
-  return _origStartLessonV1633 ? _origStartLessonV1633(lessonId, subMode) : undefined;
+  return _origStartLessonV1635Wally ? _origStartLessonV1635Wally(lessonId, subMode) : undefined;
 };
 
 // ------------------------------------------------------------------------
@@ -532,7 +543,7 @@ function buildWhereIsBoardForCurrentRound() {
     });
   }
 
-  // 42 drobiazgi tła — bez ikony szukanego obiektu (żeby nie mylić klikalności)
+  // 42 drobiazgi tła — bez ikony szukanego obiektu
   const noise = [];
   const safeNoiseIcons = (scene.noiseIcons || ["✨", "⚪", "🔸"]).filter(
     ic => normalizeWallyIcon(ic) !== targetIconNorm
@@ -583,20 +594,32 @@ function speakWhereIsLessonHint() {
   const wg = state.whereIsGame;
   if (!wg || wg.found || wg.roundIdx >= wg.targets.length) return;
   const target = wg.targets[wg.roundIdx];
-  const hintPl = target.hintPl || "Podpowiadam! To słówko znasz już z naszych lekcji angielskiego!";
+  const baseHintPl = target.hintPl || "Podpowiadam! To słówko znasz już z naszych lekcji angielskiego!";
   wg.hintUsedInRound = true;
+
+  // Po 3 pomyłkach w tej rundzie Sówka dodatkowo podpowiada stronę planszy
+  const targetOnBoard = (wg.boardItems || []).find(b => b.isTarget);
+  const dirPl = (wg.roundMistakes >= 3 && targetOnBoard)
+    ? (targetOnBoard.leftPct < 45
+        ? " Szukaj bardziej po lewej stronie planszy!"
+        : (targetOnBoard.leftPct > 55
+            ? " Szukaj bardziej po prawej stronie planszy!"
+            : " Szukaj blisko środka planszy!"))
+    : "";
+
+  const fullHintPl = baseHintPl + dirPl;
 
   const hintBtn = document.getElementById("wallyHintBtn");
   if (hintBtn) hintBtn.classList.remove("tutorial-highlight");
 
   const fb = document.getElementById("wallyFeedback");
   if (fb) {
-    fb.innerHTML = `<span class="text-indigo-800">🦉💡 ${hintPl}</span>`;
+    fb.innerHTML = `<span class="text-indigo-800">🦉💡 ${fullHintPl}</span>`;
   }
 
   playEffect("beep");
   speakSequence([
-    { lang: "pl", text: hintPl },
+    { lang: "pl", text: fullHintPl },
     { lang: "en", text: getWhereIsPromptEn(target) }
   ]);
 }

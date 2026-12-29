@@ -1,6 +1,6 @@
 /* ============================================================================
-   PLIK: js/03-state-cloud.js (CZĘŚĆ 1/2)
-   STAN GRY (V16.1), DZIENNE LIMITY, PUBLIKACJA V16, KALIBRACJA I NORMALIZACJA
+   PLIK: js/03-state-cloud.js (v16.35)
+   STAN GRY, SLOTY GOŚCIA 1:1, LIMITY, KALIBRACJA, CHMURA I BACKUP 14 DNI
    ============================================================================ */
 
 const PROFILE_META = {
@@ -11,10 +11,7 @@ const PROFILE_META = {
 
 function getLocalTodayDateStr() {
   const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${y}-${m}-${day}`;
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
 function getPlayerAge(profKey) {
@@ -32,7 +29,7 @@ function isPlayerBirthdayToday(profKey) {
   const meta = PROFILE_META[profKey];
   if (!meta || !meta.birthDate) return false;
   const today = new Date();
-  const [y, m, d] = meta.birthDate.split("-").map(Number);
+  const [, m, d] = meta.birthDate.split("-").map(Number);
   return (today.getMonth() + 1) === m && today.getDate() === d;
 }
 
@@ -92,31 +89,20 @@ function getDailySpecialChestStatus(mode) {
   const limit = (typeof APP_CONFIG !== "undefined" && APP_CONFIG.dailySpecialChestLimit) ? APP_CONFIG.dailySpecialChestLimit : 3;
   const today = getLocalTodayDateStr();
   const field = mode === "dragon" ? "dragonChestDaily" : "duelChestDaily";
-
   let maxUsed = 0;
   ["igor", "hubert"].forEach(k => {
     const p = ensurePlayerStructure(state.stats[k]);
     state.stats[k] = p;
     const rec = p[field];
-    if (rec && rec.date === today) {
-      maxUsed = Math.max(maxUsed, rec.count || 0);
-    }
+    if (rec && rec.date === today) maxUsed = Math.max(maxUsed, rec.count || 0);
   });
-
-  return {
-    limit,
-    used: maxUsed,
-    remaining: Math.max(0, limit - maxUsed),
-    canEarn: maxUsed < limit
-  };
+  return { limit, used: maxUsed, remaining: Math.max(0, limit - maxUsed), canEarn: maxUsed < limit };
 }
 
 function recordDailySpecialChestAwarded(mode) {
   const today = getLocalTodayDateStr();
   const field = mode === "dragon" ? "dragonChestDaily" : "duelChestDaily";
-  const status = getDailySpecialChestStatus(mode);
-  const nextCount = status.used + 1;
-
+  const nextCount = getDailySpecialChestStatus(mode).used + 1;
   ["igor", "hubert"].forEach(k => {
     const p = ensurePlayerStructure(state.stats[k]);
     p[field] = { date: today, count: nextCount };
@@ -133,12 +119,7 @@ function getDailySoloDragonChestStatus(profKey) {
   state.stats[key] = p;
   const rec = p.soloDragonChestDaily;
   const used = (rec && rec.date === today) ? (Number(rec.count) || 0) : 0;
-  return {
-    limit,
-    used,
-    remaining: Math.max(0, limit - used),
-    canEarn: key === "tata" ? true : used < limit
-  };
+  return { limit, used, remaining: Math.max(0, limit - used), canEarn: key === "tata" ? true : used < limit };
 }
 
 function recordDailySoloDragonChestAwarded(profKey) {
@@ -155,21 +136,13 @@ function recordDailySoloDragonChestAwarded(profKey) {
 function getDailyRobotBossStatus() {
   const today = getLocalTodayDateStr();
   let defeated = false;
-  try {
-    if (localStorage.getItem("akademia_robot_boss_defeated") === today) defeated = true;
-  } catch (e) {}
+  try { if (localStorage.getItem("akademia_robot_boss_defeated") === today) defeated = true; } catch (e) {}
   ["igor", "hubert"].forEach(k => {
     const p = ensurePlayerStructure(state.stats[k]);
     state.stats[k] = p;
-    if (p.robotBossDaily && p.robotBossDaily.date === today && p.robotBossDaily.defeated) {
-      defeated = true;
-    }
+    if (p.robotBossDaily && p.robotBossDaily.date === today && p.robotBossDaily.defeated) defeated = true;
   });
-  return {
-    date: today,
-    defeatedToday: defeated,
-    canFight: !defeated
-  };
+  return { date: today, defeatedToday: defeated, canFight: !defeated };
 }
 
 function recordDailyRobotBossDefeated() {
@@ -184,14 +157,13 @@ function recordDailyRobotBossDefeated() {
 }
 
 // ------------------------------------------------------------------------
-// KOŁO FORTUNY I PUBLIKACJA NOWOŚCI V16.0 (NAJPIERW U TATY, POTEM U SYNÓW)
+// KOŁO FORTUNY I PUBLIKACJA NOWOŚCI V16
 // ------------------------------------------------------------------------
 function hasSpunFortuneWheelToday(profKey) {
   if (!PROFILE_META[profKey]) return false;
   const p = ensurePlayerStructure(state.stats[profKey]);
   state.stats[profKey] = p;
-  const today = getLocalTodayDateStr();
-  return p.lastWheelSpinDate === today;
+  return p.lastWheelSpinDate === getLocalTodayDateStr();
 }
 
 function canSpinFortuneWheelToday(profKey) {
@@ -208,17 +180,11 @@ function markFortuneWheelSpunToday(profKey) {
 }
 
 function getStoredFortuneWheelPublished() {
-  try {
-    return localStorage.getItem("akademia_fw_published_v1") === "true";
-  } catch (e) {
-    return false;
-  }
+  try { return localStorage.getItem("akademia_fw_published_v1") === "true"; } catch (e) { return false; }
 }
-
 function isFortuneWheelPublishedForKids() {
   return Boolean(state.fortuneWheelPublishedForKids || (state.stats && state.stats.fortuneWheelPublishedForKids) || getStoredFortuneWheelPublished());
 }
-
 function setFortuneWheelPublishedForKids(published) {
   const val = Boolean(published);
   state.fortuneWheelPublishedForKids = val;
@@ -228,17 +194,11 @@ function setFortuneWheelPublishedForKids(published) {
 }
 
 function getStoredV16Published() {
-  try {
-    return localStorage.getItem("akademia_v16_published_v1") === "true";
-  } catch (e) {
-    return false;
-  }
+  try { return localStorage.getItem("akademia_v16_published_v1") === "true"; } catch (e) { return false; }
 }
-
 function isV16PublishedForKids() {
   return Boolean(state.v16PublishedForKids || (state.stats && state.stats.v16PublishedForKids) || getStoredV16Published());
 }
-
 function setV16PublishedForKids(published) {
   const val = Boolean(published);
   state.v16PublishedForKids = val;
@@ -246,7 +206,6 @@ function setV16PublishedForKids(published) {
   try { localStorage.setItem("akademia_v16_published_v1", val ? "true" : "false"); } catch (e) {}
   saveCloudData();
 }
-
 function isV16ActiveForCurrentProfile() {
   if (state.profile === "tata" || state.returnProfileAfterBrothers === "tata") return true;
   return isV16PublishedForKids();
@@ -295,17 +254,14 @@ let pendingAdvanceTimer = null;
 let cloudSyncReady = false;
 
 // ------------------------------------------------------------------------
-// SPÓJNA NORMALIZACJA IKON I TRYBÓW (DNI TYGODNIA, PRZYIMKI, KOLORY, CIAŁO, PANKEJKI)
+// NORMALIZACJA IKON (DNI TYGODNIA, PRZYIMKI, KOLORY, CIAŁO, PANKEJKI, WARSZTAT)
 // ------------------------------------------------------------------------
 const DAYS_OF_WEEK_WORDS_SET = new Set([
   "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
   "weekend", "today", "tomorrow", "yesterday"
 ]);
 
-const PREP_CONTAINER_ICONS = {
-  box: "📦", bag: "🎒", table: "🪑", chair: "🪑", basket: "🧺", bed: "🛏️", tree: "🌳"
-};
-
+const PREP_CONTAINER_ICONS = { box: "📦", bag: "🎒", table: "🪑", chair: "🪑", basket: "🧺", bed: "🛏️", tree: "🌳" };
 const PREP_CONTAINER_PL = {
   box:    { in: "w pudełku", on: "na pudełku", under: "pod pudełkiem" },
   bag:    { in: "w plecaku", on: "na plecaku", under: "pod plecakiem" },
@@ -315,7 +271,6 @@ const PREP_CONTAINER_PL = {
   bed:    { in: "w łóżku",   on: "na łóżku",   under: "pod łóżkiem" },
   tree:   { in: "w drzewie", on: "na drzewie", under: "pod drzewem" }
 };
-
 const NORM_COLOR_MIX_COLORS = {
   red:    { en: "Red",    dot: "🔴", bg: "#fee2e2", border: "#ef4444" },
   blue:   { en: "Blue",   dot: "🔵", bg: "#dbeafe", border: "#3b82f6" },
@@ -328,7 +283,6 @@ const NORM_COLOR_MIX_COLORS = {
   black:  { en: "Black",  dot: "⚫", bg: "#e2e8f0", border: "#1e293b" },
   white:  { en: "White",  dot: "⚪", bg: "#f8fafc", border: "#94a3b8" }
 };
-
 const NORM_COLOR_MIX_OBJECTS = {
   carrot: "🥕", apple: "🍎", banana: "🍌", strawberry: "🍓", broccoli: "🥦",
   tomato: "🍅", cucumber: "🥒", pear: "🍐", watermelon: "🍉", grapes: "🍇",
@@ -344,48 +298,22 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
   if (!item || !item.en) return item;
   const k = String(item.en).trim().toLowerCase();
 
-  if (DAYS_OF_WEEK_WORDS_SET.has(k)) {
-    item.icon = "🔊";
-    item.audioOnly = true;
-    return item;
-  }
-
-  if (k === "neck" && typeof getCustomBodySvg === "function") {
-    item.icon = getCustomBodySvg("neck", "1em");
-    return item;
-  }
-  if ((k === "tummy" || k === "stomach") && typeof getCustomBodySvg === "function") {
-    item.icon = getCustomBodySvg("tummy", "1em");
-    return item;
-  }
-  if (k === "knee" && typeof getCustomBodySvg === "function") {
-    item.icon = getCustomBodySvg("knee", "1em");
-    return item;
-  }
-  if (k === "flour" && typeof getCustomPancakeSvg === "function") {
-    item.icon = getCustomPancakeSvg("flour", "1em");
-    return item;
-  }
-  if ((k === "yoghurt" || k === "yogurt") && typeof getCustomPancakeSvg === "function") {
-    item.icon = getCustomPancakeSvg("yoghurt", "1em");
-    return item;
-  }
-  if (k === "oil" && typeof getCustomPancakeSvg === "function") {
-    item.icon = getCustomPancakeSvg("oil", "1em");
-    return item;
-  }
+  if (DAYS_OF_WEEK_WORDS_SET.has(k)) { item.icon = "🔊"; item.audioOnly = true; return item; }
+  if (k === "neck" && typeof getCustomBodySvg === "function") { item.icon = getCustomBodySvg("neck", "1em"); return item; }
+  if ((k === "tummy" || k === "stomach") && typeof getCustomBodySvg === "function") { item.icon = getCustomBodySvg("tummy", "1em"); return item; }
+  if (k === "knee" && typeof getCustomBodySvg === "function") { item.icon = getCustomBodySvg("knee", "1em"); return item; }
+  if (k === "flour" && typeof getCustomPancakeSvg === "function") { item.icon = getCustomPancakeSvg("flour", "1em"); return item; }
+  if ((k === "yoghurt" || k === "yogurt") && typeof getCustomPancakeSvg === "function") { item.icon = getCustomPancakeSvg("yoghurt", "1em"); return item; }
+  if (k === "oil" && typeof getCustomPancakeSvg === "function") { item.icon = getCustomPancakeSvg("oil", "1em"); return item; }
+  if (k === "hot chocolate" && typeof getCustomWorkshopSvg === "function") { item.icon = getCustomWorkshopSvg("hot_chocolate", "1em"); return item; }
+  if (k === "firework" && typeof getCustomWorkshopSvg === "function") { item.icon = getCustomWorkshopSvg("firework", "1em"); return item; }
 
   const prepMatch = k.match(/^(in|on|under)\s+the\s+([a-z]+)$/);
   if (prepMatch) {
     const prepCap = prepMatch[1] === "in" ? "In" : (prepMatch[1] === "on" ? "On" : "Under");
     const containerKey = prepMatch[2];
-    const basePrepLesson = (typeof FULL_LESSONS_DATABASE !== "undefined")
-      ? FULL_LESSONS_DATABASE.find(l => l.id === "prepositions")
-      : null;
-    const baseEntry = basePrepLesson && Array.isArray(basePrepLesson.items)
-      ? basePrepLesson.items.find(x => String(x.en || "").toLowerCase() === k)
-      : null;
-
+    const basePrepLesson = (typeof FULL_LESSONS_DATABASE !== "undefined") ? FULL_LESSONS_DATABASE.find(l => l.id === "prepositions") : null;
+    const baseEntry = basePrepLesson && Array.isArray(basePrepLesson.items) ? basePrepLesson.items.find(x => String(x.en || "").toLowerCase() === k) : null;
     if (!item.prep) item.prep = (baseEntry && baseEntry.prep) || prepCap;
     if (!item.container) item.container = (baseEntry && baseEntry.container) || (PREP_CONTAINER_ICONS[containerKey] ? containerKey : "box");
     if (!item.animal) {
@@ -395,17 +323,15 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
     }
     const cIcon = PREP_CONTAINER_ICONS[item.container] || "📦";
     if (!item.fullEn) {
-      if (baseEntry && baseEntry.fullEn && baseEntry.animal === item.animal) {
-        item.fullEn = baseEntry.fullEn;
-      } else {
+      if (baseEntry && baseEntry.fullEn && baseEntry.animal === item.animal) item.fullEn = baseEntry.fullEn;
+      else {
         const subjectEn = item.animal === "⚽" ? "The ball" : (item.animal === "🧸" ? "The bear" : (item.animal === "🐶" ? "The dog" : (item.animal === "🐸" ? "The frog" : (item.animal === "🐰" ? "The rabbit" : (item.animal === "🦊" ? "The fox" : "The cat")))));
         item.fullEn = `${subjectEn} is ${item.prep.toLowerCase()} the ${item.container}.`;
       }
     }
     if (!item.plDesc) {
-      if (baseEntry && baseEntry.plDesc && baseEntry.animal === item.animal) {
-        item.plDesc = baseEntry.plDesc;
-      } else {
+      if (baseEntry && baseEntry.plDesc && baseEntry.animal === item.animal) item.plDesc = baseEntry.plDesc;
+      else {
         const subjectPl = item.animal === "⚽" ? "Piłka" : (item.animal === "🧸" ? "Miś" : (item.animal === "🐶" ? "Piesek" : (item.animal === "🐸" ? "Żaba" : (item.animal === "🐰" ? "Królik" : (item.animal === "🦊" ? "Lis" : "Kotek")))));
         const locPl = (PREP_CONTAINER_PL[item.container] && PREP_CONTAINER_PL[item.container][item.prep.toLowerCase()]) || (item.pl || "").toLowerCase();
         item.plDesc = `${subjectPl} jest ${locPl}`;
@@ -419,36 +345,29 @@ function normalizeCustomIconForWord(item, inlineEm = false) {
   if (cmMatch && NORM_COLOR_MIX_COLORS[cmMatch[1]] && NORM_COLOR_MIX_OBJECTS[cmMatch[2]]) {
     const col = NORM_COLOR_MIX_COLORS[cmMatch[1]];
     const objIcon = NORM_COLOR_MIX_OBJECTS[cmMatch[2]];
-    item.colorEn = col.en;
-    item.objEn = cmMatch[2];
-    item.colorBg = col.bg;
-    item.colorBorder = col.border;
-    item.colorDot = col.dot;
-    item.objIcon = objIcon;
-    item.icon = `${col.dot}${objIcon}`;
+    item.colorEn = col.en; item.objEn = cmMatch[2];
+    item.colorBg = col.bg; item.colorBorder = col.border; item.colorDot = col.dot;
+    item.objIcon = objIcon; item.icon = `${col.dot}${objIcon}`;
     return item;
   }
-
   return item;
 }
-/* ============================================================================
-   PLIK: js/03-state-cloud.js (CZĘŚĆ 2/2)
-   STRUKTURA GRACZA, SCALANIE CHMURY, BACKUP 14 DNI I WIDOCZNOŚĆ LEKCJI
-   ============================================================================ */
 
+// ------------------------------------------------------------------------
+// STRUKTURA GRACZA, SCALANIE CHMURY I TRYB GOŚCIA (SLOTY 1:1)
+// ------------------------------------------------------------------------
 function createDefaultPlayerStats() {
   return {
     stars: 0, cups: 0, perfectRounds: 0, examsDone: 0, duelsWon: 0, streakDays: 0, lastPlayDate: "", micCount: 0,
     soloDragonsDefeated: 0, coopDragonsDefeated: 0, robotsDefeated: 0, snowmenBuilt: 0,
     shopSellersCompleted: 0, christmasTreesDone: 0, grinchCaughtCount: 0, grinchCheeredCount: 0, sentencesBuilt: 0,
     lastBirthdayRewardYear: 0, lastWheelSpinDate: "", lastSnowmanChestDate: "",
-    lastXmasChestDate: "", lastShopSellerChestDate: "", lastGrinchChestDate: "",
-    nakedStartMigrated: true, seenVersion: "",
+    lastXmasChestDate: "", lastShopSellerChestDate: "", lastGrinchChestDate: "", lastWorkshopChestDate: "",
+    nakedStartMigrated: true, seenVersion: "", lastSeenWhatsNewV2: "",
     wardrobeUpdatedAt: 0, pendingChestsUpdatedAt: 0,
     badges: [], avatar: { head: "", torso: "", legs: "", pet: "", sticker: "" },
     favoriteOutfit: { head: "", torso: "", legs: "", pet: "", sticker: "" },
-    unlockedItems: [], memoryAnimals: [], hardWords: [],
-    pendingChests: [],
+    unlockedItems: [], memoryAnimals: [], hardWords: [], pendingChests: [],
     dragonChestDaily: { date: "", count: 0 },
     soloDragonChestDaily: { date: "", count: 0 },
     duelChestDaily: { date: "", count: 0 },
@@ -494,14 +413,10 @@ function ensurePlayerStructure(p) {
   }
 
   const rawUnlocked = Array.isArray(p.unlockedItems) ? p.unlockedItems.map(resolveOutfitPath).filter(Boolean) : [];
-  const rawAnimals = Array.isArray(p.memoryAnimals)
-    ? p.memoryAnimals.map(id => String(id).replace(/^mem_/, "p_")).filter(Boolean)
-    : [];
+  const rawAnimals = Array.isArray(p.memoryAnimals) ? p.memoryAnimals.map(id => String(id).replace(/^mem_/, "p_")).filter(Boolean) : [];
   const rawAvatar = p.avatar || def.avatar;
   const rawFav = (p.favoriteOutfit && typeof p.favoriteOutfit === "object") ? p.favoriteOutfit : def.favoriteOutfit;
-  const normalizedHardWords = Array.isArray(p.hardWords)
-    ? p.hardWords.map(w => normalizeCustomIconForWord({ ...w }, true))
-    : [];
+  const normalizedHardWords = Array.isArray(p.hardWords) ? p.hardWords.map(w => normalizeCustomIconForWord({ ...w }, true)) : [];
 
   return {
     ...def, ...p, lessonCounts: p.lessonCounts || {},
@@ -521,9 +436,11 @@ function ensurePlayerStructure(p) {
     lastXmasChestDate: p.lastXmasChestDate || (p.equipped && p.equipped.lastXmasChestDate) || "",
     lastShopSellerChestDate: p.lastShopSellerChestDate || (p.equipped && p.equipped.lastShopSellerChestDate) || "",
     lastGrinchChestDate: p.lastGrinchChestDate || (p.equipped && p.equipped.lastGrinchChestDate) || "",
+    lastWorkshopChestDate: p.lastWorkshopChestDate || (p.equipped && p.equipped.lastWorkshopChestDate) || "",
     petCravingFoodId: p.petCravingFoodId || "",
     nakedStartMigrated: true,
     seenVersion: p.seenVersion || "",
+    lastSeenWhatsNewV2: p.lastSeenWhatsNewV2 || (p.equipped && p.equipped.lastSeenWhatsNewV2) || "",
     wardrobeUpdatedAt: Number(p.wardrobeUpdatedAt) || 0,
     pendingChestsUpdatedAt: Number(p.pendingChestsUpdatedAt) || 0,
     badges: Array.isArray(p.badges) ? p.badges : [],
@@ -557,39 +474,46 @@ function ensurePlayerStructure(p) {
 }
 
 function mergeDailyCounterSafe(locRec, cldRec) {
-  const l = locRec || { date: "", count: 0 };
-  const c = cldRec || { date: "", count: 0 };
+  const l = locRec || { date: "", count: 0 }, c = cldRec || { date: "", count: 0 };
   if (l.date === c.date) return { date: l.date, count: Math.max(l.count || 0, c.count || 0) };
   return (c.date || "") >= (l.date || "") ? c : l;
 }
 
 function mergeDailyBoolSafe(locRec, cldRec) {
-  const l = locRec || { date: "", defeated: false };
-  const c = cldRec || { date: "", defeated: false };
+  const l = locRec || { date: "", defeated: false }, c = cldRec || { date: "", defeated: false };
   if (l.date === c.date) return { date: l.date, defeated: Boolean(l.defeated || c.defeated) };
   return (c.date || "") >= (l.date || "") ? c : l;
+}
+
+function compareSemverLoose(v1, v2) {
+  const a = String(v1 || "0").split(".").map(n => parseInt(n, 10) || 0);
+  const b = String(v2 || "0").split(".").map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    if ((a[i] || 0) !== (b[i] || 0)) return (a[i] || 0) - (b[i] || 0);
+  }
+  return 0;
+}
+
+function pickNewerResumeRec(candidates) {
+  const valid = candidates.filter(r => r && typeof r === "object");
+  if (valid.length === 0) return null;
+  valid.sort((a, b) => Number(b.clearedAt || b.savedAt || 0) - Number(a.clearedAt || a.savedAt || 0));
+  return valid[0];
 }
 
 function mergeActivityLogsSafe(locLog, cldLog) {
   const merged = {};
   const keys = new Set([...Object.keys(locLog || {}), ...Object.keys(cldLog || {})]);
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 14);
+  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 14);
   const cutoffStr = cutoff.toISOString().slice(0, 10);
-
   keys.forEach(dateKey => {
     if (dateKey < cutoffStr) return;
     const l = (locLog && locLog[dateKey]) || { rounds: 0, lessons: {} };
     const c = (cldLog && cldLog[dateKey]) || { rounds: 0, lessons: {} };
     const lessons = { ...(l.lessons || {}) };
-    Object.keys(c.lessons || {}).forEach(lid => {
-      lessons[lid] = Math.max(Number(lessons[lid]) || 0, Number(c.lessons[lid]) || 0);
-    });
+    Object.keys(c.lessons || {}).forEach(lid => { lessons[lid] = Math.max(Number(lessons[lid]) || 0, Number(c.lessons[lid]) || 0); });
     const sumLessons = Object.values(lessons).reduce((a, b) => a + (Number(b) || 0), 0);
-    merged[dateKey] = {
-      rounds: Math.max(Number(l.rounds) || 0, Number(c.rounds) || 0, sumLessons),
-      lessons
-    };
+    merged[dateKey] = { rounds: Math.max(Number(l.rounds) || 0, Number(c.rounds) || 0, sumLessons), lessons };
   });
   return merged;
 }
@@ -600,20 +524,14 @@ function recordPlayerActivity(profKey, lessonId = "") {
   const today = getLocalTodayDateStr();
   if (!p.activityLog || typeof p.activityLog !== "object") p.activityLog = {};
   if (!p.activityLog[today]) p.activityLog[today] = { rounds: 0, lessons: {} };
-
   p.activityLog[today].rounds = (Number(p.activityLog[today].rounds) || 0) + 1;
   if (lessonId) {
     if (!p.activityLog[today].lessons) p.activityLog[today].lessons = {};
     p.activityLog[today].lessons[lessonId] = (Number(p.activityLog[today].lessons[lessonId]) || 0) + 1;
   }
-
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 14);
+  const cutoff = new Date(); cutoff.setDate(cutoff.getDate() - 14);
   const cutoffStr = cutoff.toISOString().slice(0, 10);
-  Object.keys(p.activityLog).forEach(dk => {
-    if (dk < cutoffStr) delete p.activityLog[dk];
-  });
-
+  Object.keys(p.activityLog).forEach(dk => { if (dk < cutoffStr) delete p.activityLog[dk]; });
   state.stats[profKey] = p;
 }
 
@@ -624,49 +542,50 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
   if (!localRaw) return cld;
 
   const mergedLessonCounts = { ...loc.lessonCounts };
-  Object.keys(cld.lessonCounts || {}).forEach(k => {
-    mergedLessonCounts[k] = Math.max(mergedLessonCounts[k] || 0, cld.lessonCounts[k] || 0);
-  });
-
+  Object.keys(cld.lessonCounts || {}).forEach(k => { mergedLessonCounts[k] = Math.max(mergedLessonCounts[k] || 0, cld.lessonCounts[k] || 0); });
   const mergedPetXp = { ...loc.petXp };
-  Object.keys(cld.petXp || {}).forEach(k => {
-    mergedPetXp[k] = Math.max(mergedPetXp[k] || 0, cld.petXp[k] || 0);
-  });
-
+  Object.keys(cld.petXp || {}).forEach(k => { mergedPetXp[k] = Math.max(mergedPetXp[k] || 0, cld.petXp[k] || 0); });
   const mergedPetFood = { ...cld.petFood };
-  Object.keys(loc.petFood || {}).forEach(k => {
-    if (mergedPetFood[k] === undefined) mergedPetFood[k] = loc.petFood[k];
-  });
+  Object.keys(loc.petFood || {}).forEach(k => { if (mergedPetFood[k] === undefined) mergedPetFood[k] = loc.petFood[k]; });
 
-  const locWTime = Number(loc.wardrobeUpdatedAt) || 0;
-  const cldWTime = Number(cld.wardrobeUpdatedAt) || 0;
-  let finalUnlockedItems;
-  let finalMemoryAnimals;
-  let finalWardrobeUpdatedAt = Math.max(locWTime, cldWTime);
-
-  if (cldWTime > locWTime) {
-    finalUnlockedItems = [...(cld.unlockedItems || [])];
-    finalMemoryAnimals = [...(cld.memoryAnimals || [])];
-  } else if (locWTime > cldWTime) {
-    finalUnlockedItems = [...(loc.unlockedItems || [])];
-    finalMemoryAnimals = [...(loc.memoryAnimals || [])];
-  } else {
+  const locWTime = Number(loc.wardrobeUpdatedAt) || 0, cldWTime = Number(cld.wardrobeUpdatedAt) || 0;
+  let finalUnlockedItems, finalMemoryAnimals;
+  if (cldWTime > locWTime) { finalUnlockedItems = [...(cld.unlockedItems || [])]; finalMemoryAnimals = [...(cld.memoryAnimals || [])]; }
+  else if (locWTime > cldWTime) { finalUnlockedItems = [...(loc.unlockedItems || [])]; finalMemoryAnimals = [...(loc.memoryAnimals || [])]; }
+  else {
     finalUnlockedItems = Array.from(new Set([...(loc.unlockedItems || []), ...(cld.unlockedItems || [])]));
     finalMemoryAnimals = Array.from(new Set([...(loc.memoryAnimals || []), ...(cld.memoryAnimals || [])]));
   }
 
-  const locCTime = Number(loc.pendingChestsUpdatedAt) || 0;
-  const cldCTime = Number(cld.pendingChestsUpdatedAt) || 0;
-  const finalPendingChests = locCTime > cldCTime
-    ? [...(loc.pendingChests || [])]
-    : [...(cld.pendingChests || [])];
-  const finalPendingChestsUpdatedAt = Math.max(locCTime, cldCTime);
+  const locCTime = Number(loc.pendingChestsUpdatedAt) || 0, cldCTime = Number(cld.pendingChestsUpdatedAt) || 0;
+  const finalPendingChests = locCTime > cldCTime ? [...(loc.pendingChests || [])] : [...(cld.pendingChests || [])];
 
   const pickMaxDate = (d1, d2) => ((d2 || "") >= (d1 || "") ? (d2 || "") : (d1 || ""));
+  const pickMaxVer = (v1, v2) => (compareSemverLoose(v2, v1) >= 0 ? (v2 || "") : (v1 || ""));
+
+  const mergedSeenVer = pickMaxVer(loc.seenVersion, cld.seenVersion);
+  const mergedWhatsNewV2 = pickMaxVer(loc.lastSeenWhatsNewV2, cld.lastSeenWhatsNewV2);
+  const mergedWorkshopDate = pickMaxDate(loc.lastWorkshopChestDate, cld.lastWorkshopChestDate);
+  const mergedSnowmanDate = pickMaxDate(loc.lastSnowmanChestDate, cld.lastSnowmanChestDate);
+  const mergedXmasDate = pickMaxDate(loc.lastXmasChestDate, cld.lastXmasChestDate);
+  const mergedShopDate = pickMaxDate(loc.lastShopSellerChestDate, cld.lastShopSellerChestDate);
+  const mergedGrinchDate = pickMaxDate(loc.lastGrinchChestDate, cld.lastGrinchChestDate);
+  const newestResume = pickNewerResumeRec([
+    loc.savedResumeSession, cld.savedResumeSession,
+    loc.equipped && loc.equipped.savedResumeSession, cld.equipped && cld.equipped.savedResumeSession
+  ]);
+
+  const mergedEquipped = { ...(loc.equipped || {}), ...(cld.equipped || {}) };
+  if (mergedWorkshopDate) mergedEquipped.lastWorkshopChestDate = mergedWorkshopDate;
+  if (mergedSnowmanDate) mergedEquipped.lastSnowmanChestDate = mergedSnowmanDate;
+  if (mergedXmasDate) mergedEquipped.lastXmasChestDate = mergedXmasDate;
+  if (mergedShopDate) mergedEquipped.lastShopSellerChestDate = mergedShopDate;
+  if (mergedGrinchDate) mergedEquipped.lastGrinchChestDate = mergedGrinchDate;
+  if (mergedWhatsNewV2) mergedEquipped.lastSeenWhatsNewV2 = mergedWhatsNewV2;
+  if (newestResume) mergedEquipped.savedResumeSession = newestResume;
 
   return {
-    ...loc,
-    ...cld,
+    ...loc, ...cld,
     stars: Math.max(loc.stars || 0, cld.stars || 0),
     cups: Math.max(loc.cups || 0, cld.cups || 0),
     perfectRounds: Math.max(loc.perfectRounds || 0, cld.perfectRounds || 0),
@@ -685,15 +604,18 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
     sentencesBuilt: Math.max(loc.sentencesBuilt || 0, cld.sentencesBuilt || 0),
     lastPlayDate: pickMaxDate(loc.lastPlayDate, cld.lastPlayDate),
     lastWheelSpinDate: pickMaxDate(loc.lastWheelSpinDate, cld.lastWheelSpinDate),
-    lastSnowmanChestDate: pickMaxDate(loc.lastSnowmanChestDate, cld.lastSnowmanChestDate),
-    lastXmasChestDate: pickMaxDate(loc.lastXmasChestDate, cld.lastXmasChestDate),
-    lastShopSellerChestDate: pickMaxDate(loc.lastShopSellerChestDate, cld.lastShopSellerChestDate),
-    lastGrinchChestDate: pickMaxDate(loc.lastGrinchChestDate, cld.lastGrinchChestDate),
+    lastSnowmanChestDate: mergedSnowmanDate,
+    lastXmasChestDate: mergedXmasDate,
+    lastShopSellerChestDate: mergedShopDate,
+    lastGrinchChestDate: mergedGrinchDate,
+    lastWorkshopChestDate: mergedWorkshopDate,
     lastBirthdayRewardYear: Math.max(loc.lastBirthdayRewardYear || 0, cld.lastBirthdayRewardYear || 0),
-    seenVersion: cld.seenVersion || loc.seenVersion || "",
+    seenVersion: mergedSeenVer,
+    lastSeenWhatsNewV2: mergedWhatsNewV2,
+    savedResumeSession: newestResume || undefined,
     petCravingFoodId: cld.petCravingFoodId || loc.petCravingFoodId || "",
-    wardrobeUpdatedAt: finalWardrobeUpdatedAt,
-    pendingChestsUpdatedAt: finalPendingChestsUpdatedAt,
+    wardrobeUpdatedAt: Math.max(locWTime, cldWTime),
+    pendingChestsUpdatedAt: Math.max(locCTime, cldCTime),
     badges: Array.from(new Set([...(loc.badges || []), ...(cld.badges || [])])),
     unlockedItems: finalUnlockedItems,
     memoryAnimals: finalMemoryAnimals,
@@ -703,9 +625,7 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
     soloDragonChestDaily: mergeDailyCounterSafe(loc.soloDragonChestDaily, cld.soloDragonChestDaily),
     duelChestDaily: mergeDailyCounterSafe(loc.duelChestDaily, cld.duelChestDaily),
     robotBossDaily: mergeDailyBoolSafe(loc.robotBossDaily, cld.robotBossDaily),
-    petFood: mergedPetFood,
-    petXp: mergedPetXp,
-    lessonCounts: mergedLessonCounts,
+    petFood: mergedPetFood, petXp: mergedPetXp, lessonCounts: mergedLessonCounts,
     activityLog: mergeActivityLogsSafe(loc.activityLog, cld.activityLog),
     avatar: {
       head: cld.avatar.head || loc.avatar.head || "",
@@ -715,9 +635,8 @@ function mergePlayerProgressSafe(localRaw, cloudRaw) {
       sticker: cld.avatar.sticker !== undefined ? (cld.avatar.sticker || loc.avatar.sticker || "") : (loc.avatar.sticker || "")
     },
     favoriteOutfit: (cld.favoriteOutfit && (cld.favoriteOutfit.head || cld.favoriteOutfit.torso || cld.favoriteOutfit.legs || cld.favoriteOutfit.pet || cld.favoriteOutfit.sticker))
-      ? cld.favoriteOutfit
-      : (loc.favoriteOutfit || { head: "", torso: "", legs: "", pet: "", sticker: "" }),
-    equipped: { ...(loc.equipped || {}), ...(cld.equipped || {}) }
+      ? cld.favoriteOutfit : (loc.favoriteOutfit || { head: "", torso: "", legs: "", pet: "", sticker: "" }),
+    equipped: mergedEquipped
   };
 }
 
@@ -725,12 +644,12 @@ var state = {
   profile: null, tataPreviewAsIgor: false, activeMenuTab: "lessons",
   turtleMode: false, questionsPerRound: 8, currentLessonId: null, currentSubMode: "listen_pick",
   isExamMode: false, isHardWordsMode: false, isCoopDragonMode: false, isSoloDragonMode: false, isRobotBossMode: false,
+  guestSession: null, // { active: true, hostKey: 'igor'|'hubert'|'tata', guestName: 'Gość', guestLevel: 'igor'|'hubert', guestAvatar: '🦊' }
   roundIndex: 0, roundQuestions: [], roundResults: [], currentQuestionMistakes: 0,
   roundScore: 0, roundMistakes: 0, answeredCurrent: false, flashcardIndex: 0, shopCart: [], riddleHintShown: false,
   roundCombo: 0, roundBonusStars: 0, isRematchPhase: false, rematchQueue: [], inputLockedUntil: 0,
   isSkippedReplayPhase: false, skippedQueue: [], skippedCount: 0,
-  robotMistakes: [], battleMistakes: [],
-  arenaSelectedLessonIds: [],
+  robotMistakes: [], battleMistakes: [], arenaSelectedLessonIds: [],
   letterBuilt: "", letterPool: [],
   duelScores: { igor: 0, hubert: 0 }, duelTurn: "igor", duelReadyWaiting: false,
   dragonBattle: { dragonHp: 10, maxDragonHp: 10, teamHp: 4, maxTeamHp: 4, statusText: "", animClass: "" },
@@ -738,23 +657,59 @@ var state = {
   featuresPublishedForKids: true,
   fortuneWheelPublishedForKids: getStoredFortuneWheelPublished(),
   v16PublishedForKids: getStoredV16Published(),
-  approvedLessonIds: [],
-  hiddenLessonIds: [],
-  lessonVisibilityUpdatedAt: 0,
-  equalizedLessonsForIgor: [],
+  approvedLessonIds: [], hiddenLessonIds: [], lessonVisibilityUpdatedAt: 0, equalizedLessonsForIgor: [],
   lessons: JSON.parse(JSON.stringify(FULL_LESSONS_DATABASE)),
   calibration: loadInitialCalibrationFromStorage(),
-  stats: {
-    igor: createDefaultPlayerStats(),
-    hubert: createDefaultPlayerStats(),
-    tata: createDefaultPlayerStats(),
-    stickers: []
-  },
+  stats: { igor: createDefaultPlayerStats(), hubert: createDefaultPlayerStats(), tata: createDefaultPlayerStats(), stickers: [] },
   memoryGameCards: [], memoryFlippedIndexes: [], memoryMatchedPairs: 0
 };
 
 // ------------------------------------------------------------------------
-// AUTOMATYCZNE CODZIENNE MIGAWKI LOKALNE (HISTORIA 14 DNI NA TELEFONIE/LAPTOPIE)
+// WSPÓLNE HELPERY DLA TRYBU 2 GRACZY (BRACIA LUB Z GOŚCIEM — 1:1 NA SILNIKU)
+// ------------------------------------------------------------------------
+function isGuestPartyActive() {
+  return Boolean(state && state.guestSession && state.guestSession.active);
+}
+
+function getBattleSlotPlayer(slot) {
+  const isSlot1 = slot !== "hubert";
+  if (isGuestPartyActive()) {
+    const gs = state.guestSession;
+    if (isSlot1) {
+      const hostKey = PROFILE_META[gs.hostKey] ? gs.hostKey : "hubert";
+      const level = hostKey === "igor" ? "igor" : (hostKey === "tata" && state.tataPreviewAsIgor ? "igor" : "hubert");
+      const name = hostKey === "igor" ? "Igor" : (hostKey === "hubert" ? "Hubert" : "Tata");
+      const genitive = hostKey === "igor" ? "Igora" : (hostKey === "hubert" ? "Huberta" : "Taty");
+      return {
+        slot: "igor", key: hostKey, name, nameUpper: name.toUpperCase(), genitive,
+        level, isGuest: false, icon: PROFILE_META[hostKey].icon
+      };
+    }
+    const cleanName = String(gs.guestName || "").replace(/[<>]/g, "").trim() || "Gość";
+    const genitive = cleanName.toLowerCase() === "gość" ? "Gościa" : cleanName;
+    const level = gs.guestLevel === "igor" ? "igor" : "hubert";
+    return {
+      slot: "hubert", key: "guest", name: cleanName, nameUpper: cleanName.toUpperCase(), genitive,
+      level, isGuest: true, icon: gs.guestAvatar || "🦊"
+    };
+  }
+  if (isSlot1) {
+    return { slot: "igor", key: "igor", name: "Igor", nameUpper: "IGOR", genitive: "Igora", level: "igor", isGuest: false, icon: "👦" };
+  }
+  return { slot: "hubert", key: "hubert", name: "Hubert", nameUpper: "HUBERT", genitive: "Huberta", level: "hubert", isGuest: false, icon: "🧑" };
+}
+
+function renderBattleSlotAvatarHtml(slot, size = 80) {
+  const p = getBattleSlotPlayer(slot);
+  if (!p.isGuest && typeof renderBoyAvatarSvg === "function") {
+    return renderBoyAvatarSvg(p.key, size);
+  }
+  const fontPx = Math.max(20, Math.round(size * 0.56));
+  return `<div class="inline-flex items-center justify-center rounded-3xl bg-gradient-to-br from-fuchsia-200 via-purple-200 to-amber-100 border-3 border-fuchsia-400 shadow-md shrink-0 select-none" style="width:${size}px;height:${size}px;min-width:${size}px;min-height:${size}px;font-size:${fontPx}px;line-height:1;"><span>${p.icon}</span></div>`;
+}
+
+// ------------------------------------------------------------------------
+// AUTOMATYCZNE CODZIENNE MIGAWKI LOKALNE (14 DNI) I WIDOCZNOŚĆ LEKCJI
 // ------------------------------------------------------------------------
 function getLocalDailyBackups() {
   try {
@@ -762,120 +717,59 @@ function getLocalDailyBackups() {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(b => b && b.date && b.data && b.data.stats)
-      .sort((a, b) => String(b.date).localeCompare(String(a.date)));
-  } catch (e) {
-    return [];
-  }
+    return parsed.filter(b => b && b.date && b.data && b.data.stats).sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  } catch (e) { return []; }
 }
 
 function recordDailyLocalBackup() {
   try {
     const today = getLocalTodayDateStr();
-    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1";
+    const ver = typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.35";
     let list = getLocalDailyBackups();
     const snapshot = {
-      date: today,
-      savedAt: new Date().toISOString(),
-      version: ver,
-      data: {
-        version: ver,
-        exportedAt: new Date().toISOString(),
-        stats: state.stats,
-        lessons: state.lessons,
-        questionsPerRound: state.questionsPerRound,
-        calibration: state.calibration
-      }
+      date: today, savedAt: new Date().toISOString(), version: ver,
+      data: { version: ver, exportedAt: new Date().toISOString(), stats: state.stats, lessons: state.lessons, questionsPerRound: state.questionsPerRound, calibration: state.calibration }
     };
-
     const existingIdx = list.findIndex(b => b.date === today);
-    if (existingIdx >= 0) {
-      list[existingIdx] = snapshot;
-    } else {
-      list.unshift(snapshot);
-    }
-
+    if (existingIdx >= 0) list[existingIdx] = snapshot; else list.unshift(snapshot);
     list.sort((a, b) => String(b.date).localeCompare(String(a.date)));
     if (list.length > 14) list = list.slice(0, 14);
-
     while (list.length > 0) {
-      try {
-        localStorage.setItem(DAILY_BACKUP_STORAGE_KEY, JSON.stringify(list));
-        break;
-      } catch (quotaErr) {
-        if (list.length <= 1) break;
-        list.pop();
-      }
+      try { localStorage.setItem(DAILY_BACKUP_STORAGE_KEY, JSON.stringify(list)); break; }
+      catch (quotaErr) { if (list.length <= 1) break; list.pop(); }
     }
   } catch (e) {}
 }
 
 function getStoredApprovedLessonIds() {
-  try {
-    const raw = localStorage.getItem("akademia_approved_lessons_v1");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) {}
-  return [];
+  try { const raw = localStorage.getItem("akademia_approved_lessons_v1"); const p = raw ? JSON.parse(raw) : []; return Array.isArray(p) ? p : []; } catch (e) { return []; }
 }
-
 function getStoredHiddenLessonIds() {
-  try {
-    const raw = localStorage.getItem("akademia_hidden_lessons_v1");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (e) {}
-  return [];
+  try { const raw = localStorage.getItem("akademia_hidden_lessons_v1"); const p = raw ? JSON.parse(raw) : []; return Array.isArray(p) ? p : []; } catch (e) { return []; }
 }
-
 function persistApprovedLessonIds(idsArr) {
   const unique = Array.from(new Set((idsArr || []).filter(Boolean)));
-  state.approvedLessonIds = unique;
-  state.stats.approvedLessonIds = unique;
+  state.approvedLessonIds = unique; state.stats.approvedLessonIds = unique;
   try { localStorage.setItem("akademia_approved_lessons_v1", JSON.stringify(unique)); } catch (e) {}
 }
-
 function persistHiddenLessonIds(idsArr) {
   const unique = Array.from(new Set((idsArr || []).filter(Boolean)));
-  state.hiddenLessonIds = unique;
-  state.stats.hiddenLessonIds = unique;
+  state.hiddenLessonIds = unique; state.stats.hiddenLessonIds = unique;
   try { localStorage.setItem("akademia_hidden_lessons_v1", JSON.stringify(unique)); } catch (e) {}
 }
 
 function applyApprovedLessonsPersistence(lessonsArr) {
-  const hiddenSet = new Set([
-    ...(state.hiddenLessonIds || []),
-    ...((state.stats && state.stats.hiddenLessonIds) || []),
-    ...getStoredHiddenLessonIds()
-  ]);
-  const approvedSet = new Set([
-    ...(state.approvedLessonIds || []),
-    ...((state.stats && state.stats.approvedLessonIds) || []),
-    ...getStoredApprovedLessonIds()
-  ]);
+  const hiddenSet = new Set([...(state.hiddenLessonIds || []), ...((state.stats && state.stats.hiddenLessonIds) || []), ...getStoredHiddenLessonIds()]);
+  const approvedSet = new Set([...(state.approvedLessonIds || []), ...((state.stats && state.stats.approvedLessonIds) || []), ...getStoredApprovedLessonIds()]);
   hiddenSet.forEach(id => approvedSet.delete(id));
-
   persistApprovedLessonIds(Array.from(approvedSet));
   persistHiddenLessonIds(Array.from(hiddenSet));
-
   (lessonsArr || []).forEach(l => {
     if (!l || !l.id) return;
-    if (hiddenSet.has(l.id)) {
-      l.testOnly = true;
-    } else if (approvedSet.has(l.id) && l.testOnly) {
-      delete l.testOnly;
-    }
+    if (hiddenSet.has(l.id)) l.testOnly = true;
+    else if (approvedSet.has(l.id) && l.testOnly) delete l.testOnly;
     if (Array.isArray(l.items)) {
-      l.items.forEach(it => {
-        if (approvedSet.has(`${l.id}::${(it.en || "").toLowerCase()}`) && it.testOnly) {
-          delete it.testOnly;
-        }
-      });
+      l.items.forEach(it => { if (approvedSet.has(`${l.id}::${(it.en || "").toLowerCase()}`) && it.testOnly) delete it.testOnly; });
     }
   });
 }
@@ -886,16 +780,12 @@ function normalizePancakesIconsInLessons(lessonsArr) {
     lesson.items.forEach(it => normalizeCustomIconForWord(it, false));
   });
 }
-
 normalizePancakesIconsInLessons(state.lessons);
 
 function isLegacyDuplicateLesson(cl) {
   if (!cl) return true;
-  const legacyIds = ["shop", "shop_lesson", "bakery"];
-  if (legacyIds.includes(cl.id)) return true;
-  const titleClean = String(cl.title || "").toLowerCase();
-  if (titleClean.includes("sklep i zakupy")) return true;
-  return false;
+  if (["shop", "shop_lesson", "bakery"].includes(cl.id)) return true;
+  return String(cl.title || "").toLowerCase().includes("sklep i zakupy");
 }
 
 function isEffectiveIgorMode(lessonIdOverride = null) {
@@ -904,11 +794,10 @@ function isEffectiveIgorMode(lessonIdOverride = null) {
     ? state.equalizedLessonsForIgor
     : ((state.stats && Array.isArray(state.stats.equalizedLessonsForIgor)) ? state.stats.equalizedLessonsForIgor : []);
 
-  if (activeLid && eqList.includes(activeLid)) {
-    return false;
-  }
+  if (activeLid && eqList.includes(activeLid)) return false;
   if (state.profile === "duel" || state.isCoopDragonMode || state.isRobotBossMode) {
-    return state.duelTurn === "igor";
+    const slotPlayer = getBattleSlotPlayer(state.duelTurn === "hubert" ? "hubert" : "igor");
+    return slotPlayer.level === "igor";
   }
   if (state.profile === "igor") return true;
   if (state.profile === "tata" && state.tataPreviewAsIgor) return true;
@@ -932,21 +821,16 @@ function getAvatarCalibration() {
   if (typeof state !== "undefined" && state && state.calibration) return state.calibration;
   return loadInitialCalibrationFromStorage();
 }
-
 function saveAvatarCalibration(cal) {
   state.calibration = mergeCalibrationWithDefaults(cal);
   state.stats.calibration = state.calibration;
   try { localStorage.setItem("akademia_avatar_calib_v4", JSON.stringify(state.calibration)); } catch (e) {}
   saveCloudData();
 }
-
-function areNewFeaturesActive() {
-  return true;
-}
+function areNewFeaturesActive() { return true; }
 
 function loadCloudData() {
-  let localStatsCache = null;
-  let localLessonsCache = null;
+  let localStatsCache = null, localLessonsCache = null;
   try {
     const localSaved = localStorage.getItem("akademia_save_v14") || localStorage.getItem("akademia_save_v12") || localStorage.getItem("akademia_save_v10");
     if (localSaved) {
@@ -961,12 +845,8 @@ function loadCloudData() {
         if (Array.isArray(parsed.stats.hiddenLessonIds)) persistHiddenLessonIds(parsed.stats.hiddenLessonIds);
         if (parsed.stats.lessonVisibilityUpdatedAt) state.lessonVisibilityUpdatedAt = Number(parsed.stats.lessonVisibilityUpdatedAt) || 0;
         if (Array.isArray(parsed.stats.equalizedLessonsForIgor)) state.equalizedLessonsForIgor = parsed.stats.equalizedLessonsForIgor;
-        if (typeof parsed.stats.fortuneWheelPublishedForKids === "boolean") {
-          state.fortuneWheelPublishedForKids = parsed.stats.fortuneWheelPublishedForKids;
-        }
-        if (typeof parsed.stats.v16PublishedForKids === "boolean") {
-          state.v16PublishedForKids = parsed.stats.v16PublishedForKids;
-        }
+        if (typeof parsed.stats.fortuneWheelPublishedForKids === "boolean") state.fortuneWheelPublishedForKids = parsed.stats.fortuneWheelPublishedForKids;
+        if (typeof parsed.stats.v16PublishedForKids === "boolean") state.v16PublishedForKids = parsed.stats.v16PublishedForKids;
         if (parsed.stats.calibration) state.calibration = mergeCalibrationWithDefaults(parsed.stats.calibration);
       }
       if (Array.isArray(parsed.lessons)) localLessonsCache = parsed.lessons;
@@ -995,11 +875,9 @@ function loadCloudData() {
 
         if (cloudVisTs > localVisTs) {
           state.lessonVisibilityUpdatedAt = cloudVisTs;
-          persistApprovedLessonIds(cloudApproved);
-          persistHiddenLessonIds(cloudHidden);
+          persistApprovedLessonIds(cloudApproved); persistHiddenLessonIds(cloudHidden);
         } else if (localVisTs > cloudVisTs) {
-          persistApprovedLessonIds(state.approvedLessonIds);
-          persistHiddenLessonIds(state.hiddenLessonIds);
+          persistApprovedLessonIds(state.approvedLessonIds); persistHiddenLessonIds(state.hiddenLessonIds);
         } else {
           persistApprovedLessonIds([...state.approvedLessonIds, ...cloudApproved, ...getStoredApprovedLessonIds()]);
           persistHiddenLessonIds([...state.hiddenLessonIds, ...cloudHidden, ...getStoredHiddenLessonIds()]);
@@ -1016,7 +894,6 @@ function loadCloudData() {
           state.v16PublishedForKids = pStats.v16PublishedForKids;
           try { localStorage.setItem("akademia_v16_published_v1", pStats.v16PublishedForKids ? "true" : "false"); } catch (err) {}
         }
-
         if (pStats.calibration) {
           state.calibration = mergeCalibrationWithDefaults(pStats.calibration);
           state.stats.calibration = state.calibration;
@@ -1033,17 +910,12 @@ function loadCloudData() {
             const target = state.lessons.find(l => l.id === cl.id);
             if (target && Array.isArray(cl.items)) {
               const knownEn = new Set(target.items.map(x => x.en.toLowerCase()));
-              cl.items.forEach(it => {
-                if (!knownEn.has(it.en.toLowerCase())) target.items.push(it);
-              });
+              cl.items.forEach(it => { if (!knownEn.has(it.en.toLowerCase())) target.items.push(it); });
             }
           } else {
             const existingCustom = state.lessons.find(l => l.id === cl.id);
-            if (!existingCustom) {
-              state.lessons.push(cl);
-            } else if (!cl.testOnly && existingCustom.testOnly) {
-              delete existingCustom.testOnly;
-            }
+            if (!existingCustom) state.lessons.push(cl);
+            else if (!cl.testOnly && existingCustom.testOnly) delete existingCustom.testOnly;
           }
         });
       };
@@ -1084,35 +956,20 @@ function saveCloudData() {
   state.stats.equalizedLessonsForIgor = Array.isArray(state.equalizedLessonsForIgor) ? state.equalizedLessonsForIgor : [];
   state.stats.calibration = state.calibration;
   try {
-    const serialized = JSON.stringify({
-      stats: state.stats,
-      lessons: state.lessons,
-      questionsPerRound: state.questionsPerRound,
-      calibration: state.calibration
-    });
+    const serialized = JSON.stringify({ stats: state.stats, lessons: state.lessons, questionsPerRound: state.questionsPerRound, calibration: state.calibration });
     localStorage.setItem("akademia_save_v14", serialized);
     localStorage.setItem("akademia_save_v12", serialized);
   } catch (e) {}
 
   recordDailyLocalBackup();
-
   if (!cloudSyncReady) return;
   const payload = {
-    action: "save",
-    dailyBackupDate: getLocalTodayDateStr(),
-    version: typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.1",
-    data: {
-      stats: state.stats,
-      calibration: state.calibration,
-      lessons: state.lessons,
-      questionsPerRound: state.questionsPerRound
-    }
+    action: "save", dailyBackupDate: getLocalTodayDateStr(),
+    version: typeof CURRENT_GAME_VERSION !== "undefined" ? CURRENT_GAME_VERSION : "16.35",
+    data: { stats: state.stats, calibration: state.calibration, lessons: state.lessons, questionsPerRound: state.questionsPerRound }
   };
-  fetch(GAS_API_URL, {
-    method: "POST",
-    body: JSON.stringify(payload),
-    headers: { "Content-Type": "text/plain;charset=utf-8" }
-  }).catch(err => console.error("Błąd zapisu:", err));
+  fetch(GAS_API_URL, { method: "POST", body: JSON.stringify(payload), headers: { "Content-Type": "text/plain;charset=utf-8" } })
+    .catch(err => console.error("Błąd zapisu:", err));
 }
 
 function updateDailyStreakForPlayer(profKey) {

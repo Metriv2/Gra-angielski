@@ -1,9 +1,9 @@
 /* ============================================================================
    PLIK: js/01-config.js
-   CENTRALNA KONFIGURACJA WERSJI (16.0), ODMIANA POLSKA ORAZ GRAFIKI SVG
+   CENTRALNA KONFIGURACJA WERSJI (16.35), "CO NOWEGO?", ODMIANA PL I SVG
    ============================================================================ */
 
-const CURRENT_GAME_VERSION = "16.34";
+const CURRENT_GAME_VERSION = "16.35";
 
 const APP_CONFIG = {
   version: CURRENT_GAME_VERSION,
@@ -12,26 +12,32 @@ const APP_CONFIG = {
   robotBossHp: 20,
   robotTeamHp: 5,
   gasApiUrl: "https://script.google.com/macros/s/AKfycbxgisF3IoghEU0dYhrnWX2w0uXOIqYMqo4XFYQZ6S3T48zZdHePRCOzrjejcYpIQ_bC/exec",
+  whatsNewSpeechPl:
+    "Cześć! Mam super nowości w Akademii Angielskiego! " +
+    "Teraz możesz zaprosić Gościa do prawdziwego Pojedynku, wspólnej walki ze Smokiem albo z Potężnym Robotem! " +
+    "Możesz wybrać, czy Gość ma poziom Igora czy Huberta, a za wspólną zabawę z Gościem wpadają złote gwiazdki! " +
+    "Dodaliśmy też zadania do mikrofonu w Pojedynku oraz poprawiliśmy animację przy błędzie, żeby wyraźnie było widać spadające serduszko! " +
+    "A przycisk Pomiń pyta teraz o potwierdzenie, żeby nikt nie kliknął go przypadkiem!",
   whatsNewItems: [
     {
-      icon: "🤖⚡",
-      title: "Nowy Boss we Dwóch: Potężny Robot (20 HP)!",
-      desc: "Raz dziennie w zakładce ⚔️ Arena Walk czeka na Was wielki Robot (5 ❤️ drużyny)! Pokonajcie go wspólnie z bratem, a każdy z Was zdobędzie aż dwie skrzynie: 🥈 Srebrną oraz 👑 Złotą!"
+      icon: "🎉🤝",
+      title: "Graj z Gościem 1:1 na Smoku, Robocie i w Pojedynku!",
+      desc: "Wybierz gospodarza (Igor lub Hubert), imię, awatar i poziom trudności Gościa (jak Igor 4 l. albo jak Hubert 6 l.)! Z Gościem walczysz na tej samej arenie co z bratem (w nagrodę ⭐ gwiazdki, bez skrzyń)."
     },
     {
-      icon: "🐉🛡️",
-      title: "Własny Smok Solo dla każdego bohatera!",
-      desc: "Chcesz sam powalczyć ze Smokiem? W zakładce ⚔️ Arena Walk czeka teraz Smok Solo — możesz walczyć w pojedynkę i zdobywać codziennie nawet 3 skrzynie!"
+      icon: "⚔️🎤",
+      title: "Mikrofon w Pojedynku i u Bossów + poprawiona animacja błędu!",
+      desc: "W Pojedynku (Bracia i Gość) losują się teraz pytania głosowe do mikrofonu, a przy pomyłce wyraźnie obrywa własny awatar i spada mu życie. U Smoka jest min. 2× mikrofon, a u Robota min. 4×!"
     },
     {
-      icon: "✨💖",
-      title: "Naklejki obok awatara i Ulubiony Strój w Garderobie!",
-      desc: "Wejdź w 👑 Awatar, aby ustawić ulubioną naklejkę po lewej stronie obok bohatera oraz zapisać swój Ulubiony Strój na jedno kliknięcie!"
+      icon: "🦉🔊",
+      title: "Płynniejszy głos Sówki i bezpieczny przycisk Pomiń!",
+      desc: "Sówka nie ucina już dłuższych poleceń na telefonie, a przycisk „Pomiń ⏭️” prosi teraz o potwierdzenie, żeby nie stracić serca ani postępu przez przypadek."
     },
     {
-      icon: "🗺️🏅",
-      title: "Nowe Menu, Odznaki z paskiem postępu i wyzwania Bossów!",
-      desc: "Menu ma teraz dwie zakładki (📚 Lekcje i ⚔️ Arena Walk), w Odznakach na górze są zaczęte wyzwania, a za Smoka, Robota i Bałwanka czekają nowe odznaki!"
+      icon: "🎨🍎",
+      title: "Zimowy Warsztat, Kolorowanka i Głodny Towarzysz!",
+      desc: "Kolorowanka ze słuchu ma teraz swoje miejsce w pasku codziennych skarbów, a głodny zwierzak w Awatarze sam prosi po angielsku o jedzonko ze spiżarni!"
     }
   ]
 };

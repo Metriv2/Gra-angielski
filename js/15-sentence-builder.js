@@ -270,8 +270,9 @@ function startSentenceBuilderGame() {
 
   const totalQ = Math.min(state.questionsPerRound || 6, 6);
   const questions = shuffleArray(getSentenceBuilderPool()).slice(0, totalQ);
-  const voiceIdx = Math.max(1, Math.min(questions.length - 1, 2));
-  questions.forEach((q, i) => { q._isVoiceQuestion = (i === voiceIdx); });
+  const allowVoice = !isEffectiveIgorMode("sentence_builder");
+const voiceIdx = Math.max(1, Math.min(questions.length - 1, 2));
+questions.forEach((q, i) => { q._isVoiceQuestion = allowVoice && (i === voiceIdx); });
 
   state.sentenceGame = {
     questions,
